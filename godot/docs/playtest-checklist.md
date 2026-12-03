@@ -38,7 +38,7 @@ Tick each item as you play. Note anything that feels wrong, not only bugs.
 - [ ] Halveth's **Hold Fast** and the Sentinels' **Shield Wall** appear by name under defense in the attack panel when they apply.
 
 ## Playing as the Unfettered (play again, choose the other faction)
-- [ ] Kesh's **Use Leap** toggle appears when a hex can be reached with or without Leap, and turning it on changes the path shown.
+- [ ] Kesh's **Use Leap** toggle appears only when Leap offers a different route to the hex (on flat ground there's no toggle), and turning it on changes the path or cost shown.
 - [ ] A hex Kesh can reach only by Leap (a cliff taller than his Climb) says "uses Leap" and has no toggle.
 - [ ] Vell's **Slip Away**: moving away from enemies causes no disengage strike.
 - [ ] Skirmishers' **Volley**: the second Skirmisher attacking the same target shows **Volley +1** under attack in the attack panel and rolls one more die.

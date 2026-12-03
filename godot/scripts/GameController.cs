@@ -360,15 +360,20 @@ public partial class GameController : Node
 
     /// <summary>
     /// The routes to <paramref name="hex"/> if it's a legal (blue) destination for the figure: the plain route, and the
-    /// Leap route for figures that have Leap. Null if the hex isn't a legal destination.
+    /// Leap route for figures that have Leap when it differs from the plain one. Null if the hex isn't a legal destination.
     /// </summary>
     private (MovePreview? Plain, MovePreview? Leap)? MoveRoutes(int figureId, Hex hex)
     {
         if (!HumanLegal().Any(c => c is MoveFigure m && m.FigureId == figureId && m.Destination == hex)) return null;
         var plain = Movement.Preview(State, figureId, hex, useLeap: false);
         var leap = Abilities.HasLeap(State.CardOf(State.Figures[figureId])) ? Movement.Preview(State, figureId, hex, useLeap: true) : null;
+        // Leap routes include every plain route; only offer Leap as a choice when it changes the move.
+        if (plain is not null && leap is not null && SameRoute(plain, leap)) leap = null;
         return plain is null && leap is null ? null : (plain, leap);
     }
+
+    private static bool SameRoute(MovePreview a, MovePreview b) =>
+        a.Cost == b.Cost && a.Path.SequenceEqual(b.Path) && a.Strikers.SequenceEqual(b.Strikers);
 
     /// <summary>
     /// Paints the path to <paramref name="hex"/> and describes it in the move panel; pinned, the panel's Move button is
