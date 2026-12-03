@@ -1,0 +1,341 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using Tactics.Ai;
+using Tactics.Game.UI;
+using Tactics.Rules;
+
+namespace Tactics.Game;
+
+/// <summary>
+/// Owns the game state. Every change goes through <see cref="Submit"/>, which calls the rules and hands
+/// the resulting events to the <see cref="EventPlayer"/>. AI seats decide on a background thread.
+/// Dev options (after "--" on the command line): --autoplay (AI plays every seat), --start=ironbound|unfettered (skip the title screen), --speed=N,
+/// --screenshot=path.png --frames=N (save a screenshot after N frames and quit; with --frames=0, F12 saves one).
+/// </summary>
+public partial class GameController : Node
+{
+    private BoardView _board = null!;
+    private CameraRig _camera = null!;
+    private Node3D _figuresRoot = null!;
+    private Hud _hud = null!;
+    private EventPlayer _player = null!;
+    private readonly Dictionary<int, FigureView> _figures = new();
+    private readonly Dictionary<PlayerId, IAgent> _aiSeats = new();
+
+    private readonly PlayerId _human = new(0);
+    private int? _selected;
+    private bool _aiThinking;
+    private int _gameId;
+
+    private bool _autoplay;
+    private string? _startArmy;
+    private string? _screenshot;
+    private int _screenshotFrames = 120;
+    private int _frame;
+
+    public GameState State { get; private set; } = null!;
+
+    public override void _Ready()
+    {
+        GetWindow().Title = GameInfo.Title;
+        ParseArgs();
+        BuildWorld();
+        _hud.Start.StartRequested += (human, ai) => NewGame(human, ai);
+        _hud.GameOver.PlayAgain += () => _hud.Start.Visible = true;
+        _hud.Orders.Confirmed += ids => Submit(new AssignOrders(_human, ids));
+        _hud.EndActivationPressed += () => { if (CanHumanAct()) Submit(new EndActivation(_human)); };
+        _player.Drained += AfterEvents;
+
+        // Show the board behind the start screen.
+        if (_startArmy is not null) NewGame(_startArmy, _startArmy == "ironbound" ? "unfettered" : "ironbound");
+        else NewGame("ironbound", "unfettered", showStart: !_autoplay);
+    }
+
+    private void ParseArgs()
+    {
+        foreach (var arg in OS.GetCmdlineUserArgs())
+        {
+            if (arg == "--autoplay") _autoplay = true;
+            else if (arg.StartsWith("--start=")) _startArmy = arg["--start=".Length..];
+            else if (arg.StartsWith("--screenshot=")) _screenshot = arg["--screenshot=".Length..];
+            else if (arg.StartsWith("--frames=")) _screenshotFrames = int.Parse(arg["--frames=".Length..]);
+            else if (arg.StartsWith("--speed=")) Engine.TimeScale = double.Parse(arg["--speed=".Length..], System.Globalization.CultureInfo.InvariantCulture);
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_screenshot is null || _screenshotFrames <= 0) return;
+        if (++_frame < _screenshotFrames) return;
+        var image = GetViewport().GetTexture().GetImage();
+        image.SavePng(_screenshot);
+        GD.Print($"Saved screenshot to {_screenshot}");
+        GetTree().Quit();
+    }
+
+    private void BuildWorld()
+    {
+        var env = new Godot.Environment
+        {
+            BackgroundMode = Godot.Environment.BGMode.Color,
+            BackgroundColor = new Color(0.12f, 0.13f, 0.16f),
+            AmbientLightSource = Godot.Environment.AmbientSource.Color,
+            AmbientLightColor = new Color(0.6f, 0.6f, 0.65f),
+            AmbientLightEnergy = 0.6f,
+        };
+        AddChild(new WorldEnvironment { Environment = env });
+        AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-55, -30, 0), ShadowEnabled = true });
+        _board = new BoardView { Name = "Board" };
+        AddChild(_board);
+        _figuresRoot = new Node3D { Name = "Figures" };
+        AddChild(_figuresRoot);
+        _camera = new CameraRig { Name = "CameraRig" };
+        AddChild(_camera);
+        _hud = new Hud { Name = "Hud" };
+        AddChild(_hud);
+        _player = new EventPlayer
+        {
+            Name = "EventPlayer",
+            Board = _board,
+            Hud = _hud,
+            FigureLookup = id => _figures.TryGetValue(id, out var f) ? f : null,
+            FigureName = FigureName,
+        };
+        AddChild(_player);
+    }
+
+    public void NewGame(string humanArmy, string aiArmy, bool showStart = false)
+    {
+        _gameId++;
+        var board = BoardLoader.FromJson(DataPaths.Read("maps", "ridge.json"));
+        var cards = CardLoader.FromJson(DataPaths.Read("cards.json"));
+        var armies = ArmyLoader.FromJson(DataPaths.Read("armies.json"));
+        var slots = new List<PlayerSlot>
+        {
+            new(new PlayerId(0), new TeamId(0), humanArmy, 0),
+            new(new PlayerId(1), new TeamId(1), aiArmy, 1),
+        };
+        // The view layer is the only place allowed to pick a random seed.
+        ulong seed = (ulong)Random.Shared.NextInt64();
+        State = GameSetup.Create(board, cards, armies, slots, seed);
+
+        _aiSeats.Clear();
+        foreach (var slot in slots)
+            if (slot.Id != _human || _autoplay)
+                _aiSeats[slot.Id] = new GreedyAgent(seed + (ulong)slot.Id.Index + 1);
+
+        _selected = null;
+        _aiThinking = false;
+        _board.Build(board);
+        _camera.Position = _board.BoardCenter;
+        SpawnFigures();
+        _hud.ClearLog();
+        _hud.Dice.Visible = false;
+        _hud.Card.Visible = false;
+        _hud.GameOver.Visible = false;
+        _hud.Start.Visible = showStart;
+        if (showStart)
+        {
+            _hud.UpdateStatus(State, _human);
+            return;
+        }
+        _hud.Log($"New game on {board.Name}.");
+        AfterEvents();
+    }
+
+    private void SpawnFigures()
+    {
+        foreach (var child in _figuresRoot.GetChildren()) child.QueueFree();
+        _figures.Clear();
+        foreach (var f in State.Figures.Values.OrderBy(f => f.Id))
+        {
+            var view = FigureView.Create(f, State.CardOf(f), State.OwnerOf(f).Index);
+            view.Position = _board.TopCenter(f.Hex);
+            _figuresRoot.AddChild(view);
+            _figures[f.Id] = view;
+        }
+    }
+
+    private string FigureName(int id)
+    {
+        foreach (var u in State.Units.Values)
+            if (u.FigureIds.Contains(id))
+            {
+                var name = State.Cards[u.CardId].Name;
+                return u.Owner == _human && !_autoplay ? $"your {name}" : name;
+            }
+        return $"#{id}";
+    }
+
+    // ---------- the one way state changes ----------
+
+    public void Submit(Command command)
+    {
+        var result = GameRules.Apply(State, command);
+        if (!result.Ok)
+        {
+            _hud.SetMessage(result.Error ?? "Not allowed.");
+            GD.PrintErr($"Rejected {command}: {result.Error}");
+            AfterEvents();
+            return;
+        }
+        _hud.SetMessage("");
+        State = result.State;
+        ClearSelection();
+        _player.Enqueue(result.Events);
+    }
+
+    /// <summary>Called when all events have played: decide who acts next.</summary>
+    private void AfterEvents()
+    {
+        _hud.UpdateStatus(State, _human);
+        _hud.EndButton.Disabled = !CanHumanAct();
+        if (_hud.Start.Visible) return;
+
+        switch (State.Phase)
+        {
+            case Phase.GameOver:
+                ShowGameOver();
+                return;
+            case Phase.AssignOrders:
+            {
+                var waiting = State.Players.Select(p => p.Id).Where(p => !State.IsEliminated(p) && !State.Orders.ContainsKey(p)).ToList();
+                var ai = waiting.FirstOrDefault(p => _aiSeats.ContainsKey(p), new PlayerId(-1));
+                if (ai.Index >= 0) { RunAi(ai); return; }
+                if (waiting.Contains(_human) && !_hud.Orders.Visible) _hud.Orders.Open(State, _human);
+                return;
+            }
+            case Phase.Turns when _aiSeats.ContainsKey(State.ActivePlayer):
+                RunAi(State.ActivePlayer);
+                return;
+            case Phase.Turns:
+                _hud.SetMessage("Your turn: click one of your highlighted figures, then a blue hex to move or a red enemy to attack.");
+                ShowActiveUnit();
+                return;
+        }
+    }
+
+    private void RunAi(PlayerId seat)
+    {
+        if (_aiThinking) return;
+        _aiThinking = true;
+        var view = PlayerView.For(State, seat);
+        var agent = _aiSeats[seat];
+        int game = _gameId;
+        Task.Run(() => agent.Decide(view, seat)).ContinueWith(t =>
+        {
+            Callable.From(() =>
+            {
+                _aiThinking = false;
+                if (game != _gameId) return; // a new game started meanwhile
+                if (t.IsFaulted) { GD.PrintErr(t.Exception); return; }
+                Submit(t.Result);
+            }).CallDeferred();
+        });
+    }
+
+    private void ShowGameOver()
+    {
+        string title;
+        if (State.IsDraw) title = "Draw";
+        else if (_autoplay) title = $"Team {State.WinningTeam!.Value.Index + 1} wins";
+        else title = State.WinningTeam == State.TeamOf(_human) ? "Victory" : "Defeat";
+        _hud.SetMessage("");
+        _hud.GameOver.Open(title);
+        GD.Print($"Game over: {title} after round {State.Round}");
+        if (_autoplay && _screenshot is null) GetTree().Quit();
+    }
+
+    // ---------- human input ----------
+
+    private bool CanHumanAct() =>
+        !_autoplay && State.Phase == Phase.Turns && State.Current is not null && State.ActivePlayer == _human
+        && !_player.Busy && !_aiThinking && !_hud.Start.Visible;
+
+    private IReadOnlyList<Command> HumanLegal() => CanHumanAct() ? LegalCommands.ForTurn(State) : Array.Empty<Command>();
+
+    private void ShowActiveUnit()
+    {
+        _board.ClearHighlights();
+        if (State.Current is null) return;
+        var unit = State.Units[State.Current.UnitId];
+        var figs = State.LivingFigures(unit).ToList();
+        if (figs.Count > 0) _hud.Card.ShowFigure(State, figs[0]);
+        var legal = HumanLegal();
+        var ready = figs.Where(f => legal.Any(c => c is MoveFigure m && m.FigureId == f.Id || c is AttackFigure a && a.AttackerId == f.Id));
+        _board.Highlight(ready.Select(f => f.Hex), VisualCatalog.SelectHighlight);
+    }
+
+    private void ClearSelection()
+    {
+        _selected = null;
+        _board.ClearHighlights();
+    }
+
+    private void Select(int figureId)
+    {
+        _selected = figureId;
+        _board.ClearHighlights();
+        var legal = HumanLegal();
+        var f = State.Figures[figureId];
+        _hud.Card.ShowFigure(State, f);
+        _board.Highlight(new[] { f.Hex }, VisualCatalog.SelectHighlight);
+        _board.Highlight(legal.OfType<MoveFigure>().Where(m => m.FigureId == figureId).Select(m => m.Destination), VisualCatalog.MoveHighlight);
+        _board.Highlight(legal.OfType<AttackFigure>().Where(a => a.AttackerId == figureId).Select(a => State.Figures[a.TargetId].Hex), VisualCatalog.AttackHighlight);
+    }
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (e is InputEventKey { Pressed: true, Keycode: Key.F12 } && _screenshot is not null)
+        {
+            var path = _screenshot.Replace(".png", $"-{++_frame}.png");
+            GetViewport().GetTexture().GetImage().SavePng(path);
+            GD.Print($"Saved screenshot to {path}");
+            return;
+        }
+        if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click) return;
+        var hit = Pick(click.Position);
+        if (hit is null) return;
+
+        int? figureId = FigureView.FigureOf(hit);
+        Hex? hex = BoardView.HexOf(hit);
+        if (figureId is int fid && State.Figures.TryGetValue(fid, out var fig))
+        {
+            hex = fig.Hex;
+            var legal = HumanLegal();
+            if (_selected is int sel && legal.OfType<AttackFigure>().FirstOrDefault(a => a.AttackerId == sel && a.TargetId == fid) is { } attack)
+            {
+                Submit(attack);
+                return;
+            }
+            if (legal.Any(c => c is MoveFigure m && m.FigureId == fid || c is AttackFigure a && a.AttackerId == fid))
+            {
+                Select(fid);
+                return;
+            }
+            _hud.Card.ShowFigure(State, fig); // inspect any figure
+            return;
+        }
+
+        if (hex is Hex target && _selected is int selected)
+        {
+            var moves = HumanLegal().OfType<MoveFigure>().Where(m => m.FigureId == selected && m.Destination == target).ToList();
+            var move = moves.FirstOrDefault(m => !m.UseLeap) ?? moves.FirstOrDefault();
+            if (move is not null) Submit(move);
+        }
+    }
+
+    private Node? Pick(Vector2 screen)
+    {
+        var cam = _camera.Camera;
+        var from = cam.ProjectRayOrigin(screen);
+        var to = from + cam.ProjectRayNormal(screen) * 500f;
+        var query = PhysicsRayQueryParameters3D.Create(from, to);
+        var hit = cam.GetWorld3D().DirectSpaceState.IntersectRay(query);
+        if (hit.Count == 0) return null;
+        return hit["collider"].AsGodotObject() as Node;
+    }
+}

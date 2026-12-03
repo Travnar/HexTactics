@@ -1,0 +1,33 @@
+namespace Tactics.Rules;
+
+/// <summary>Something that happened, in order. The view animates from these.</summary>
+public abstract record GameEvent;
+
+public sealed record OrdersCommitted(PlayerId Player) : GameEvent;
+
+/// <summary>First d20 roll per player, and the resulting turn order (tied players re-rolled among themselves).</summary>
+public sealed record InitiativeRolled(IReadOnlyDictionary<PlayerId, int> Rolls, IReadOnlyList<PlayerId> TurnOrder) : GameEvent;
+
+public sealed record TurnStarted(PlayerId Player, int OrderIndex, string UnitId) : GameEvent;
+
+public sealed record TurnSkipped(PlayerId Player, int OrderIndex, string UnitId) : GameEvent;
+
+public sealed record FigureMoved(int FigureId, IReadOnlyList<Hex> Path) : GameEvent;
+
+public sealed record DisengageStruck(int StrikerId, int MoverId, IReadOnlyList<DieFace> Faces, int Wounds) : GameEvent;
+
+public sealed record AttackResolved(int AttackerId, int TargetId, IReadOnlyList<DieFace> AttackFaces, IReadOnlyList<DieFace> DefenseFaces, int Wounds) : GameEvent;
+
+public sealed record FigureWounded(int FigureId, int Wounds, int RemainingLife) : GameEvent;
+
+public sealed record FigureDestroyed(int FigureId) : GameEvent;
+
+public sealed record FigurePulled(int FigureId, Hex From, Hex To) : GameEvent;
+
+public sealed record PlayerEliminated(PlayerId Player) : GameEvent;
+
+public sealed record RoundEnded(int Round) : GameEvent;
+
+public sealed record GameEnded(TeamId? WinningTeam, bool IsDraw) : GameEvent;
+
+public sealed record ApplyResult(GameState State, IReadOnlyList<GameEvent> Events, bool Ok, string? Error);

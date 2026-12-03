@@ -1,0 +1,70 @@
+using Godot;
+using Tactics.Rules;
+
+namespace Tactics.Game;
+
+/// <summary>One figure on the board: a placeholder capsule (or a model from VisualCatalog) with a name label.</summary>
+public partial class FigureView : Node3D
+{
+    public const string FigureMeta = "figure_id";
+    public int FigureId { get; private set; }
+
+    private MeshInstance3D? _body;
+    private StandardMaterial3D? _material;
+    private Color _baseColor;
+
+    public static FigureView Create(Figure figure, UnitCard card, int seat)
+    {
+        var view = new FigureView { FigureId = figure.Id, Name = $"Figure{figure.Id}" };
+        view._baseColor = VisualCatalog.PlayerColor(seat);
+        float radius = card.Kind == UnitKind.Squad ? 0.22f : 0.3f;
+        float height = card.Kind == UnitKind.Squad ? 0.8f : 1.1f;
+
+        if (VisualCatalog.FigureScene(card.VisualId) is { } scene)
+        {
+            view.AddChild(scene.Instantiate());
+        }
+        else
+        {
+            view._material = new StandardMaterial3D { AlbedoColor = view._baseColor };
+            view._body = new MeshInstance3D
+            {
+                Mesh = new CapsuleMesh { Radius = radius, Height = height },
+                MaterialOverride = view._material,
+                Position = new Vector3(0, height / 2f, 0),
+            };
+            view.AddChild(view._body);
+        }
+
+        var pick = new StaticBody3D();
+        pick.SetMeta(FigureMeta, figure.Id);
+        pick.AddChild(new CollisionShape3D
+        {
+            Shape = new CapsuleShape3D { Radius = radius + 0.05f, Height = height },
+            Position = new Vector3(0, height / 2f, 0),
+        });
+        view.AddChild(pick);
+
+        view.AddChild(new Label3D
+        {
+            Text = card.Kind == UnitKind.Squad ? card.Name.Split(' ')[^1] : card.Name.Split(' ')[^1],
+            Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+            Position = new Vector3(0, height + 0.35f, 0),
+            FontSize = 48,
+            PixelSize = 0.006f,
+            OutlineSize = 12,
+            Modulate = Colors.White,
+        });
+        return view;
+    }
+
+    public void Flash(Color color)
+    {
+        if (_material == null) return;
+        _material.AlbedoColor = color;
+        var tween = CreateTween();
+        tween.TweenProperty(_material, "albedo_color", _baseColor, 0.5f);
+    }
+
+    public static int? FigureOf(Node node) => node.HasMeta(FigureMeta) ? node.GetMeta(FigureMeta).AsInt32() : null;
+}

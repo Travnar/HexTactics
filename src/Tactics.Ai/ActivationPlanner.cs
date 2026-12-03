@@ -1,0 +1,86 @@
+using Tactics.Rules;
+
+namespace Tactics.Ai;
+
+/// <summary>Picks the next command during an activation: improve positions first, then attack, then end.</summary>
+public static class ActivationPlanner
+{
+    public const double ThreatWeight = 0.6;
+    public const double HeightWeight = 0.2;
+    public const double ApproachWeight = 0.15;
+    public const double DisengageCost = 0.5;
+    public const double MinImprovement = 0.05;
+
+    public static Command Next(GameState view, PlayerId me)
+    {
+        var act = view.Current!;
+        var unit = view.Units[act.UnitId];
+        var figures = view.LivingFigures(unit).OrderBy(f => f.Id).ToList();
+
+        // 1. Movement, only before any attack this activation.
+        if (act.Attacked.Count == 0)
+        {
+            MoveFigure? bestMove = null;
+            double bestGain = MinImprovement;
+            foreach (var f in figures.Where(f => !act.Moved.Contains(f.Id)))
+            {
+                double stay = PositionValue(view, f, me);
+                bool leap = Abilities.HasLeap(view.CardOf(f));
+                var plain = Movement.Reachable(view, f.Id, false);
+                var options = plain.Select(kv => (Dest: kv.Key, Path: kv.Value, Leap: false)).ToList();
+                if (leap)
+                    options.AddRange(Movement.Reachable(view, f.Id, true).Where(kv => !plain.ContainsKey(kv.Key)).Select(kv => (Dest: kv.Key, Path: kv.Value, Leap: true)));
+                foreach (var (dest, path, useLeap) in options.OrderBy(o => o.Dest.Q).ThenBy(o => o.Dest.R))
+                {
+                    var moved = Evaluation.WithFigureAt(view, f.Id, dest);
+                    double value = PositionValue(moved, moved.Figures[f.Id], me) - DisengageCost * DisengageCount(view, f, path);
+                    double gain = value - stay;
+                    if (gain > bestGain)
+                    {
+                        bestGain = gain;
+                        bestMove = new MoveFigure(me, f.Id, dest, useLeap);
+                    }
+                }
+            }
+            if (bestMove is not null) return bestMove;
+        }
+
+        // 2. Best attack available now.
+        AttackFigure? bestAttack = null;
+        double bestScore = 0;
+        foreach (var f in figures.Where(f => !act.Attacked.Contains(f.Id)))
+            foreach (var t in Evaluation.Enemies(view, me).OrderBy(t => t.Id))
+            {
+                if (!Combat.CanAttack(view, f, t)) continue;
+                double score = Evaluation.AttackScore(view, f, t);
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestAttack = new AttackFigure(me, f.Id, t.Id);
+                }
+            }
+        if (bestAttack is not null) return bestAttack;
+
+        // 3. Nothing worth doing.
+        return new EndActivation(me);
+    }
+
+    private static double PositionValue(GameState s, Figure f, PlayerId me) =>
+        Evaluation.BestAttackFrom(s, f, me)
+        - ThreatWeight * Evaluation.ThreatAt(s, f, me)
+        + HeightWeight * s.HeightAt(f.Hex)
+        - ApproachWeight * Evaluation.DistanceToNearestEnemy(s, f.Hex, me);
+
+    private static int DisengageCount(GameState s, Figure f, IReadOnlyList<Hex> path)
+    {
+        if (Abilities.IgnoresDisengage(s.CardOf(f))) return 0;
+        int n = 0;
+        var at = f.Hex;
+        foreach (var step in path)
+        {
+            n += Disengage.StrikersForStep(s, f, at, step).Count;
+            at = step;
+        }
+        return n;
+    }
+}

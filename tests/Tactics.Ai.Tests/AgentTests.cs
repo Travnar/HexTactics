@@ -1,0 +1,175 @@
+using System.Collections.Immutable;
+using System.Diagnostics;
+
+namespace Tactics.Ai.Tests;
+using static TestGames;
+using static Driver;
+
+public class AgentTests
+{
+    private static Dictionary<PlayerId, IAgent> Agents(int n, Func<int, IAgent>? make = null) =>
+        Enumerable.Range(0, n).ToDictionary(i => P(i), i => make?.Invoke(i) ?? new GreedyAgent((ulong)(i + 1)));
+
+    [Fact]
+    public void Odds_KnownValues()
+    {
+        Assert.Equal(0.5, Odds.ExpectedWounds(1, 0), 6);
+        Assert.Equal(0.375, Odds.ExpectedWounds(2, 2), 6);
+        Assert.Equal(0.0, Odds.ExpectedWounds(0, 3), 6);
+        Assert.Equal(1.5, Odds.ExpectedWounds(3, 0), 6);
+        var dist = Odds.WoundDistribution(2, 2);
+        Assert.Equal(1.0, dist.Sum(), 6);
+        Assert.Equal(0.0625, dist[2], 6);
+        Assert.Equal(0.25, dist[1], 6);
+        Assert.Equal(0.6875, dist[0], 6);
+    }
+
+    [Fact]
+    public void Agent_OnlyIssuesLegalCommands()
+    {
+        var (final, commands) = MatchRunner.Run(TwoPlayer(3), Agents(2));
+        Assert.Equal(Phase.GameOver, final.Phase);
+        Assert.True(commands > 10);
+    }
+
+    private sealed class CheckingAgent(IAgent inner) : IAgent
+    {
+        public int Calls;
+
+        public Command Decide(GameState view, PlayerId me)
+        {
+            Calls++;
+            Assert.Equal(new Rng(0), view.Rng);
+            foreach (var (p, orders) in view.Orders)
+            {
+                if (p == me) continue;
+                for (int k = view.RevealedCount[p]; k < orders.Length; k++) Assert.Equal(PlayerView.Hidden, orders[k]);
+            }
+            return inner.Decide(view, me);
+        }
+    }
+
+    [Fact]
+    public void Agent_NeverSeesHiddenOrders()
+    {
+        var a = new CheckingAgent(new GreedyAgent(1));
+        var b = new CheckingAgent(new GreedyAgent(2));
+        MatchRunner.Run(TwoPlayer(8), new Dictionary<PlayerId, IAgent> { [P(0)] = a, [P(1)] = b });
+        Assert.True(a.Calls > 0 && b.Calls > 0);
+    }
+
+    [Fact]
+    public void Agent_WithNoOptions_EndsActivation()
+    {
+        var s = TwoPlayer(1, Flat(14, 10));
+        AllOrders(ref s, Three("warden_halveth"), Three("kesh_brokenchain"));
+        EndUntilActive(ref s, P(0));
+        s = s with { Current = s.Current! with { Moved = ImmutableHashSet.Create(1) } };
+        Assert.Equal(new EndActivation(P(0)), new GreedyAgent(1).Decide(PlayerView.For(s, P(0)), P(0)));
+    }
+
+    [Fact]
+    public void Agent_TakesAvailableKill()
+    {
+        var s = TwoPlayer(1, Flat(14, 10));
+        AllOrders(ref s, Three("warden_halveth"), Three("kesh_brokenchain"));
+        EndUntilActive(ref s, P(0));
+        s = s.Only(1, 6, 8).Place(1, 5, 5).Place(6, 6, 5).Place(8, 4, 5);
+        var agent = new GreedyAgent(1);
+        for (int i = 0; i < 5; i++)
+        {
+            var c = agent.Decide(PlayerView.For(s, P(0)), P(0));
+            if (c is AttackFigure a) { Assert.Equal(8, a.TargetId); return; }
+            Assert.IsType<MoveFigure>(c);
+            Do(ref s, c);
+        }
+        Assert.Fail("agent never attacked");
+    }
+
+    [Fact]
+    public void Agent_AssignsOwnLivingUnits()
+    {
+        var s = TwoPlayer(2);
+        var c = Assert.IsType<AssignOrders>(new GreedyAgent(1).Decide(PlayerView.For(s, P(1)), P(1)));
+        Assert.Equal(3, c.UnitIds.Count);
+        Assert.All(c.UnitIds, id => Assert.Equal(P(1), s.Units[id].Owner));
+    }
+
+    [Fact]
+    [Trait("Category", "Slow")]
+    public void Smoke_200SeededAiVsAiMatches_AllTerminate()
+    {
+        var wins = new int[3];
+        for (ulong seed = 1; seed <= 200; seed++)
+        {
+            var (final, _) = MatchRunner.Run(TwoPlayer(seed), Agents(2, i => new GreedyAgent(seed * 10 + (ulong)i)));
+            Assert.Equal(Phase.GameOver, final.Phase);
+            wins[final.WinningTeam?.Index ?? 2]++;
+        }
+        File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "balance.txt"), $"ironbound {wins[0]}, unfettered {wins[1]}, draws {wins[2]}");
+    }
+
+    [Fact]
+    [Trait("Category", "Slow")]
+    public void Smoke_MultiPlayer_AllTerminate()
+    {
+        var ridge = Ridge;
+        for (ulong seed = 1; seed <= 50; seed++)
+        {
+            var three = GameSetup.Create(ridge, Cards, Armies, Slots("ironbound", "unfettered", "ironbound"), seed);
+            Assert.Equal(Phase.GameOver, MatchRunner.Run(three, Agents(3)).Final.Phase);
+            var four = GameSetup.Create(ridge, Cards, Armies, Slots("ironbound", "unfettered", "unfettered", "ironbound"), seed);
+            Assert.Equal(Phase.GameOver, MatchRunner.Run(four, Agents(4)).Final.Phase);
+            var teams = new[]
+            {
+                new PlayerSlot(P(0), new TeamId(0), "ironbound", 0), new PlayerSlot(P(1), new TeamId(1), "unfettered", 1),
+                new PlayerSlot(P(2), new TeamId(0), "unfettered", 2), new PlayerSlot(P(3), new TeamId(1), "ironbound", 3),
+            };
+            var twoVTwo = GameSetup.Create(ridge, Cards, Armies, teams, seed);
+            var end = MatchRunner.Run(twoVTwo, Agents(4)).Final;
+            Assert.Equal(Phase.GameOver, end.Phase);
+        }
+        var big = EightZoneBoard();
+        for (ulong seed = 1; seed <= 10; seed++)
+        {
+            var eight = GameSetup.Create(big, Cards, Armies,
+                Slots(Enumerable.Range(0, 8).Select(i => i % 2 == 0 ? "ironbound" : "unfettered").ToArray()), seed);
+            Assert.Equal(Phase.GameOver, MatchRunner.Run(eight, Agents(8), maxCommands: 20000).Final.Phase);
+        }
+    }
+
+    /// <summary>24×24 board with 8 start zones around the edge.</summary>
+    private static Board EightZoneBoard()
+    {
+        var flat = Flat(24, 24, zones: 1, heightAt: (c, r) => (c / 4 + r / 4) % 3);
+        var zones = new List<IReadOnlyList<Hex>>();
+        var anchors = new[] { (1, 1), (11, 0), (20, 1), (21, 11), (20, 21), (11, 22), (1, 21), (0, 11) };
+        foreach (var (c0, r0) in anchors)
+            zones.Add(Enumerable.Range(0, 3).SelectMany(dc => Enumerable.Range(0, 2).Select(dr => Hex.FromOffsetOddR(c0 + dc, r0 + dr))).ToList());
+        return new Board("Eight", flat.Tiles, zones);
+    }
+
+    [Fact]
+    public void Decision_Under1Second()
+    {
+        long worst = 0;
+        for (ulong seed = 1; seed <= 20; seed++)
+        {
+            var timed = new Dictionary<PlayerId, IAgent>();
+            for (int i = 0; i < 2; i++) timed[P(i)] = new TimedAgent(new GreedyAgent(seed + (ulong)i), t => worst = Math.Max(worst, t));
+            MatchRunner.Run(TwoPlayer(seed), timed);
+        }
+        Assert.True(worst < 1000, $"slowest decision took {worst} ms");
+    }
+
+    private sealed class TimedAgent(IAgent inner, Action<long> report) : IAgent
+    {
+        public Command Decide(GameState view, PlayerId me)
+        {
+            var sw = Stopwatch.StartNew();
+            var c = inner.Decide(view, me);
+            report(sw.ElapsedMilliseconds);
+            return c;
+        }
+    }
+}

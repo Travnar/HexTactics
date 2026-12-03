@@ -1,0 +1,33 @@
+using Godot;
+using Tactics.Rules;
+
+namespace Tactics.Game;
+
+/// <summary>
+/// The only place that maps game data to art. Changing the art style means editing this file and adding assets:
+/// return a model scene from <see cref="FigureScene"/> and adjust the colors or materials here.
+/// </summary>
+public static class VisualCatalog
+{
+    public static Color TerrainColor(Terrain terrain) => terrain switch
+    {
+        Terrain.Rock => new Color(0.42f, 0.40f, 0.38f),
+        Terrain.Water => new Color(0.25f, 0.45f, 0.75f),
+        _ => new Color(0.30f, 0.48f, 0.24f),
+    };
+
+    /// <summary>Distinct color for any player seat (golden-ratio hue steps, so no fixed-size list).</summary>
+    public static Color PlayerColor(int seat)
+    {
+        if (seat == 0) return new Color(0.2f, 0.45f, 0.95f);
+        if (seat == 1) return new Color(0.9f, 0.3f, 0.25f);
+        return Color.FromHsv((0.12f + seat * 0.618034f) % 1f, 0.7f, 0.9f);
+    }
+
+    /// <summary>A model for a unit's figures, by the card's visual id. Null means use the placeholder capsule.</summary>
+    public static PackedScene? FigureScene(string visualId) => null;
+
+    public static readonly Color MoveHighlight = new(0.3f, 0.6f, 1f, 0.55f);
+    public static readonly Color AttackHighlight = new(1f, 0.25f, 0.2f, 0.6f);
+    public static readonly Color SelectHighlight = new(1f, 0.9f, 0.3f, 0.6f);
+}

@@ -1,0 +1,56 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{26808BC7-8E9D-4672-AC02-494C3B84DF07}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tactics.Rules", "src\Tactics.Rules\Tactics.Rules.csproj", "{E2266B0F-27A3-4AE4-A91F-A764B2DBE032}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{25C8F749-FAC9-4175-95F4-ADA71B24BF7B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tactics.Rules.Tests", "tests\Tactics.Rules.Tests\Tactics.Rules.Tests.csproj", "{56125415-5251-4760-BBC4-BAA88F765F3C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tactics.Ai", "src\Tactics.Ai\Tactics.Ai.csproj", "{09A03C94-24BD-484A-908C-0492D51E9647}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tactics.Ai.Tests", "tests\Tactics.Ai.Tests\Tactics.Ai.Tests.csproj", "{411FA6FA-0FA6-4B4A-BD0A-6BEE2163A1F4}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HexTactics", "godot\HexTactics.csproj", "{C67BB8D1-79C7-4CD0-9F86-CDA67BED2DE9}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{E2266B0F-27A3-4AE4-A91F-A764B2DBE032}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E2266B0F-27A3-4AE4-A91F-A764B2DBE032}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E2266B0F-27A3-4AE4-A91F-A764B2DBE032}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E2266B0F-27A3-4AE4-A91F-A764B2DBE032}.Release|Any CPU.Build.0 = Release|Any CPU
+		{56125415-5251-4760-BBC4-BAA88F765F3C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{56125415-5251-4760-BBC4-BAA88F765F3C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{56125415-5251-4760-BBC4-BAA88F765F3C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{56125415-5251-4760-BBC4-BAA88F765F3C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{09A03C94-24BD-484A-908C-0492D51E9647}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{09A03C94-24BD-484A-908C-0492D51E9647}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{09A03C94-24BD-484A-908C-0492D51E9647}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{09A03C94-24BD-484A-908C-0492D51E9647}.Release|Any CPU.Build.0 = Release|Any CPU
+		{411FA6FA-0FA6-4B4A-BD0A-6BEE2163A1F4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{411FA6FA-0FA6-4B4A-BD0A-6BEE2163A1F4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{411FA6FA-0FA6-4B4A-BD0A-6BEE2163A1F4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{411FA6FA-0FA6-4B4A-BD0A-6BEE2163A1F4}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C67BB8D1-79C7-4CD0-9F86-CDA67BED2DE9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C67BB8D1-79C7-4CD0-9F86-CDA67BED2DE9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C67BB8D1-79C7-4CD0-9F86-CDA67BED2DE9}.Release|Any CPU.ActiveCfg = Debug|Any CPU
+		{C67BB8D1-79C7-4CD0-9F86-CDA67BED2DE9}.Release|Any CPU.Build.0 = Debug|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{E2266B0F-27A3-4AE4-A91F-A764B2DBE032} = {26808BC7-8E9D-4672-AC02-494C3B84DF07}
+		{56125415-5251-4760-BBC4-BAA88F765F3C} = {25C8F749-FAC9-4175-95F4-ADA71B24BF7B}
+		{09A03C94-24BD-484A-908C-0492D51E9647} = {26808BC7-8E9D-4672-AC02-494C3B84DF07}
+		{411FA6FA-0FA6-4B4A-BD0A-6BEE2163A1F4} = {25C8F749-FAC9-4175-95F4-ADA71B24BF7B}
+	EndGlobalSection
+EndGlobal

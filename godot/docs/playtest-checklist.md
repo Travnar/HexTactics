@@ -1,0 +1,43 @@
+# Prototype playtest checklist (Windows)
+
+Setup: install the .NET 8 SDK and Godot 4.7 **.NET** edition. Open `godot/project.godot` and press Play (F5).
+
+Tick each item as you play. Note anything that feels wrong, not only bugs.
+
+## Start
+- [ ] The title screen shows "Champions of Shackle" with two buttons. Start as **the Ironbound**.
+- [ ] The Chainridge map shows stacked hex columns (a central ridge, two tall outcrops, a small pond), with your blue figures on the left and red on the right.
+- [ ] The camera works: right-drag orbits, middle-drag or WASD pans, and the wheel zooms.
+
+## Orders
+- [ ] The order dialog appears. Put **two markers on one unit** (for example Warden Halveth on I and II) and confirm.
+- [ ] The top-left panel shows your markers by name and the computer's as "?" until they're revealed.
+- [ ] The log shows the initiative rolls, and turns alternate: everyone's Order I, then Order II, then Order III.
+- [ ] The unit holding two markers activates twice, and it can move again on its second activation.
+
+## Moving
+- [ ] On your turn, the active unit's figures are outlined in yellow. Clicking one shows blue hexes (moves) and red hexes (attack targets).
+- [ ] Walking uphill costs more: a hex 1 level up costs 2, and a climb larger than the figure's Climb is never offered.
+- [ ] Squads (Sentinels or Skirmishers) can move each figure once, then attack with each figure once. No moves are allowed after any attack.
+- [ ] Moving a figure away from an adjacent enemy triggers a **disengage strike** (1 die, no defense roll), shown in the dice tray.
+
+## Combat
+- [ ] Attacking from higher ground adds an attack die, and defending from higher ground adds a defense die (count the dice in the tray).
+- [ ] A ranged attack (Orra or Skirmishers) through or behind the ridge isn't offered when line of sight is blocked.
+- [ ] Orra's **Drag Down**: after she wounds a target that survives, it's pulled 1 hex toward her.
+- [ ] Halveth's **Hold Fast** and the Sentinels' **Shield Wall** show up as extra defense dice when they apply.
+
+## Playing as the Unfettered (play again, choose the other faction)
+- [ ] Kesh's **Leap**: a cliff taller than his Climb is offered once per move (the hex turns blue).
+- [ ] Vell's **Slip Away**: moving away from enemies causes no disengage strike.
+- [ ] Skirmishers' **Volley**: the second Skirmisher attacking the same target rolls one more die.
+
+## Computer opponent and the end
+- [ ] The computer never stalls for more than about 1 second per action.
+- [ ] Destroyed figures disappear. The game ends with Victory, Defeat or Draw (after round 12, the side with more life left wins).
+- [ ] "Play again" returns to the title screen and a new game starts cleanly.
+
+## Feel (write a sentence each)
+- Does height matter enough?
+- Are the Ironbound and the Unfettered close to even? (Computer-vs-computer testing favored the Unfettered heavily.)
+- Is the hidden-orders guessing fun?

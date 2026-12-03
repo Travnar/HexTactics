@@ -1,0 +1,71 @@
+namespace Tactics.Rules;
+
+/// <summary>Unit abilities (spec section 7). All are passive or automatic except Leap, a flag on MoveFigure.</summary>
+public static class Abilities
+{
+    public const string HoldFast = "hold_fast";
+    public const string DragDown = "drag_down";
+    public const string ShieldWall = "shield_wall";
+    public const string Leap = "leap";
+    public const string SlipAway = "slip_away";
+    public const string Volley = "volley";
+
+    public static int AttackBonus(GameState s, Figure attacker, Figure target)
+    {
+        var card = s.CardOf(attacker);
+        if (card.AbilityId == Volley && s.Current is { } act && act.UnitId == attacker.UnitId
+            && act.AttackedTargets.Contains(target.Id) && !act.Attacked.Contains(attacker.Id))
+            return 1;
+        return 0;
+    }
+
+    public static int DefenseBonus(GameState s, Figure attacker, Figure defender)
+    {
+        var card = s.CardOf(defender);
+        switch (card.AbilityId)
+        {
+            case HoldFast:
+            {
+                var owner = s.OwnerOf(defender);
+                int h = s.HeightAt(defender.Hex);
+                var adjacentEnemies = s.Figures.Values
+                    .Where(e => e.Hex.DistanceTo(defender.Hex) == 1 && s.AreEnemies(s.OwnerOf(e), owner))
+                    .ToList();
+                return adjacentEnemies.Count > 0 && adjacentEnemies.All(e => s.HeightAt(e.Hex) < h) ? 1 : 0;
+            }
+            case ShieldWall:
+                return s.Figures.Values.Any(f => f.Id != defender.Id && f.UnitId == defender.UnitId && f.Hex.DistanceTo(defender.Hex) == 1) ? 1 : 0;
+            default:
+                return 0;
+        }
+    }
+
+    public static bool IgnoresDisengage(UnitCard c) => c.AbilityId == SlipAway;
+
+    public static bool HasLeap(UnitCard c) => c.AbilityId == Leap;
+
+    /// <summary>
+    /// Where Drag Down pulls the target: the open neighbor of the target's hex that is closest to the attacker
+    /// (and strictly closer than the target is now). Ties break by lower (Q, R). Null if none or not applicable.
+    /// </summary>
+    public static Hex? DragDownDestination(GameState s, Figure attacker, Figure target)
+    {
+        var card = s.CardOf(attacker);
+        if (card.AbilityId != DragDown || card.Range <= 1) return null;
+        int now = target.Hex.DistanceTo(attacker.Hex);
+        var best = target.Hex.Neighbors()
+            .Where(n => s.Board.Tiles.ContainsKey(n) && s.FigureAt(n) is null && n.DistanceTo(attacker.Hex) < now)
+            .OrderBy(n => n.DistanceTo(attacker.Hex)).ThenBy(n => n.Q).ThenBy(n => n.R)
+            .Cast<Hex?>()
+            .FirstOrDefault();
+        return best;
+    }
+
+    /// <summary>Runs after an attack that wounded a target that survived.</summary>
+    internal static GameState AfterWoundingAttack(GameState s, Figure attacker, Figure target, List<GameEvent> events)
+    {
+        if (DragDownDestination(s, attacker, target) is not { } to) return s;
+        events.Add(new FigurePulled(target.Id, target.Hex, to));
+        return s with { Figures = s.Figures.SetItem(target.Id, target with { Hex = to }) };
+    }
+}

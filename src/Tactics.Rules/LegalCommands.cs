@@ -1,0 +1,34 @@
+namespace Tactics.Rules;
+
+public static class LegalCommands
+{
+    /// <summary>
+    /// Every legal command for the active player during a turn: each move for each unmoved figure (a Leap variant only
+    /// where the destination needs it), each attack, and EndActivation. Empty outside the Turns phase.
+    /// </summary>
+    public static IReadOnlyList<Command> ForTurn(GameState s)
+    {
+        var result = new List<Command>();
+        if (s.Phase != Phase.Turns || s.Current is not { } act) return result;
+        var p = s.ActivePlayer;
+        var figures = s.LivingFigures(s.Units[act.UnitId]).OrderBy(f => f.Id).ToList();
+        if (act.Attacked.Count == 0)
+        {
+            foreach (var f in figures.Where(f => !act.Moved.Contains(f.Id)))
+            {
+                var plain = Movement.Reachable(s, f.Id, false);
+                foreach (var dest in plain.Keys.OrderBy(h => h.Q).ThenBy(h => h.R))
+                    result.Add(new MoveFigure(p, f.Id, dest));
+                if (Abilities.HasLeap(s.CardOf(f)))
+                    foreach (var dest in Movement.Reachable(s, f.Id, true).Keys.Where(h => !plain.ContainsKey(h)).OrderBy(h => h.Q).ThenBy(h => h.R))
+                        result.Add(new MoveFigure(p, f.Id, dest, UseLeap: true));
+            }
+        }
+        foreach (var f in figures.Where(f => !act.Attacked.Contains(f.Id)))
+            foreach (var t in s.Figures.Values.OrderBy(t => t.Id))
+                if (Combat.CanAttack(s, f, t))
+                    result.Add(new AttackFigure(p, f.Id, t.Id));
+        result.Add(new EndActivation(p));
+        return result;
+    }
+}

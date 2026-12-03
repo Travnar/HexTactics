@@ -1,0 +1,4 @@
+[
+  { "id": "ironbound", "name": "The Ironbound", "cardIds": ["warden_halveth", "chainspeaker_orra", "gaol_sentinels"] },
+  { "id": "unfettered", "name": "The Unfettered", "cardIds": ["kesh_brokenchain", "vell_thornwise", "ashmark_skirmishers"] }
+]

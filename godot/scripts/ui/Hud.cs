@@ -1,0 +1,129 @@
+using System;
+using System.Linq;
+using System.Text;
+using Godot;
+using Tactics.Rules;
+
+namespace Tactics.Game.UI;
+
+/// <summary>All on-screen UI. GameController fills it in and listens to its events.</summary>
+public partial class Hud : CanvasLayer
+{
+    public UnitCardPanel Card { get; private set; } = null!;
+    public DiceTray Dice { get; private set; } = null!;
+    public OrderDialog Orders { get; private set; } = null!;
+    public StartPanel Start { get; private set; } = null!;
+    public GameOverPanel GameOver { get; private set; } = null!;
+    public Button EndButton { get; private set; } = null!;
+
+    public event Action? EndActivationPressed;
+
+    private RichTextLabel _status = null!;
+    private RichTextLabel _log = null!;
+    private Label _message = null!;
+
+    public override void _Ready()
+    {
+        _status = Ui.Rich(16);
+        _status.CustomMinimumSize = new Vector2(520, 0);
+        var top = Ui.Panel(_status);
+        top.Position = new Vector2(12, 12);
+        AddChild(top);
+
+        Card = new UnitCardPanel();
+        Card.SetAnchorsPreset(Control.LayoutPreset.BottomLeft);
+        Card.Position = new Vector2(12, -190);
+        AddChild(Card);
+
+        _log = Ui.Rich(13);
+        _log.FitContent = false;
+        _log.ScrollFollowing = true;
+        _log.ScrollActive = true;
+        _log.CustomMinimumSize = new Vector2(360, 220);
+        var logPanel = Ui.Panel(_log);
+        logPanel.SetAnchorsPreset(Control.LayoutPreset.TopRight);
+        logPanel.Position = new Vector2(-390, 12);
+        AddChild(logPanel);
+
+        Dice = new DiceTray();
+        Dice.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
+        Dice.Position = new Vector2(-220, -190);
+        AddChild(Dice);
+
+        var actions = new HBoxContainer();
+        actions.SetAnchorsPreset(Control.LayoutPreset.BottomRight);
+        actions.Position = new Vector2(-190, -60);
+        EndButton = Ui.Button("End activation", () => EndActivationPressed?.Invoke());
+        actions.AddChild(EndButton);
+        AddChild(actions);
+
+        _message = Ui.Label("", 16);
+        _message.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
+        _message.Position = new Vector2(-300, -50);
+        _message.CustomMinimumSize = new Vector2(600, 0);
+        _message.HorizontalAlignment = HorizontalAlignment.Center;
+        AddChild(_message);
+
+        Orders = new OrderDialog();
+        Orders.SetAnchorsPreset(Control.LayoutPreset.Center);
+        Orders.Position = new Vector2(-220, -120);
+        AddChild(Orders);
+
+        GameOver = new GameOverPanel();
+        GameOver.SetAnchorsPreset(Control.LayoutPreset.Center);
+        GameOver.Position = new Vector2(-120, -60);
+        AddChild(GameOver);
+
+        Start = new StartPanel();
+        Start.SetAnchorsPreset(Control.LayoutPreset.Center);
+        Start.Position = new Vector2(-200, -120);
+        AddChild(Start);
+    }
+
+    public void SetMessage(string text) => _message.Text = text;
+
+    public void Log(string bbcode) => _log.AppendText(bbcode + "\n");
+
+    public void ClearLog() => _log.Clear();
+
+    /// <summary>Round, whose turn it is, and every player's order markers as the human can see them.</summary>
+    public void UpdateStatus(GameState s, PlayerId human)
+    {
+        var view = PlayerView.For(s, human);
+        var sb = new StringBuilder();
+        if (s.Phase == Phase.GameOver) sb.Append("[b]Game over[/b]");
+        else sb.Append($"[b]Round {s.Round} of {Constants.MaxRounds}[/b]   ");
+        if (s.Phase == Phase.AssignOrders) sb.Append("Assigning orders");
+        else if (s.Phase == Phase.Turns && s.Current is not null)
+        {
+            var who = s.ActivePlayer == human ? "Your turn" : $"Player {s.ActivePlayer.Index + 1}'s turn";
+            sb.Append($"{who}: Order {Numeral(s.ActiveOrderIndex)}, {s.Cards[s.Units[s.Current.UnitId].CardId].Name}");
+        }
+        sb.Append('\n');
+        string[] numerals = { "I", "II", "III" };
+        foreach (var slot in s.Players)
+        {
+            var color = Ui.Hex(VisualCatalog.PlayerColor(slot.Id.Index));
+            string name = slot.Id == human ? "You" : $"Player {slot.Id.Index + 1} (AI)";
+            sb.Append($"[color=#{color}]■[/color] {name}: ");
+            if (s.IsEliminated(slot.Id)) { sb.Append("[i]eliminated[/i]\n"); continue; }
+            if (s.Phase == Phase.GameOver) { }
+            else if (view.Orders.TryGetValue(slot.Id, out var orders))
+            {
+                for (int k = 0; k < orders.Length; k++)
+                {
+                    string label = orders[k] == PlayerView.Hidden ? "?" : ShortName(s, orders[k]);
+                    sb.Append($"[{numerals[k]}: {label}] ");
+                }
+            }
+            else sb.Append("[i]choosing orders[/i]");
+            sb.Append($"  Life {s.RemainingLife(slot.Id)}\n");
+        }
+        _status.Text = sb.ToString();
+    }
+
+    public static string Numeral(int index) => index switch { 0 => "I", 1 => "II", 2 => "III", _ => (index + 1).ToString() };
+
+    public static string ShortName(GameState s, string unitId) =>
+        s.Units.TryGetValue(unitId, out var u) ? s.Cards[u.CardId].Name.Split(' ')[^1] : unitId;
+}

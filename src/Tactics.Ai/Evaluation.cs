@@ -1,0 +1,56 @@
+using Tactics.Rules;
+
+namespace Tactics.Ai;
+
+/// <summary>Shared scoring helpers. Everything uses expectations, never the (scrubbed) RNG.</summary>
+internal static class Evaluation
+{
+    public const double KillBonus = 1.0;
+
+    public static int RemainingLife(GameState s, Figure f) => s.CardOf(f).Life - f.Wounds;
+
+    /// <summary>Value of attacking now: expected wounds (capped) plus a bonus for the kill chance.</summary>
+    public static double AttackScore(GameState s, Figure attacker, Figure target)
+    {
+        var (e, kill) = Odds.Against(Combat.AttackDice(s, attacker, target), Combat.DefenseDice(s, attacker, target), RemainingLife(s, target));
+        return e + KillBonus * kill;
+    }
+
+    public static IEnumerable<Figure> Enemies(GameState s, PlayerId me) =>
+        s.Figures.Values.Where(f => s.AreEnemies(s.OwnerOf(f), me));
+
+    public static double BestAttackFrom(GameState s, Figure f, PlayerId me)
+    {
+        double best = 0;
+        foreach (var e in Enemies(s, me))
+            if (Combat.CanAttack(s, f, e)) best = Math.Max(best, AttackScore(s, f, e));
+        return best;
+    }
+
+    /// <summary>Rough danger at the figure's hex: expected wounds from each enemy that could plausibly reach it next turn.</summary>
+    public static double ThreatAt(GameState s, Figure f, PlayerId me)
+    {
+        double threat = 0;
+        var card = s.CardOf(f);
+        int life = RemainingLife(s, f);
+        foreach (var e in Enemies(s, me))
+        {
+            var ec = s.CardOf(e);
+            if (e.Hex.DistanceTo(f.Hex) > ec.Move + ec.Range) continue;
+            int atk = ec.Attack + (s.HeightAt(e.Hex) > s.HeightAt(f.Hex) ? Constants.HeightBonusDice : 0);
+            int def = card.Defense + (s.HeightAt(f.Hex) > s.HeightAt(e.Hex) ? Constants.HeightBonusDice : 0);
+            threat += Odds.Against(atk, def, life).Expected;
+        }
+        return threat;
+    }
+
+    public static int DistanceToNearestEnemy(GameState s, Hex h, PlayerId me)
+    {
+        int best = int.MaxValue;
+        foreach (var e in Enemies(s, me)) best = Math.Min(best, e.Hex.DistanceTo(h));
+        return best == int.MaxValue ? 0 : best;
+    }
+
+    public static GameState WithFigureAt(GameState s, int figureId, Hex h) =>
+        s with { Figures = s.Figures.SetItem(figureId, s.Figures[figureId] with { Hex = h }) };
+}

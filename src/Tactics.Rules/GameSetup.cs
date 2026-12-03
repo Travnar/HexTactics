@@ -1,0 +1,70 @@
+using System.Collections.Immutable;
+
+namespace Tactics.Rules;
+
+public static class GameSetup
+{
+    /// <summary>
+    /// Creates a new game. Figures are auto-deployed into each player's start zone in army card order,
+    /// filling the zone's hexes in list order. Figure ids start at 1.
+    /// </summary>
+    public static GameState Create(
+        Board board,
+        IReadOnlyDictionary<string, UnitCard> cards,
+        IReadOnlyDictionary<string, Army> armies,
+        IReadOnlyList<PlayerSlot> players,
+        ulong seed)
+    {
+        if (players.Count < Constants.MinPlayers || players.Count > Constants.MaxPlayers)
+            throw new ArgumentException($"A game needs {Constants.MinPlayers} to {Constants.MaxPlayers} players.");
+        for (int i = 0; i < players.Count; i++)
+            if (players[i].Id.Index != i) throw new ArgumentException("Player ids must be 0..N-1 in order.");
+        if (players.Select(p => p.Team).Distinct().Count() < 2)
+            throw new ArgumentException("A game needs at least two teams.");
+        if (players.Select(p => p.StartZone).Distinct().Count() != players.Count)
+            throw new ArgumentException("Each player needs their own start zone.");
+
+        var units = ImmutableDictionary.CreateBuilder<string, Unit>();
+        var figures = ImmutableDictionary.CreateBuilder<int, Figure>();
+        int nextId = 1;
+        foreach (var slot in players)
+        {
+            if (slot.StartZone < 0 || slot.StartZone >= board.StartZones.Count)
+                throw new ArgumentException($"Board has no start zone {slot.StartZone}.");
+            if (!armies.TryGetValue(slot.ArmyId, out var army))
+                throw new ArgumentException($"Unknown army '{slot.ArmyId}'.");
+            var zone = board.StartZones[slot.StartZone];
+            int z = 0;
+            foreach (var cardId in army.CardIds)
+            {
+                var card = cards.TryGetValue(cardId, out var c) ? c : throw new ArgumentException($"Unknown card '{cardId}'.");
+                var unitId = $"{slot.Id.Index}:{cardId}";
+                var ids = ImmutableArray.CreateBuilder<int>();
+                for (int i = 0; i < card.FigureCount; i++)
+                {
+                    if (z >= zone.Count) throw new ArgumentException($"Start zone {slot.StartZone} is too small for army '{army.Id}'.");
+                    figures.Add(nextId, new Figure(nextId, unitId, zone[z++], 0));
+                    ids.Add(nextId++);
+                }
+                units.Add(unitId, new Unit(unitId, cardId, slot.Id, ids.ToImmutable()));
+            }
+        }
+
+        return new GameState(
+            board,
+            cards.ToImmutableDictionary(),
+            units.ToImmutable(),
+            figures.ToImmutable(),
+            Round: 1,
+            Phase: Phase.AssignOrders,
+            Orders: ImmutableDictionary<PlayerId, ImmutableArray<string>>.Empty,
+            RevealedCount: players.ToImmutableDictionary(p => p.Id, _ => 0),
+            Players: players.ToImmutableArray(),
+            TurnOrder: players.Select(p => p.Id).ToImmutableArray(),
+            TurnIndex: 0,
+            Current: null,
+            Rng: new Rng(seed),
+            WinningTeam: null,
+            IsDraw: false);
+    }
+}
