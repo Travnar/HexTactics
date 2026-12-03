@@ -21,6 +21,8 @@ public partial class Hud : CanvasLayer
     private RichTextLabel _status = null!;
     private RichTextLabel _log = null!;
     private Label _message = null!;
+    private PanelContainer _banner = null!;
+    private Label _bannerText = null!;
 
     public override void _Ready()
     {
@@ -47,7 +49,7 @@ public partial class Hud : CanvasLayer
 
         Dice = new DiceTray();
         Dice.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
-        Dice.Position = new Vector2(-220, -190);
+        Dice.Position = new Vector2(-220, -290);
         AddChild(Dice);
 
         var actions = new HBoxContainer();
@@ -63,6 +65,15 @@ public partial class Hud : CanvasLayer
         _message.CustomMinimumSize = new Vector2(600, 0);
         _message.HorizontalAlignment = HorizontalAlignment.Center;
         AddChild(_message);
+
+        _bannerText = Ui.Label("", 30);
+        _bannerText.AutowrapMode = TextServer.AutowrapMode.Off;
+        _bannerText.HorizontalAlignment = HorizontalAlignment.Center;
+        _banner = Ui.Panel(_bannerText);
+        _banner.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
+        _banner.GrowHorizontal = Control.GrowDirection.Both;
+        _banner.Visible = false;
+        AddChild(_banner);
 
         Orders = new OrderDialog();
         Orders.SetAnchorsPreset(Control.LayoutPreset.Center);
@@ -81,6 +92,20 @@ public partial class Hud : CanvasLayer
     }
 
     public void SetMessage(string text) => _message.Text = text;
+
+    /// <summary>A large centered line near the top of the screen, such as whose turn it is.</summary>
+    public void ShowBanner(string text)
+    {
+        _bannerText.Text = text;
+        _banner.Visible = true;
+        var size = _banner.GetCombinedMinimumSize();
+        _banner.OffsetLeft = -size.X / 2;
+        _banner.OffsetRight = size.X / 2;
+        _banner.OffsetTop = 150;
+        _banner.OffsetBottom = 150 + size.Y;
+    }
+
+    public void HideBanner() => _banner.Visible = false;
 
     public void Log(string bbcode) => _log.AppendText(bbcode + "\n");
 

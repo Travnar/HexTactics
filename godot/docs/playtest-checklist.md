@@ -37,6 +37,15 @@ Tick each item as you play. Note anything that feels wrong, not only bugs.
 - [ ] Destroyed figures disappear. The game ends with Victory, Defeat or Draw (after round 12, the side with more life left wins).
 - [ ] "Play again" returns to the title screen and a new game starts cleanly.
 
+## Pacing and rolls
+- [ ] Dice appear one at a time in the dice tray.
+- [ ] When the computer attacks you, play stops at **Roll defense** until you press it, then your defense dice appear.
+- [ ] Every turn opens with a banner naming the player, the order and the unit (for example "Your turn — Order II: Warden Halveth").
+- [ ] A computer turn ends with a "<unit>'s turn is over" banner.
+- [ ] Computer actions are readable: none happens instantly.
+- [ ] **Last-figure game over after dice:** Victory or Defeat appears only after the dice finish, with no **Roll defense** button left over.
+- [ ] Pressing Play again in the middle of a roll starts a clean game (no dice, banner or button left from the old one).
+
 ## Feel (write a sentence each)
 - Does height matter enough?
 - Are the Ironbound and the Unfettered close to even? (Computer-vs-computer testing favored the Unfettered heavily.)

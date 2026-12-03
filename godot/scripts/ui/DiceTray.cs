@@ -1,38 +1,161 @@
+using System;
 using System.Collections.Generic;
-using System.Linq;
 using Godot;
 using Tactics.Rules;
 
 namespace Tactics.Game.UI;
 
-/// <summary>Shows the last dice roll.</summary>
+/// <summary>
+/// Reveals a dice roll one die at a time. When a human figure defends, it waits on a <b>Roll defense</b> button
+/// before showing the defense dice. The result is already decided by the rules; this only chooses when you see it.
+/// </summary>
 public partial class DiceTray : Control
 {
-    private RichTextLabel _text = null!;
+    /// <summary>Playback speed multiplier, set by the <see cref="EventPlayer"/>.</summary>
+    public float Speed { get; set; } = 1f;
+
+    private RichTextLabel _title = null!;
+    private HBoxContainer _attackRow = null!;
+    private HBoxContainer _defenseRow = null!;
+    private Button _rollDefense = null!;
+    private RichTextLabel _result = null!;
+
+    private int _generation;
+    private Action? _done;
+    private Action? _onRollDefense;
 
     public override void _Ready()
     {
-        _text = Ui.Rich(18);
-        _text.CustomMinimumSize = new Vector2(420, 0);
-        AddChild(Ui.Panel(_text));
+        var box = new VBoxContainer { CustomMinimumSize = new Vector2(420, 0) };
+        box.AddThemeConstantOverride("separation", 6);
+        _title = Ui.Rich(18);
+        _attackRow = new HBoxContainer();
+        _defenseRow = new HBoxContainer();
+        _rollDefense = Ui.Button("Roll defense", OnRollDefensePressed);
+        _rollDefense.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+        _result = Ui.Rich(18);
+        box.AddChild(_title);
+        box.AddChild(_attackRow);
+        box.AddChild(_defenseRow);
+        box.AddChild(_rollDefense);
+        box.AddChild(_result);
+        AddChild(Ui.Panel(box));
         Visible = false;
     }
 
-    /// <summary>A face as text. Faces that don't count for this roll (a Shield on attack, a Blade on defense) are greyed.</summary>
-    public static string Face(DieFace f, bool attack) => f switch
+    /// <summary>The color of a face. Faces that don't count for this roll (a Shield on attack, a Blade on defense) are grey.</summary>
+    public static Color FaceColor(DieFace f, bool attack) => f switch
     {
-        DieFace.Blade when attack => "[color=#ff7060]Blade[/color]",
-        DieFace.Shield when !attack => "[color=#70a0ff]Shield[/color]",
-        DieFace.Crest => "[color=#ffd060]Crest[/color]",
-        _ => $"[color=#777777]{f}[/color]",
+        DieFace.Blade when attack => new Color("ff7060"),
+        DieFace.Shield when !attack => new Color("70a0ff"),
+        DieFace.Crest => new Color("ffd060"),
+        _ => new Color("777777"),
     };
 
-    public void ShowAttack(string title, IReadOnlyList<DieFace> attack, IReadOnlyList<DieFace>? defense, int wounds)
+    /// <summary>A face as colored BBCode text.</summary>
+    public static string Face(DieFace f, bool attack) => $"[color=#{Ui.Hex(FaceColor(f, attack))}]{f}[/color]";
+
+    /// <summary>
+    /// Reveals the attack dice, then (after the Roll defense click if <paramref name="waitForDefenseClick"/>) the defense dice,
+    /// shows the wounds, holds, and calls <paramref name="done"/> once.
+    /// </summary>
+    public void Play(string title, IReadOnlyList<DieFace> attack, IReadOnlyList<DieFace>? defense, int wounds, bool waitForDefenseClick, Action done)
     {
-        _text.Text = $"[b]{title}[/b]\n" +
-                     $"Attack: {string.Join(" ", attack.Select(f => Face(f, true)))}  ({Dice.Blades(attack)} hits)\n" +
-                     (defense is null ? "No defense roll\n" : $"Defense: {string.Join(" ", defense.Select(f => Face(f, false)))}  ({Dice.Shields(defense)} blocks)\n") +
-                     (wounds > 0 ? $"[color=#ff7060][b]{wounds} wound{(wounds == 1 ? "" : "s")}[/b][/color]" : "No damage");
+        int gen = ++_generation;
+        _done = done;
+        _onRollDefense = null;
+        _title.Text = $"[b]{title}[/b]";
+        _result.Text = "";
+        _rollDefense.Visible = false;
+        ClearRow(_attackRow, "Attack:");
+        ClearRow(_defenseRow, "Defense:");
+        if (defense is null) _defenseRow.AddChild(RowLabel("No defense roll"));
         Visible = true;
+
+        Reveal(gen, _attackRow, attack, true, () =>
+        {
+            _attackRow.AddChild(RowLabel($"({Dice.Blades(attack)} hits)"));
+            if (defense is null) { Finish(gen, wounds); return; }
+            void RevealDefense() => Reveal(gen, _defenseRow, defense, false, () =>
+            {
+                _defenseRow.AddChild(RowLabel($"({Dice.Shields(defense)} blocks)"));
+                Finish(gen, wounds);
+            });
+            if (!waitForDefenseClick) { RevealDefense(); return; }
+            _onRollDefense = RevealDefense;
+            _rollDefense.Visible = true;
+            _rollDefense.GrabFocus();
+        });
+    }
+
+    /// <summary>Hides the tray and drops the pending roll; its <c>done</c> is never called.</summary>
+    public void Abort()
+    {
+        _generation++;
+        _done = null;
+        _onRollDefense = null;
+        _rollDefense.Visible = false;
+        Visible = false;
+    }
+
+    private void OnRollDefensePressed()
+    {
+        var next = _onRollDefense;
+        if (next is null) return;
+        _onRollDefense = null;
+        _rollDefense.Visible = false;
+        next();
+    }
+
+    private void Reveal(int gen, HBoxContainer row, IReadOnlyList<DieFace> faces, bool attack, Action then, int index = 0)
+    {
+        if (gen != _generation) return;
+        if (index >= faces.Count) { then(); return; }
+        row.AddChild(Die(faces[index], attack));
+        Wait(gen, Pacing.DieReveal, () => Reveal(gen, row, faces, attack, then, index + 1));
+    }
+
+    private void Finish(int gen, int wounds)
+    {
+        _result.Text = wounds > 0 ? $"[color=#ff7060][b]{wounds} wound{(wounds == 1 ? "" : "s")}[/b][/color]" : "No damage";
+        Wait(gen, Pacing.ResultHold, () =>
+        {
+            var done = _done;
+            _done = null;
+            done?.Invoke();
+        });
+    }
+
+    private void Wait(int gen, float seconds, Action then) =>
+        GetTree().CreateTimer(seconds / Speed).Timeout += () => { if (gen == _generation) then(); };
+
+    private static void ClearRow(HBoxContainer row, string caption)
+    {
+        foreach (var child in row.GetChildren()) { row.RemoveChild(child); child.QueueFree(); }
+        var label = RowLabel(caption);
+        label.CustomMinimumSize = new Vector2(80, 0);
+        row.AddChild(label);
+    }
+
+    private static Label RowLabel(string text)
+    {
+        var label = Ui.Label(text, 16);
+        label.AutowrapMode = TextServer.AutowrapMode.Off;
+        label.VerticalAlignment = VerticalAlignment.Center;
+        return label;
+    }
+
+    private static PanelContainer Die(DieFace f, bool attack)
+    {
+        var label = Ui.Label(f.ToString(), 15);
+        label.AutowrapMode = TextServer.AutowrapMode.Off;
+        label.HorizontalAlignment = HorizontalAlignment.Center;
+        label.AddThemeColorOverride("font_color", new Color(0.08f, 0.09f, 0.11f));
+        var panel = Ui.Panel(label, FaceColor(f, attack));
+        var style = (StyleBoxFlat)panel.GetThemeStylebox("panel");
+        style.ContentMarginLeft = style.ContentMarginRight = 8;
+        style.ContentMarginTop = style.ContentMarginBottom = 4;
+        panel.CustomMinimumSize = new Vector2(64, 0);
+        return panel;
     }
 }

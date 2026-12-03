@@ -103,12 +103,16 @@ public partial class GameController : Node
             Hud = _hud,
             FigureLookup = id => _figures.TryGetValue(id, out var f) ? f : null,
             FigureName = FigureName,
+            TurnBannerText = TurnBannerText,
         };
         AddChild(_player);
     }
 
     public void NewGame(string humanArmy, string aiArmy, bool showStart = false)
     {
+        _player.Reset();
+        _player.Interactive = !_autoplay;
+        _player.IsHumanFigure = id => State.Units.Values.Any(u => u.Owner == _human && u.FigureIds.Contains(id));
         _gameId++;
         var board = BoardLoader.FromJson(DataPaths.Read("maps", "ridge.json"));
         var cards = CardLoader.FromJson(DataPaths.Read("cards.json"));
@@ -133,7 +137,6 @@ public partial class GameController : Node
         _camera.Position = _board.BoardCenter;
         SpawnFigures();
         _hud.ClearLog();
-        _hud.Dice.Visible = false;
         _hud.Card.Visible = false;
         _hud.GameOver.Visible = false;
         _hud.Start.Visible = showStart;
@@ -170,10 +173,20 @@ public partial class GameController : Node
         return $"#{id}";
     }
 
+    private string TurnBannerText(TurnStarted t)
+    {
+        string who = t.Player == _human && !_autoplay ? "Your turn" : $"Player {t.Player.Index + 1} (AI)";
+        return $"{who} — Order {Hud.Numeral(t.OrderIndex)}: {State.Cards[State.Units[t.UnitId].CardId].Name}";
+    }
+
     // ---------- the one way state changes ----------
 
     public void Submit(Command command)
     {
+        // Read before applying: once the activation ends, State.Current is the next unit.
+        string? endingUnit = command is EndActivation && _aiSeats.ContainsKey(command.Player) && State.Current is not null
+            ? State.Cards[State.Units[State.Current.UnitId].CardId].Name
+            : null;
         var result = GameRules.Apply(State, command);
         if (!result.Ok)
         {
@@ -185,6 +198,7 @@ public partial class GameController : Node
         _hud.SetMessage("");
         State = result.State;
         ClearSelection();
+        if (endingUnit is not null && _player.Interactive) _player.EnqueueBanner($"{endingUnit}'s turn is over");
         _player.Enqueue(result.Events);
     }
 
@@ -225,14 +239,25 @@ public partial class GameController : Node
         var view = PlayerView.For(State, seat);
         var agent = _aiSeats[seat];
         int game = _gameId;
+        // Submit once both the decision and the minimum think time are done, whichever finishes second.
+        Command? decision = null;
+        bool minTimeDone = false;
+        void SubmitWhenReady()
+        {
+            if (game != _gameId) return; // a new game started meanwhile
+            if (decision is null || !minTimeDone) return;
+            _aiThinking = false;
+            Submit(decision);
+        }
+        GetTree().CreateTimer(Pacing.AiMinThink).Timeout += () => { minTimeDone = true; SubmitWhenReady(); };
         Task.Run(() => agent.Decide(view, seat)).ContinueWith(t =>
         {
             Callable.From(() =>
             {
-                _aiThinking = false;
-                if (game != _gameId) return; // a new game started meanwhile
-                if (t.IsFaulted) { GD.PrintErr(t.Exception); return; }
-                Submit(t.Result);
+                if (game != _gameId) return;
+                if (t.IsFaulted) { _aiThinking = false; GD.PrintErr(t.Exception); return; }
+                decision = t.Result;
+                SubmitWhenReady();
             }).CallDeferred();
         });
     }
