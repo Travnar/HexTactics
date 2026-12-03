@@ -17,21 +17,26 @@ Tick each item as you play. Note anything that feels wrong, not only bugs.
 - [ ] The unit holding two markers activates twice, and it can move again on its second activation.
 
 ## Moving
-- [ ] On your turn, the active unit's figures are outlined in yellow. Clicking one shows blue hexes (moves) and red hexes (attack targets).
+- [ ] Your turn starts with no unit card shown. The active unit's figures are outlined in yellow, and the card appears only when you click one.
+- [ ] Clicking an outlined figure shows blue hexes (moves) and red hexes (attack targets).
 - [ ] Walking uphill costs more: a hex 1 level up costs 2, and a climb larger than the figure's Climb is never offered.
 - [ ] Squads (Sentinels or Skirmishers) can move each figure once, then attack with each figure once. No moves are allowed after any attack.
 - [ ] Moving a figure away from an adjacent enemy triggers a **disengage strike** (1 die, no defense roll), shown in the dice tray.
 
 ## Combat
-- [ ] Attacking from higher ground adds an attack die, and defending from higher ground adds a defense die (count the dice in the tray).
+- [ ] Clicking a red enemy opens the attack panel and nothing is rolled yet. It lists the attack and defense dice by source, expected wounds and the chance to destroy.
+- [ ] The dice listed in the attack panel match the dice rolled in the tray after **Roll**.
+- [ ] Attacking from higher ground shows "Higher ground +1" under attack, and a defender on higher ground shows it under defense (read the bonuses in the attack panel).
+- [ ] **Cancel** and **Esc** close the attack panel with nothing spent; the figure stays selected and can still attack.
+- [ ] While the attack panel is open, clicking the board does nothing.
 - [ ] A ranged attack (Orra or Skirmishers) through or behind the ridge isn't offered when line of sight is blocked.
 - [ ] Orra's **Drag Down**: after she wounds a target that survives, it's pulled 1 hex toward her.
-- [ ] Halveth's **Hold Fast** and the Sentinels' **Shield Wall** show up as extra defense dice when they apply.
+- [ ] Halveth's **Hold Fast** and the Sentinels' **Shield Wall** appear by name under defense in the attack panel when they apply.
 
 ## Playing as the Unfettered (play again, choose the other faction)
 - [ ] Kesh's **Leap**: a cliff taller than his Climb is offered once per move (the hex turns blue).
 - [ ] Vell's **Slip Away**: moving away from enemies causes no disengage strike.
-- [ ] Skirmishers' **Volley**: the second Skirmisher attacking the same target rolls one more die.
+- [ ] Skirmishers' **Volley**: the second Skirmisher attacking the same target shows **Volley +1** under attack in the attack panel and rolls one more die.
 
 ## Computer opponent and the end
 - [ ] The computer never stalls for more than about 1 second per action.

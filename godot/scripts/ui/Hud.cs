@@ -12,6 +12,7 @@ public partial class Hud : CanvasLayer
     public UnitCardPanel Card { get; private set; } = null!;
     public DiceTray Dice { get; private set; } = null!;
     public InitiativePanel Initiative { get; private set; } = null!;
+    public AttackPanel Attack { get; private set; } = null!;
     public OrderDialog Orders { get; private set; } = null!;
     public StartPanel Start { get; private set; } = null!;
     public GameOverPanel GameOver { get; private set; } = null!;
@@ -80,6 +81,11 @@ public partial class Hud : CanvasLayer
         Initiative.SetAnchorsPreset(Control.LayoutPreset.Center);
         Initiative.Position = new Vector2(-180, -140);
         AddChild(Initiative);
+
+        Attack = new AttackPanel();
+        Attack.SetAnchorsPreset(Control.LayoutPreset.Center);
+        Attack.Position = new Vector2(-200, -130);
+        AddChild(Attack);
 
         Orders = new OrderDialog();
         Orders.SetAnchorsPreset(Control.LayoutPreset.Center);

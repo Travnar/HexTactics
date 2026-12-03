@@ -27,6 +27,7 @@ public partial class GameController : Node
 
     private readonly PlayerId _human = new(0);
     private int? _selected;
+    private AttackFigure? _pendingAttack;
     private bool _aiThinking;
     private int _gameId;
 
@@ -47,6 +48,8 @@ public partial class GameController : Node
         _hud.GameOver.PlayAgain += () => _hud.Start.Visible = true;
         _hud.Orders.Confirmed += ids => Submit(new AssignOrders(_human, ids));
         _hud.EndActivationPressed += () => { if (CanHumanAct()) Submit(new EndActivation(_human)); };
+        _hud.Attack.Rolled += OnAttackRolled;
+        _hud.Attack.Cancelled += OnAttackCancelled;
         _player.Drained += AfterEvents;
 
         // Show the board behind the start screen.
@@ -133,6 +136,8 @@ public partial class GameController : Node
                 _aiSeats[slot.Id] = new GreedyAgent(seed + (ulong)slot.Id.Index + 1);
 
         _selected = null;
+        _pendingAttack = null;
+        _hud.Attack.Close();
         _aiThinking = false;
         _board.Build(board);
         _camera.Position = _board.BoardCenter;
@@ -190,6 +195,8 @@ public partial class GameController : Node
         string? endingUnit = command is EndActivation && _aiSeats.ContainsKey(command.Player) && State.Current is not null
             ? State.Cards[State.Units[State.Current.UnitId].CardId].Name
             : null;
+        _pendingAttack = null;
+        _hud.Attack.Close();
         var result = GameRules.Apply(State, command);
         if (!result.Ok)
         {
@@ -229,7 +236,6 @@ public partial class GameController : Node
                 RunAi(State.ActivePlayer);
                 return;
             case Phase.Turns:
-                _hud.SetMessage("Your turn: click one of your highlighted figures, then a blue hex to move or a red enemy to attack.");
                 ShowActiveUnit();
                 return;
         }
@@ -285,13 +291,15 @@ public partial class GameController : Node
 
     private IReadOnlyList<Command> HumanLegal() => CanHumanAct() ? LegalCommands.ForTurn(State) : Array.Empty<Command>();
 
+    /// <summary>Your turn starts with no figure chosen: outline the ones that can act and wait for a click.</summary>
     private void ShowActiveUnit()
     {
         _board.ClearHighlights();
+        _hud.Card.Visible = false;
         if (State.Current is null) return;
+        _hud.SetMessage("Your turn: click a highlighted figure to act with it.");
         var unit = State.Units[State.Current.UnitId];
         var figs = State.LivingFigures(unit).ToList();
-        if (figs.Count > 0) _hud.Card.ShowFigure(State, figs[0]);
         var legal = HumanLegal();
         var ready = figs.Where(f => legal.Any(c => c is MoveFigure m && m.FigureId == f.Id || c is AttackFigure a && a.AttackerId == f.Id));
         _board.Highlight(ready.Select(f => f.Hex), VisualCatalog.SelectHighlight);
@@ -315,6 +323,31 @@ public partial class GameController : Node
         _board.Highlight(legal.OfType<AttackFigure>().Where(a => a.AttackerId == figureId).Select(a => State.Figures[a.TargetId].Hex), VisualCatalog.AttackHighlight);
     }
 
+    /// <summary>Opens the attack panel for <paramref name="attack"/>; nothing is submitted until Roll.</summary>
+    private void PreviewAttack(AttackFigure attack)
+    {
+        var attacker = State.Figures[attack.AttackerId];
+        var target = State.Figures[attack.TargetId];
+        var atk = Combat.AttackModifiers(State, attacker, target);
+        var def = Combat.DefenseModifiers(State, attacker, target);
+        var (expected, kill) = Odds.Against(atk.Sum(m => m.Dice), def.Sum(m => m.Dice), State.CardOf(target).Life - target.Wounds);
+        _pendingAttack = attack;
+        _hud.Attack.Open(FigureName(attack.AttackerId), FigureName(attack.TargetId), atk, def, expected, kill);
+    }
+
+    private void OnAttackRolled()
+    {
+        var attack = _pendingAttack;
+        _pendingAttack = null;
+        if (attack is not null && CanHumanAct()) Submit(attack);
+    }
+
+    private void OnAttackCancelled()
+    {
+        _pendingAttack = null;
+        if (_selected is int sel && CanHumanAct()) Select(sel); // keep the attacker selected
+    }
+
     public override void _UnhandledInput(InputEvent e)
     {
         if (e is InputEventKey { Pressed: true, Keycode: Key.F12 } && _screenshot is not null)
@@ -322,6 +355,12 @@ public partial class GameController : Node
             var path = _screenshot.Replace(".png", $"-{++_frame}.png");
             GetViewport().GetTexture().GetImage().SavePng(path);
             GD.Print($"Saved screenshot to {path}");
+            return;
+        }
+        if (_hud.Attack.IsOpen)
+        {
+            // The panel is modal: Esc backs out, and board clicks do nothing.
+            if (e is InputEventKey { Pressed: true, Keycode: Key.Escape }) _hud.Attack.Cancel();
             return;
         }
         if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click) return;
@@ -336,7 +375,7 @@ public partial class GameController : Node
             var legal = HumanLegal();
             if (_selected is int sel && legal.OfType<AttackFigure>().FirstOrDefault(a => a.AttackerId == sel && a.TargetId == fid) is { } attack)
             {
-                Submit(attack);
+                PreviewAttack(attack);
                 return;
             }
             if (legal.Any(c => c is MoveFigure m && m.FigureId == fid || c is AttackFigure a && a.AttackerId == fid))
