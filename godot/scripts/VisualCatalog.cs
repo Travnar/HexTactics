@@ -28,6 +28,8 @@ public static class VisualCatalog
     public static PackedScene? FigureScene(string visualId) => null;
 
     public static readonly Color MoveHighlight = new(0.3f, 0.6f, 1f, 0.55f);
+    /// <summary>The path of the previewed move: a brighter blue than <see cref="MoveHighlight"/>.</summary>
+    public static readonly Color PathHighlight = new(0.55f, 0.85f, 1f, 0.85f);
     public static readonly Color AttackHighlight = new(1f, 0.25f, 0.2f, 0.6f);
     public static readonly Color SelectHighlight = new(1f, 0.9f, 0.3f, 0.6f);
 }

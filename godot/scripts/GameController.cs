@@ -28,6 +28,9 @@ public partial class GameController : Node
     private readonly PlayerId _human = new(0);
     private int? _selected;
     private AttackFigure? _pendingAttack;
+    private MoveFigure? _pendingMove; // a destination chosen with one click, moved to with a second
+    private Hex? _previewHex;         // the hex the move panel describes, pinned or hovered
+    private bool _useLeap;            // the Use Leap toggle, for the previewed hex only
     private bool _aiThinking;
     private int _gameId;
 
@@ -50,6 +53,8 @@ public partial class GameController : Node
         _hud.EndActivationPressed += () => { if (CanHumanAct()) Submit(new EndActivation(_human)); };
         _hud.Attack.Rolled += OnAttackRolled;
         _hud.Attack.Cancelled += OnAttackCancelled;
+        _hud.Move.MovePressed += OnMovePressed;
+        _hud.Move.LeapToggled += OnLeapToggled;
         _player.Drained += AfterEvents;
 
         // Show the board behind the start screen.
@@ -138,6 +143,7 @@ public partial class GameController : Node
         _selected = null;
         _pendingAttack = null;
         _hud.Attack.Close();
+        ClearMovePreview();
         _aiThinking = false;
         _board.Build(board);
         _camera.Position = _board.BoardCenter;
@@ -197,12 +203,15 @@ public partial class GameController : Node
             : null;
         _pendingAttack = null;
         _hud.Attack.Close();
+        ClearMovePreview();
         var result = GameRules.Apply(State, command);
         if (!result.Ok)
         {
-            _hud.SetMessage(result.Error ?? "Not allowed.");
             GD.PrintErr($"Rejected {command}: {result.Error}");
+            ClearSelection();
             AfterEvents();
+            // After AfterEvents, so the turn prompt doesn't replace the reason.
+            _hud.SetMessage(result.Error ?? "Not allowed.");
             return;
         }
         _hud.SetMessage("");
@@ -308,19 +317,137 @@ public partial class GameController : Node
     private void ClearSelection()
     {
         _selected = null;
+        ClearMovePreview();
         _board.ClearHighlights();
     }
 
     private void Select(int figureId)
     {
         _selected = figureId;
+        ClearMovePreview();
+        _hud.Card.ShowFigure(State, State.Figures[figureId]);
+        ShowSelection(figureId);
+    }
+
+    /// <summary>Highlights the selected figure, where it can move (blue) and whom it can attack (red).</summary>
+    private void ShowSelection(int figureId)
+    {
         _board.ClearHighlights();
         var legal = HumanLegal();
         var f = State.Figures[figureId];
-        _hud.Card.ShowFigure(State, f);
         _board.Highlight(new[] { f.Hex }, VisualCatalog.SelectHighlight);
         _board.Highlight(legal.OfType<MoveFigure>().Where(m => m.FigureId == figureId).Select(m => m.Destination), VisualCatalog.MoveHighlight);
         _board.Highlight(legal.OfType<AttackFigure>().Where(a => a.AttackerId == figureId).Select(a => State.Figures[a.TargetId].Hex), VisualCatalog.AttackHighlight);
+    }
+
+    // ---------- move preview ----------
+
+    /// <summary>Forgets any pinned or hovered destination and hides the move panel (highlights are left alone).</summary>
+    private void ClearMovePreview()
+    {
+        _pendingMove = null;
+        _previewHex = null;
+        _useLeap = false;
+        _hud.Move.Hide();
+    }
+
+    /// <summary>Unpins the destination and goes back to showing just the selection.</summary>
+    private void UnpinMove()
+    {
+        ClearMovePreview();
+        if (_selected is int sel && CanHumanAct()) ShowSelection(sel);
+    }
+
+    /// <summary>
+    /// The routes to <paramref name="hex"/> if it's a legal (blue) destination for the figure: the plain route, and the
+    /// Leap route for figures that have Leap. Null if the hex isn't a legal destination.
+    /// </summary>
+    private (MovePreview? Plain, MovePreview? Leap)? MoveRoutes(int figureId, Hex hex)
+    {
+        if (!HumanLegal().Any(c => c is MoveFigure m && m.FigureId == figureId && m.Destination == hex)) return null;
+        var plain = Movement.Preview(State, figureId, hex, useLeap: false);
+        var leap = Abilities.HasLeap(State.CardOf(State.Figures[figureId])) ? Movement.Preview(State, figureId, hex, useLeap: true) : null;
+        return plain is null && leap is null ? null : (plain, leap);
+    }
+
+    /// <summary>
+    /// Paints the path to <paramref name="hex"/> and describes it in the move panel; pinned, the panel's Move button is
+    /// active. Returns the route shown, or null (showing just the selection) if the hex isn't a legal destination.
+    /// </summary>
+    private MovePreview? ShowMovePreview(int figureId, Hex hex, bool pinned)
+    {
+        if (_previewHex != hex) _useLeap = false; // the toggle starts off for each new hex
+        _previewHex = hex;
+        if (MoveRoutes(figureId, hex) is not { } routes)
+        {
+            _hud.Move.Hide();
+            ShowSelection(figureId);
+            return null;
+        }
+        var (plain, leap) = routes;
+        bool choice = plain is not null && leap is not null;
+        var shown = plain is null || (choice && _useLeap) ? leap! : plain;
+        ShowSelection(figureId);
+        _board.Highlight(shown.Path, VisualCatalog.PathHighlight);
+        _hud.Move.Show(MoveText(figureId, shown, leapOnly: plain is null), choice, _useLeap, pinned);
+        return shown;
+    }
+
+    private string MoveText(int figureId, MovePreview p, bool leapOnly)
+    {
+        var text = $"Cost {p.Cost} of {State.CardOf(State.Figures[figureId]).Move}";
+        foreach (var striker in p.Strikers) text += $" · disengage strike from {FigureName(striker)}";
+        if (leapOnly) text += " · uses Leap";
+        return text;
+    }
+
+    /// <summary>Hovering previews a destination, unless one is pinned.</summary>
+    private void OnHover(Vector2 screen)
+    {
+        if (_selected is not int sel || _pendingMove is not null || !CanHumanAct()) return;
+        var hit = Pick(screen);
+        Hex? hex = hit is null ? null : FigureView.FigureOf(hit) is int fid && State.Figures.TryGetValue(fid, out var fig) ? fig.Hex : BoardView.HexOf(hit);
+        if (hex == _previewHex) return;
+        if (hex is Hex h && MoveRoutes(sel, h) is not null)
+        {
+            ShowMovePreview(sel, h, pinned: false);
+            return;
+        }
+        _previewHex = hex;
+        _useLeap = false;
+        if (_hud.Move.Visible) // leaving a blue hex: drop its path
+        {
+            _hud.Move.Hide();
+            ShowSelection(sel);
+        }
+    }
+
+    /// <summary>The first click on a blue hex pins it; a second click on the same hex moves there.</summary>
+    private void ClickDestination(int figureId, Hex hex)
+    {
+        if (_pendingMove is { } pending && pending.Destination == hex)
+        {
+            Submit(pending);
+            return;
+        }
+        if (MoveRoutes(figureId, hex) is null) return; // not a blue hex
+        _pendingMove = null;
+        if (ShowMovePreview(figureId, hex, pinned: true) is { } shown)
+            _pendingMove = new MoveFigure(_human, figureId, hex, shown.UseLeap);
+    }
+
+    private void OnMovePressed()
+    {
+        if (_pendingMove is { } move && CanHumanAct()) Submit(move);
+    }
+
+    private void OnLeapToggled(bool on)
+    {
+        _useLeap = on;
+        if (_selected is not int sel || _previewHex is not Hex hex || !CanHumanAct()) return;
+        bool pinned = _pendingMove is not null;
+        var shown = ShowMovePreview(sel, hex, pinned);
+        if (pinned) _pendingMove = shown is null ? null : new MoveFigure(_human, sel, hex, shown.UseLeap);
     }
 
     /// <summary>Opens the attack panel for <paramref name="attack"/>; nothing is submitted until Roll.</summary>
@@ -359,8 +486,18 @@ public partial class GameController : Node
         }
         if (_hud.Attack.IsOpen)
         {
-            // The panel is modal: Esc backs out, and board clicks do nothing.
+            // The panel is modal: Esc backs out, and board clicks do nothing. It takes Esc before a pinned move does.
             if (e is InputEventKey { Pressed: true, Keycode: Key.Escape }) _hud.Attack.Cancel();
+            return;
+        }
+        if (e is InputEventKey { Pressed: true, Keycode: Key.Escape } && _pendingMove is not null)
+        {
+            UnpinMove();
+            return;
+        }
+        if (e is InputEventMouseMotion motion)
+        {
+            OnHover(motion.Position);
             return;
         }
         if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click) return;
@@ -375,7 +512,13 @@ public partial class GameController : Node
             var legal = HumanLegal();
             if (_selected is int sel && legal.OfType<AttackFigure>().FirstOrDefault(a => a.AttackerId == sel && a.TargetId == fid) is { } attack)
             {
+                UnpinMove();
                 PreviewAttack(attack);
+                return;
+            }
+            if (fid == _selected && _pendingMove is not null)
+            {
+                UnpinMove();
                 return;
             }
             if (legal.Any(c => c is MoveFigure m && m.FigureId == fid || c is AttackFigure a && a.AttackerId == fid))
@@ -387,12 +530,7 @@ public partial class GameController : Node
             return;
         }
 
-        if (hex is Hex target && _selected is int selected)
-        {
-            var moves = HumanLegal().OfType<MoveFigure>().Where(m => m.FigureId == selected && m.Destination == target).ToList();
-            var move = moves.FirstOrDefault(m => !m.UseLeap) ?? moves.FirstOrDefault();
-            if (move is not null) Submit(move);
-        }
+        if (hex is Hex target && _selected is int selected && CanHumanAct()) ClickDestination(selected, target);
     }
 
     private Node? Pick(Vector2 screen)

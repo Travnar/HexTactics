@@ -13,6 +13,7 @@ public partial class Hud : CanvasLayer
     public DiceTray Dice { get; private set; } = null!;
     public InitiativePanel Initiative { get; private set; } = null!;
     public AttackPanel Attack { get; private set; } = null!;
+    public MovePanel Move { get; private set; } = null!;
     public OrderDialog Orders { get; private set; } = null!;
     public StartPanel Start { get; private set; } = null!;
     public GameOverPanel GameOver { get; private set; } = null!;
@@ -76,6 +77,11 @@ public partial class Hud : CanvasLayer
         _banner.GrowHorizontal = Control.GrowDirection.Both;
         _banner.Visible = false;
         AddChild(_banner);
+
+        Move = new MovePanel();
+        Move.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
+        Move.Position = new Vector2(-212, -150);
+        AddChild(Move);
 
         Initiative = new InitiativePanel();
         Initiative.SetAnchorsPreset(Control.LayoutPreset.Center);

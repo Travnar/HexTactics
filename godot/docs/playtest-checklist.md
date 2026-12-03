@@ -22,6 +22,10 @@ Tick each item as you play. Note anything that feels wrong, not only bugs.
 - [ ] Walking uphill costs more: a hex 1 level up costs 2, and a climb larger than the figure's Climb is never offered.
 - [ ] Squads (Sentinels or Skirmishers) can move each figure once, then attack with each figure once. No moves are allowed after any attack.
 - [ ] Moving a figure away from an adjacent enemy triggers a **disengage strike** (1 die, no defense roll), shown in the dice tray.
+- [ ] With a figure selected, hovering a blue hex shows the path in brighter blue and the cost (for example "Cost 3 of 4") in the move panel.
+- [ ] A move that leaves an adjacent enemy names the striker ("disengage strike from …") before you commit.
+- [ ] The first click on a blue hex pins it (the panel's **Move** button turns on) and the second click, or **Move**, moves there.
+- [ ] **Esc** (or clicking the selected figure) unpins the hex and nothing moves.
 
 ## Combat
 - [ ] Clicking a red enemy opens the attack panel and nothing is rolled yet. It lists the attack and defense dice by source, expected wounds and the chance to destroy.
@@ -34,7 +38,8 @@ Tick each item as you play. Note anything that feels wrong, not only bugs.
 - [ ] Halveth's **Hold Fast** and the Sentinels' **Shield Wall** appear by name under defense in the attack panel when they apply.
 
 ## Playing as the Unfettered (play again, choose the other faction)
-- [ ] Kesh's **Leap**: a cliff taller than his Climb is offered once per move (the hex turns blue).
+- [ ] Kesh's **Use Leap** toggle appears when a hex can be reached with or without Leap, and turning it on changes the path shown.
+- [ ] A hex Kesh can reach only by Leap (a cliff taller than his Climb) says "uses Leap" and has no toggle.
 - [ ] Vell's **Slip Away**: moving away from enemies causes no disengage strike.
 - [ ] Skirmishers' **Volley**: the second Skirmisher attacking the same target shows **Volley +1** under attack in the attack panel and rolls one more die.
 
