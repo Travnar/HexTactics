@@ -41,6 +41,7 @@ Tick each item as you play. Note anything that feels wrong, not only bugs.
 - [ ] Attacking from higher ground shows "Higher ground +1" under attack, and a defender on higher ground shows it under defense (read the bonuses in the attack panel).
 - [ ] **Cancel** and **Esc** close the attack panel with nothing spent; the figure stays selected and can still attack.
 - [ ] While the attack panel is open, clicking the board does nothing.
+- [ ] Pressing End activation while the attack panel is open closes it without attacking.
 - [ ] A ranged attack (Orra or Skirmishers) through or behind the ridge isn't offered when line of sight is blocked.
 - [ ] Orra's **Drag Down**: after she wounds a target that survives, it's pulled 1 hex toward her.
 - [ ] Halveth's **Hold Fast** and the Sentinels' **Shield Wall** appear by name under defense in the attack panel when they apply.
@@ -63,7 +64,7 @@ Tick each item as you play. Note anything that feels wrong, not only bugs.
 - [ ] A computer turn ends with a "<unit>'s turn is over" banner.
 - [ ] Computer actions are readable: none happens instantly.
 - [ ] **Last-figure game over after dice:** Victory or Defeat appears only after the dice finish, with no **Roll defense** button left over.
-- [ ] Pressing Play again in the middle of a roll starts a clean game (no dice, banner or button left from the old one).
+- [ ] After Play again, no dice, banner, markers or buttons remain from the old game.
 
 ## Feel (write a sentence each)
 - Does height matter enough?
