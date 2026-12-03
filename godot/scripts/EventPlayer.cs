@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using Tactics.Rules;
 using Tactics.Game.UI;
@@ -20,6 +21,8 @@ public partial class EventPlayer : Node
     public Func<int, string> FigureName { get; set; } = id => id.ToString();
     /// <summary>Whether a figure belongs to the human seat (its defense waits on the Roll defense button).</summary>
     public Func<int, bool> IsHumanFigure { get; set; } = _ => false;
+    /// <summary>A player's display name, as the HUD words it ("You", "Player N (AI)").</summary>
+    public Func<PlayerId, string> PlayerName { get; set; } = p => $"Player {p.Index + 1}";
     /// <summary>The banner text that opens a turn.</summary>
     public Func<TurnStarted, string> TurnBannerText { get; set; } = t => $"Player {t.Player.Index + 1} — Order {Hud.Numeral(t.OrderIndex)}";
     /// <summary>A human seat exists. When false (--autoplay), no step waits on the player.</summary>
@@ -54,6 +57,7 @@ public partial class EventPlayer : Node
         _tween?.Kill();
         _tween = null;
         Hud.Dice.Abort();
+        Hud.Initiative.Abort();
         Hud.HideBanner();
         Busy = false;
     }
@@ -147,7 +151,15 @@ public partial class EventPlayer : Node
             }
             case InitiativeRolled i:
                 Hud.Log("Initiative: " + string.Join(", ", i.TurnOrder.ConvertAll(p => $"P{p.Index + 1} ({i.Rolls[p]})")));
-                break;
+                if (!Interactive) break;
+                Hud.Initiative.Speed = Speed;
+                Hud.Initiative.Open(
+                    i.Rolls.Keys.OrderBy(p => p.Index)
+                        .Select(p => (PlayerName(p), VisualCatalog.PlayerColor(p.Index), i.Rolls[p]))
+                        .ToList(),
+                    i.TurnOrder.ConvertAll(PlayerName),
+                    done: Guard(Next));
+                return;
             case TurnStarted t:
                 Hud.Log($"P{t.Player.Index + 1} reveals Order {Hud.Numeral(t.OrderIndex)}.");
                 ShowBanner(TurnBannerText(t));

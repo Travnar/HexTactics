@@ -13,6 +13,7 @@ Tick each item as you play. Note anything that feels wrong, not only bugs.
 - [ ] The order dialog appears. Put **two markers on one unit** (for example Warden Halveth on I and II) and confirm.
 - [ ] The top-left panel shows your markers by name and the computer's as "?" until they're revealed.
 - [ ] The log shows the initiative rolls, and turns alternate: everyone's Order I, then Order II, then Order III.
+- [ ] After confirming orders, the initiative panel waits for **Roll for initiative**, shows each player's d20, then the turn order and **Begin**.
 - [ ] The unit holding two markers activates twice, and it can move again on its second activation.
 
 ## Moving

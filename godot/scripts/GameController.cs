@@ -104,6 +104,7 @@ public partial class GameController : Node
             FigureLookup = id => _figures.TryGetValue(id, out var f) ? f : null,
             FigureName = FigureName,
             TurnBannerText = TurnBannerText,
+            PlayerName = PlayerName,
         };
         AddChild(_player);
     }
@@ -172,6 +173,8 @@ public partial class GameController : Node
             }
         return $"#{id}";
     }
+
+    private string PlayerName(PlayerId p) => p == _human && !_autoplay ? "You" : $"Player {p.Index + 1} (AI)";
 
     private string TurnBannerText(TurnStarted t)
     {
