@@ -82,7 +82,7 @@ public partial class FigureView : Node3D
         if (_material == null) return;
         _material.AlbedoColor = color;
         var tween = CreateTween();
-        tween.TweenProperty(_material, "albedo_color", _baseColor, 0.5f);
+        tween.TweenProperty(_material, "albedo_color", _baseColor, Pacing.FlashFade);
     }
 
     public static int? FigureOf(Node node) => node.HasMeta(FigureMeta) ? node.GetMeta(FigureMeta).AsInt32() : null;

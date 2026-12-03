@@ -29,7 +29,6 @@ public partial class EventPlayer : Node
     public bool Interactive { get; set; }
     /// <summary>Called for every rules event at the moment it starts playing (not when it is queued).</summary>
     public Action<GameEvent>? Observed { get; set; }
-    public float Speed { get; set; } = 1f;
 
     private sealed record BannerStep(string Text);
 
@@ -86,7 +85,7 @@ public partial class EventPlayer : Node
     }
 
     private void After(float seconds, Action? then = null) =>
-        GetTree().CreateTimer(seconds / Speed).Timeout += Guard(then ?? Next);
+        GetTree().CreateTimer(seconds).Timeout += Guard(then ?? Next);
 
     private Tween NewTween(Action finished)
     {
@@ -109,19 +108,18 @@ public partial class EventPlayer : Node
             case FigureMoved m when FigureLookup(m.FigureId) is { } fig:
             {
                 var tween = NewTween(Next);
-                foreach (var h in m.Path) tween.TweenProperty(fig, "position", Board.TopCenter(h), Pacing.MoveStep / Speed);
+                foreach (var h in m.Path) tween.TweenProperty(fig, "position", Board.TopCenter(h), Pacing.MoveStep);
                 return;
             }
             case FigurePulled p when FigureLookup(p.FigureId) is { } fig:
             {
                 Hud.Log($"{FigureName(p.FigureId)} is dragged down.");
-                NewTween(Next).TweenProperty(fig, "position", Board.TopCenter(p.To), 0.3f / Speed);
+                NewTween(Next).TweenProperty(fig, "position", Board.TopCenter(p.To), Pacing.Pull);
                 return;
             }
             case AttackResolved a:
             {
                 string title = $"{FigureName(a.AttackerId)} attacks {FigureName(a.TargetId)}";
-                Hud.Dice.Speed = Speed;
                 Hud.Dice.Play(title, a.AttackFaces, a.DefenseFaces, a.Wounds,
                     waitForDefenseClick: Interactive && IsHumanFigure(a.TargetId),
                     done: Guard(() =>
@@ -132,7 +130,6 @@ public partial class EventPlayer : Node
                 return;
             }
             case DisengageStruck d:
-                Hud.Dice.Speed = Speed;
                 Hud.Dice.Play($"{FigureName(d.StrikerId)} strikes {FigureName(d.MoverId)} as it disengages", d.Faces, null, d.Wounds,
                     waitForDefenseClick: false,
                     done: Guard(() =>
@@ -143,19 +140,18 @@ public partial class EventPlayer : Node
                 return;
             case FigureWounded w:
                 FigureLookup(w.FigureId)?.Flash(new Color(1, 0.2f, 0.2f));
-                After(0.2f);
+                After(Pacing.WoundFlash);
                 return;
             case FigureDestroyed x when FigureLookup(x.FigureId) is { } fig:
             {
                 Hud.Log($"[color=#ff7060]{FigureName(x.FigureId)} is destroyed.[/color]");
                 NewTween(() => { fig.Visible = false; Next(); })
-                    .TweenProperty(fig, "scale", new Vector3(0.01f, 0.01f, 0.01f), 0.3f / Speed);
+                    .TweenProperty(fig, "scale", new Vector3(0.01f, 0.01f, 0.01f), Pacing.Destroy);
                 return;
             }
             case InitiativeRolled i:
                 Hud.Log("Initiative: " + string.Join(", ", i.TurnOrder.ConvertAll(p => $"P{p.Index + 1} ({i.Rolls[p]})")));
                 if (!Interactive) break;
-                Hud.Initiative.Speed = Speed;
                 Hud.Initiative.Open(
                     i.Rolls.Keys.OrderBy(p => p.Index)
                         .Select(p => (PlayerName(p), VisualCatalog.PlayerColor(p.Index), i.Rolls[p]))

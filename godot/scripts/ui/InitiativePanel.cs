@@ -11,9 +11,6 @@ namespace Tactics.Game.UI;
 /// </summary>
 public partial class InitiativePanel : Control
 {
-    /// <summary>Playback speed multiplier, set by the <see cref="EventPlayer"/>.</summary>
-    public float Speed { get; set; } = 1f;
-
     private VBoxContainer _rows = null!;
     private Button _roll = null!;
     private Label _order = null!;
@@ -111,7 +108,7 @@ public partial class InitiativePanel : Control
         }
         var (die, roll) = _dice[index];
         die.Text = roll.ToString();
-        GetTree().CreateTimer(Pacing.DieReveal / Speed).Timeout += () => Reveal(gen, index + 1);
+        GetTree().CreateTimer(Pacing.DieReveal).Timeout += () => Reveal(gen, index + 1);
     }
 
     private void OnBeginPressed()
