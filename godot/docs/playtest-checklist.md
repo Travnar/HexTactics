@@ -10,11 +10,13 @@ Tick each item as you play. Note anything that feels wrong, not only bugs.
 - [ ] The camera works: right-drag orbits, middle-drag or WASD pans, and the wheel zooms.
 
 ## Orders
-- [ ] The order dialog appears. Put **two markers on one unit** (for example Warden Halveth on I and II) and confirm.
-- [ ] The top-left panel shows your markers by name and the computer's as "?" until they're revealed.
-- [ ] The log shows the initiative rolls, and turns alternate: everyone's Order I, then Order II, then Order III.
-- [ ] After confirming orders, the initiative panel waits for **Roll for initiative**, shows each player's d20, then the turn order and **Begin**.
-- [ ] The unit holding two markers activates twice, and it can move again on its second activation.
+- [ ] Nothing is pre-filled.
+- [ ] Pick chip II, then click Halveth, and "II" floats over Halveth.
+- [ ] Click a figure with no chip picked, and the lowest free order goes on it.
+- [ ] Pick up a placed chip and move it.
+- [ ] Two or three markers can go on one unit.
+- [ ] Confirm stays disabled until all three are placed.
+- [ ] Each marker disappears when its order is revealed, and a marker on a unit wiped out before its turn disappears when that turn is skipped.
 
 ## Moving
 - [ ] Your turn starts with no unit card shown. The active unit's figures are outlined in yellow, and the card appears only when you click one.

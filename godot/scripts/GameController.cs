@@ -31,6 +31,7 @@ public partial class GameController : Node
     private MoveFigure? _pendingMove; // a destination chosen with one click, moved to with a second
     private Hex? _previewHex;         // the hex the move panel describes, pinned or hovered
     private bool _useLeap;            // the Use Leap toggle, for the previewed hex only
+    private OrderDraft? _draft;       // the human's orders this round: placed in the tray, then kept as markers until revealed
     private bool _aiThinking;
     private int _gameId;
 
@@ -49,7 +50,9 @@ public partial class GameController : Node
         BuildWorld();
         _hud.Start.StartRequested += (human, ai) => NewGame(human, ai);
         _hud.GameOver.PlayAgain += () => _hud.Start.Visible = true;
-        _hud.Orders.Confirmed += ids => Submit(new AssignOrders(_human, ids));
+        _hud.Orders.ChipPressed += OnChipPressed;
+        _hud.Orders.Confirmed += OnOrdersConfirmed;
+        _hud.Orders.UnitName = id => Hud.ShortName(State, id);
         _hud.EndActivationPressed += () => { if (CanHumanAct()) Submit(new EndActivation(_human)); };
         _hud.Attack.Rolled += OnAttackRolled;
         _hud.Attack.Cancelled += OnAttackCancelled;
@@ -113,6 +116,7 @@ public partial class GameController : Node
             FigureName = FigureName,
             TurnBannerText = TurnBannerText,
             PlayerName = PlayerName,
+            Observed = OnEventPlayed,
         };
         AddChild(_player);
     }
@@ -142,6 +146,8 @@ public partial class GameController : Node
 
         _selected = null;
         _pendingAttack = null;
+        _draft = null;
+        _hud.Orders.Close();
         _hud.Attack.Close();
         ClearMovePreview();
         _aiThinking = false;
@@ -238,7 +244,7 @@ public partial class GameController : Node
                 var waiting = State.Players.Select(p => p.Id).Where(p => !State.IsEliminated(p) && !State.Orders.ContainsKey(p)).ToList();
                 var ai = waiting.FirstOrDefault(p => _aiSeats.ContainsKey(p), new PlayerId(-1));
                 if (ai.Index >= 0) { RunAi(ai); return; }
-                if (waiting.Contains(_human) && !_hud.Orders.Visible) _hud.Orders.Open(State, _human);
+                if (waiting.Contains(_human) && !_hud.Orders.Visible) OpenOrderTray();
                 return;
             }
             case Phase.Turns when _aiSeats.ContainsKey(State.ActivePlayer):
@@ -338,6 +344,102 @@ public partial class GameController : Node
         _board.Highlight(new[] { f.Hex }, VisualCatalog.SelectHighlight);
         _board.Highlight(legal.OfType<MoveFigure>().Where(m => m.FigureId == figureId).Select(m => m.Destination), VisualCatalog.MoveHighlight);
         _board.Highlight(legal.OfType<AttackFigure>().Where(a => a.AttackerId == figureId).Select(a => State.Figures[a.TargetId].Hex), VisualCatalog.AttackHighlight);
+    }
+
+    // ---------- orders ----------
+
+    /// <summary>Opens the tray with nothing placed (or with this round's draft, if a submit was rejected).</summary>
+    private void OpenOrderTray()
+    {
+        _draft ??= new OrderDraft(Constants.OrdersPerRound);
+        _hud.Orders.Open(_draft);
+        _hud.SetMessage("Pick an order, then click one of your figures to give it that order.");
+        RefreshMarkers();
+    }
+
+    private bool OrderTrayOpen => _draft is not null && _hud.Orders.Visible && State.Phase == Phase.AssignOrders;
+
+    private void OnChipPressed(int slot)
+    {
+        if (!OrderTrayOpen) return;
+        _draft!.Pick(slot);
+        _hud.Orders.Refresh();
+        RefreshMarkers();
+    }
+
+    private void OnOrdersConfirmed()
+    {
+        // The tray hides itself before raising Confirmed.
+        if (_draft is not { Complete: true } || State.Phase != Phase.AssignOrders || State.Orders.ContainsKey(_human)) return;
+        Submit(new AssignOrders(_human, _draft.UnitIds()));
+    }
+
+    /// <summary>A click on the board while the tray is open: your figure takes an order, any other just shows its card.</summary>
+    private void ClickWhileAssigning(int figureId)
+    {
+        var fig = State.Figures[figureId];
+        if (State.Units[fig.UnitId].Owner != _human)
+        {
+            _hud.Card.ShowFigure(State, fig);
+            return;
+        }
+        if (!_draft!.PlaceOn(fig.UnitId, figureId))
+        {
+            _hud.SetMessage("Every order is placed. Pick one up to move it, or confirm.");
+            return;
+        }
+        _hud.SetMessage(_draft.Complete ? "All orders placed. Confirm, or pick one up to move it." : "Pick an order, then click one of your figures to give it that order.");
+        _hud.Orders.Refresh();
+        RefreshMarkers();
+    }
+
+    /// <summary>Shows the human's order markers ("I · III") over the figures they sit on.</summary>
+    private void RefreshMarkers()
+    {
+        foreach (var (id, view) in _figures)
+            view.SetMarkers(_draft is null ? "" : string.Join(" · ", _draft.SlotsOnFigure(id).Select(Hud.Numeral)));
+    }
+
+    /// <summary>Takes markers off as their orders play out, in step with the banners.</summary>
+    private void OnEventPlayed(GameEvent e)
+    {
+        if (_draft is null) return;
+        switch (e)
+        {
+            case TurnStarted t when t.Player == _human:
+                _draft.Remove(t.OrderIndex);
+                break;
+            case TurnSkipped t when t.Player == _human:
+                _draft.Remove(t.OrderIndex);
+                break;
+            case RoundEnded:
+                _draft = null;
+                break;
+            case FigureDestroyed d:
+                MoveMarkersOff(d.FigureId);
+                break;
+            default:
+                return;
+        }
+        RefreshMarkers();
+    }
+
+    /// <summary>A squad figure holding markers is destroyed: its unit keeps the orders, so they move to a figure still standing.</summary>
+    private void MoveMarkersOff(int deadFigureId)
+    {
+        var slots = _draft!.SlotsOnFigure(deadFigureId).ToList();
+        if (slots.Count == 0) return;
+        var unitId = _draft[slots[0]]!.Value.UnitId;
+        // The state is already final for the whole batch; a figure still shown on the board is alive at this point of playback.
+        int? heir = State.Units.TryGetValue(unitId, out var unit)
+            ? unit.FigureIds.Where(id => id != deadFigureId && _figures.TryGetValue(id, out var v) && v.Visible).Cast<int?>().FirstOrDefault()
+            : null;
+        if (heir is not int to) return; // the unit is wiped out: the markers go when its turns are skipped
+        foreach (var slot in slots)
+        {
+            _draft.Pick(slot);
+            _draft.PlaceOn(unitId, to);
+        }
     }
 
     // ---------- move preview ----------
@@ -493,6 +595,14 @@ public partial class GameController : Node
         {
             // The panel is modal: Esc backs out, and board clicks do nothing. It takes Esc before a pinned move does.
             if (e is InputEventKey { Pressed: true, Keycode: Key.Escape }) _hud.Attack.Cancel();
+            return;
+        }
+        if (OrderTrayOpen)
+        {
+            // Placing orders: a click on a figure places the order; nothing else on the board responds.
+            if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } placeClick) return;
+            if (Pick(placeClick.Position) is { } placeHit && FigureView.FigureOf(placeHit) is int placeId && State.Figures.ContainsKey(placeId))
+                ClickWhileAssigning(placeId);
             return;
         }
         if (e is InputEventKey { Pressed: true, Keycode: Key.Escape } && _pendingMove is not null)

@@ -3,7 +3,7 @@ using Tactics.Rules;
 
 namespace Tactics.Game;
 
-/// <summary>One figure on the board: a placeholder capsule (or a model from VisualCatalog) with a name label.</summary>
+/// <summary>One figure on the board: a placeholder capsule (or a model from VisualCatalog) with a name label and the human's order markers.</summary>
 public partial class FigureView : Node3D
 {
     public const string FigureMeta = "figure_id";
@@ -12,6 +12,7 @@ public partial class FigureView : Node3D
     private MeshInstance3D? _body;
     private StandardMaterial3D? _material;
     private Color _baseColor;
+    private Label3D _markers = null!;
 
     public static FigureView Create(Figure figure, UnitCard card, int seat)
     {
@@ -55,7 +56,25 @@ public partial class FigureView : Node3D
             OutlineSize = 12,
             Modulate = Colors.White,
         });
+        view._markers = new Label3D
+        {
+            Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+            Position = new Vector3(0, height + 0.8f, 0),
+            FontSize = 64,
+            PixelSize = 0.009f,
+            OutlineSize = 16,
+            Modulate = VisualCatalog.MarkerColor,
+            Visible = false,
+        };
+        view.AddChild(view._markers);
         return view;
+    }
+
+    /// <summary>Shows the order markers on this figure above its name, such as "I · III". Empty text hides them.</summary>
+    public void SetMarkers(string text)
+    {
+        _markers.Text = text;
+        _markers.Visible = text.Length > 0;
     }
 
     public void Flash(Color color)

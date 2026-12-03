@@ -14,7 +14,7 @@ public partial class Hud : CanvasLayer
     public InitiativePanel Initiative { get; private set; } = null!;
     public AttackPanel Attack { get; private set; } = null!;
     public MovePanel Move { get; private set; } = null!;
-    public OrderDialog Orders { get; private set; } = null!;
+    public OrderTray Orders { get; private set; } = null!;
     public StartPanel Start { get; private set; } = null!;
     public GameOverPanel GameOver { get; private set; } = null!;
     public Button EndButton { get; private set; } = null!;
@@ -93,9 +93,10 @@ public partial class Hud : CanvasLayer
         Attack.Position = new Vector2(-200, -130);
         AddChild(Attack);
 
-        Orders = new OrderDialog();
-        Orders.SetAnchorsPreset(Control.LayoutPreset.Center);
-        Orders.Position = new Vector2(-220, -120);
+        // Low on the screen, so the figures you place orders on stay clickable.
+        Orders = new OrderTray();
+        Orders.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
+        Orders.Position = new Vector2(-242, -275);
         AddChild(Orders);
 
         GameOver = new GameOverPanel();

@@ -27,6 +27,8 @@ public partial class EventPlayer : Node
     public Func<TurnStarted, string> TurnBannerText { get; set; } = t => $"Player {t.Player.Index + 1} — Order {Hud.Numeral(t.OrderIndex)}";
     /// <summary>A human seat exists. When false (--autoplay), no step waits on the player.</summary>
     public bool Interactive { get; set; }
+    /// <summary>Called for every rules event at the moment it starts playing (not when it is queued).</summary>
+    public Action<GameEvent>? Observed { get; set; }
     public float Speed { get; set; } = 1f;
 
     private sealed record BannerStep(string Text);
@@ -101,6 +103,7 @@ public partial class EventPlayer : Node
 
     private void Play(GameEvent e)
     {
+        Observed?.Invoke(e);
         switch (e)
         {
             case FigureMoved m when FigureLookup(m.FigureId) is { } fig:

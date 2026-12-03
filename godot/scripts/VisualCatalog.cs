@@ -32,4 +32,6 @@ public static class VisualCatalog
     public static readonly Color PathHighlight = new(0.55f, 0.85f, 1f, 0.85f);
     public static readonly Color AttackHighlight = new(1f, 0.25f, 0.2f, 0.6f);
     public static readonly Color SelectHighlight = new(1f, 0.9f, 0.3f, 0.6f);
+    /// <summary>Gold, for the order markers floating over your figures and the picked order chip.</summary>
+    public static readonly Color MarkerColor = new(1f, 0.82f, 0.25f);
 }
