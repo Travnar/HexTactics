@@ -13,19 +13,33 @@ public static class Combat
         return distance <= card.Range && LineOfSight.Has(s, attacker.Hex, target.Hex);
     }
 
-    public static int AttackDice(GameState s, Figure attacker, Figure target)
+    /// <summary>Where each attack die comes from: base, then higher ground, then the attacker's ability bonus.</summary>
+    public static IReadOnlyList<DiceModifier> AttackModifiers(GameState s, Figure attacker, Figure target)
     {
-        int dice = s.CardOf(attacker).Attack;
-        if (s.HeightAt(attacker.Hex) > s.HeightAt(target.Hex)) dice += Constants.HeightBonusDice;
-        return dice + Abilities.AttackBonus(s, attacker, target);
+        var card = s.CardOf(attacker);
+        var mods = new List<DiceModifier> { new(ModifierKind.Base, card.Attack) };
+        if (s.HeightAt(attacker.Hex) > s.HeightAt(target.Hex)) mods.Add(new(ModifierKind.HigherGround, Constants.HeightBonusDice));
+        int bonus = Abilities.AttackBonus(s, attacker, target);
+        if (bonus > 0) mods.Add(new(ModifierKind.Ability, bonus, card.AbilityName));
+        return mods;
     }
 
-    public static int DefenseDice(GameState s, Figure attacker, Figure defender)
+    /// <summary>Where each defense die comes from: base, then higher ground, then the defender's ability bonus.</summary>
+    public static IReadOnlyList<DiceModifier> DefenseModifiers(GameState s, Figure attacker, Figure defender)
     {
-        int dice = s.CardOf(defender).Defense;
-        if (s.HeightAt(defender.Hex) > s.HeightAt(attacker.Hex)) dice += Constants.HeightBonusDice;
-        return dice + Abilities.DefenseBonus(s, attacker, defender);
+        var card = s.CardOf(defender);
+        var mods = new List<DiceModifier> { new(ModifierKind.Base, card.Defense) };
+        if (s.HeightAt(defender.Hex) > s.HeightAt(attacker.Hex)) mods.Add(new(ModifierKind.HigherGround, Constants.HeightBonusDice));
+        int bonus = Abilities.DefenseBonus(s, attacker, defender);
+        if (bonus > 0) mods.Add(new(ModifierKind.Ability, bonus, card.AbilityName));
+        return mods;
     }
+
+    public static int AttackDice(GameState s, Figure attacker, Figure target) =>
+        AttackModifiers(s, attacker, target).Sum(m => m.Dice);
+
+    public static int DefenseDice(GameState s, Figure attacker, Figure defender) =>
+        DefenseModifiers(s, attacker, defender).Sum(m => m.Dice);
 
     public static int Wounds(int blades, int shields) => Math.Max(0, blades - shields);
 }
