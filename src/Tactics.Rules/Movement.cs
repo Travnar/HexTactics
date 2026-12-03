@@ -86,6 +86,30 @@ public static class Movement
         return result;
     }
 
+    /// <summary>
+    /// What moving the figure to <paramref name="destination"/> would do, without doing it: the path the rules walk,
+    /// its move cost, and the disengage strikers in roll order (one entry per strike). Null if the hex can't be reached.
+    /// </summary>
+    public static MovePreview? Preview(GameState s, int figureId, Hex destination, bool useLeap)
+    {
+        if (!Reachable(s, figureId, useLeap).TryGetValue(destination, out var path)) return null;
+        var f = s.Figures[figureId];
+        bool ignores = Abilities.IgnoresDisengage(s.CardOf(f));
+        int cost = 0, steepest = 0;
+        var strikers = new List<int>();
+        var at = f.Hex;
+        foreach (var step in path)
+        {
+            int stepCost = StepCost(s.HeightAt(at), s.HeightAt(step));
+            cost += stepCost;
+            steepest = Math.Max(steepest, stepCost - 1);
+            if (!ignores) strikers.AddRange(Disengage.StrikersForStep(s, f, at, step));
+            at = step;
+        }
+        if (useLeap) cost -= steepest; // the one leap step ignores climb cost; it is always the steepest
+        return new MovePreview(figureId, destination, useLeap, path, cost, strikers);
+    }
+
     private static bool Better(Node a, int aStrikes, Node b, int bStrikes)
     {
         if (aStrikes != bStrikes) return aStrikes < bStrikes;
@@ -95,6 +119,9 @@ public static class Movement
 
     private readonly record struct Node(Hex Hex, bool LeapUsed, int Cost);
 }
+
+/// <summary>The outcome of a move before it is committed (see <see cref="Movement.Preview"/>).</summary>
+public sealed record MovePreview(int FigureId, Hex Destination, bool UseLeap, IReadOnlyList<Hex> Path, int Cost, IReadOnlyList<int> Strikers);
 
 public static class Disengage
 {
