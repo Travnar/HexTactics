@@ -18,6 +18,12 @@ Tick each item as you play. Note anything that feels wrong, not only bugs.
 - [ ] Confirm stays disabled until all three are placed.
 - [ ] Each marker disappears when its order is revealed, and a marker on a unit wiped out before its turn disappears when that turn is skipped.
 
+## Initiative and turns
+- [ ] After confirming orders, the initiative panel waits for **Roll for initiative**, shows each player's d20, then the turn order and **Begin**.
+- [ ] The top-left panel shows your markers by name and the computer's as "?" until they're revealed.
+- [ ] The log shows the initiative rolls, and turns alternate: everyone's Order I, then Order II, then Order III.
+- [ ] A unit holding two markers activates twice, and it can move again on its second activation.
+
 ## Moving
 - [ ] Your turn starts with no unit card shown. The active unit's figures are outlined in yellow, and the card appears only when you click one.
 - [ ] Clicking an outlined figure shows blue hexes (moves) and red hexes (attack targets).
