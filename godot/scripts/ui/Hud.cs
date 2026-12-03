@@ -76,6 +76,9 @@ public partial class Hud : CanvasLayer
         _banner.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
         _banner.GrowHorizontal = Control.GrowDirection.Both;
         _banner.Visible = false;
+        // Display only: let clicks through to the board while it's up.
+        _banner.MouseFilter = Control.MouseFilterEnum.Ignore;
+        _bannerText.MouseFilter = Control.MouseFilterEnum.Ignore;
         AddChild(_banner);
 
         Move = new MovePanel();
@@ -144,7 +147,6 @@ public partial class Hud : CanvasLayer
             sb.Append($"{who}: Order {Numeral(s.ActiveOrderIndex)}, {s.Cards[s.Units[s.Current.UnitId].CardId].Name}");
         }
         sb.Append('\n');
-        string[] numerals = { "I", "II", "III" };
         foreach (var slot in s.Players)
         {
             var color = Ui.Hex(VisualCatalog.PlayerColor(slot.Id.Index));
@@ -157,7 +159,7 @@ public partial class Hud : CanvasLayer
                 for (int k = 0; k < orders.Length; k++)
                 {
                     string label = orders[k] == PlayerView.Hidden ? "?" : ShortName(s, orders[k]);
-                    sb.Append($"[{numerals[k]}: {label}] ");
+                    sb.Append($"[{Numeral(k)}: {label}] ");
                 }
             }
             else sb.Append("[i]choosing orders[/i]");

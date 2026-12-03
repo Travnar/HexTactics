@@ -11,9 +11,6 @@ namespace Tactics.Game.UI;
 /// </summary>
 public partial class DiceTray : Control
 {
-    /// <summary>Playback speed multiplier, set by the <see cref="EventPlayer"/>.</summary>
-    public float Speed { get; set; } = 1f;
-
     private RichTextLabel _title = null!;
     private HBoxContainer _attackRow = null!;
     private HBoxContainer _defenseRow = null!;
@@ -39,7 +36,11 @@ public partial class DiceTray : Control
         box.AddChild(_defenseRow);
         box.AddChild(_rollDefense);
         box.AddChild(_result);
-        AddChild(Ui.Panel(box));
+        var panel = Ui.Panel(box);
+        AddChild(panel);
+        // Only the Roll defense button takes clicks; the rest lets them through to the board.
+        foreach (var c in new Control[] { this, panel, box, _title, _attackRow, _defenseRow, _result })
+            c.MouseFilter = MouseFilterEnum.Ignore;
         Visible = false;
     }
 
@@ -74,11 +75,11 @@ public partial class DiceTray : Control
 
         Reveal(gen, _attackRow, attack, true, () =>
         {
-            _attackRow.AddChild(RowLabel($"({Dice.Blades(attack)} hits)"));
+            _attackRow.AddChild(RowLabel(Count(Dice.Blades(attack), "hit")));
             if (defense is null) { Finish(gen, wounds); return; }
             void RevealDefense() => Reveal(gen, _defenseRow, defense, false, () =>
             {
-                _defenseRow.AddChild(RowLabel($"({Dice.Shields(defense)} blocks)"));
+                _defenseRow.AddChild(RowLabel(Count(Dice.Shields(defense), "block")));
                 Finish(gen, wounds);
             });
             if (!waitForDefenseClick) { RevealDefense(); return; }
@@ -86,6 +87,12 @@ public partial class DiceTray : Control
             _rollDefense.Visible = true;
             _rollDefense.GrabFocus();
         });
+    }
+
+    /// <summary>Hides the tray once its roll has finished; a roll still playing is left alone.</summary>
+    public void Dismiss()
+    {
+        if (_done is null && _onRollDefense is null) Visible = false;
     }
 
     /// <summary>Hides the tray and drops the pending roll; its <c>done</c> is never called.</summary>
@@ -127,7 +134,7 @@ public partial class DiceTray : Control
     }
 
     private void Wait(int gen, float seconds, Action then) =>
-        GetTree().CreateTimer(seconds / Speed).Timeout += () => { if (gen == _generation) then(); };
+        GetTree().CreateTimer(seconds).Timeout += () => { if (gen == _generation) then(); };
 
     private static void ClearRow(HBoxContainer row, string caption)
     {
@@ -137,9 +144,12 @@ public partial class DiceTray : Control
         row.AddChild(label);
     }
 
+    private static string Count(int n, string noun) => $"({n} {noun}{(n == 1 ? "" : "s")})";
+
     private static Label RowLabel(string text)
     {
         var label = Ui.Label(text, 16);
+        label.MouseFilter = MouseFilterEnum.Ignore;
         label.AutowrapMode = TextServer.AutowrapMode.Off;
         label.VerticalAlignment = VerticalAlignment.Center;
         return label;
@@ -151,7 +161,9 @@ public partial class DiceTray : Control
         label.AutowrapMode = TextServer.AutowrapMode.Off;
         label.HorizontalAlignment = HorizontalAlignment.Center;
         label.AddThemeColorOverride("font_color", new Color(0.08f, 0.09f, 0.11f));
+        label.MouseFilter = MouseFilterEnum.Ignore;
         var panel = Ui.Panel(label, FaceColor(f, attack));
+        panel.MouseFilter = MouseFilterEnum.Ignore;
         var style = (StyleBoxFlat)panel.GetThemeStylebox("panel");
         style.ContentMarginLeft = style.ContentMarginRight = 8;
         style.ContentMarginTop = style.ContentMarginBottom = 4;

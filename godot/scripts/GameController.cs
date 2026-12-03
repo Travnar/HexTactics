@@ -312,11 +312,15 @@ public partial class GameController : Node
         _board.ClearHighlights();
         _hud.Card.Visible = false;
         if (State.Current is null) return;
-        _hud.SetMessage("Your turn: click a highlighted figure to act with it.");
+        _hud.Dice.Dismiss();
         var unit = State.Units[State.Current.UnitId];
         var figs = State.LivingFigures(unit).ToList();
         var legal = HumanLegal();
-        var ready = figs.Where(f => legal.Any(c => c is MoveFigure m && m.FigureId == f.Id || c is AttackFigure a && a.AttackerId == f.Id));
+        var ready = figs.Where(f => legal.Any(c => c is MoveFigure m && m.FigureId == f.Id || c is AttackFigure a && a.AttackerId == f.Id)).ToList();
+        // Submit sets a rejection reason after this runs, so it isn't replaced.
+        _hud.SetMessage(ready.Count > 0
+            ? "Your turn: click a highlighted figure to act with it."
+            : "Nothing left to do: press End activation.");
         _board.Highlight(ready.Select(f => f.Hex), VisualCatalog.SelectHighlight);
     }
 
@@ -352,6 +356,7 @@ public partial class GameController : Node
     private void OpenOrderTray()
     {
         _draft ??= new OrderDraft(Constants.OrdersPerRound);
+        _hud.Dice.Dismiss();
         _hud.Orders.Open(_draft);
         _hud.SetMessage("Pick an order, then click one of your figures to give it that order.");
         RefreshMarkers();
@@ -483,16 +488,19 @@ public partial class GameController : Node
     /// </summary>
     private MovePreview? ShowMovePreview(int figureId, Hex hex, bool pinned)
     {
-        if (_previewHex != hex) _useLeap = false; // the toggle starts off for each new hex
+        bool newHex = _previewHex != hex;
         _previewHex = hex;
         if (MoveRoutes(figureId, hex) is not { } routes)
         {
+            if (newHex) _useLeap = false;
             _hud.Move.Hide();
             ShowSelection(figureId);
             return null;
         }
         var (plain, leap) = routes;
         bool choice = plain is not null && leap is not null;
+        // For each new hex the toggle starts on only if Leap avoids some disengage strikes.
+        if (newHex) _useLeap = choice && leap!.Strikers.Count < plain!.Strikers.Count;
         var shown = plain is null || (choice && _useLeap) ? leap! : plain;
         ShowSelection(figureId);
         _board.Highlight(shown.Path, VisualCatalog.PathHighlight);
