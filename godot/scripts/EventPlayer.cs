@@ -84,12 +84,13 @@ public partial class EventPlayer : Node
         return () => { if (gen == _generation) then(); };
     }
 
+    // Waits and tweens stop while the game is paused, so playback picks up where it left off.
     private void After(float seconds, Action? then = null) =>
-        GetTree().CreateTimer(seconds).Timeout += Guard(then ?? Next);
+        GetTree().CreateTimer(seconds, processAlways: false).Timeout += Guard(then ?? Next);
 
     private Tween NewTween(Action finished)
     {
-        _tween = CreateTween();
+        _tween = CreateTween().SetPauseMode(Tween.TweenPauseMode.Stop);
         _tween.Finished += Guard(() => { _tween = null; finished(); });
         return _tween;
     }

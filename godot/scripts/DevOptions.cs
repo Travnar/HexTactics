@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 
@@ -6,7 +7,11 @@ namespace Tactics.Game;
 /// <summary>
 /// Dev options, given after "--" on the command line: --autoplay (AI drafts and plays every seat),
 /// --start=ironbound|unfettered (skip the draft screen with that preset army; the computer still drafts), --speed=N,
-/// --screenshot=path.png --frames=N (save a screenshot after N frames and quit; with --frames=0, F12 saves one).
+/// --screenshot=path.png --frames=N (save a screenshot after N frames and quit; with --frames=0, F12 saves one),
+/// --screenshot-screen=title|draft|match|paused|result (count the screenshot frames only once that screen is up),
+/// --open=settings|howto|draft (open that panel over the title screen, or go on to the draft screen), --pause-at-frame=N (open the pause menu at frame N of a
+/// match) and --restart-at-frame=N (choose Restart match at frame N of a match).
+/// Both --autoplay and --start skip the title screen.
 /// </summary>
 public sealed record DevOptions
 {
@@ -16,6 +21,11 @@ public sealed record DevOptions
     public double? Speed { get; init; }
     public string? ScreenshotPath { get; init; }
     public int ScreenshotFrames { get; init; } = 120;
+    public Screen? ScreenshotScreen { get; init; }
+    /// <summary>"settings", "howto" or "draft": a panel to open over the title screen at start, or the draft screen.</summary>
+    public string? Open { get; init; }
+    public int PauseAtFrame { get; init; }
+    public int RestartAtFrame { get; init; }
 
     public static DevOptions Parse(IEnumerable<string> args)
     {
@@ -27,6 +37,11 @@ public sealed record DevOptions
             else if (arg.StartsWith("--screenshot=")) options = options with { ScreenshotPath = arg["--screenshot=".Length..] };
             else if (arg.StartsWith("--frames=")) options = options with { ScreenshotFrames = int.Parse(arg["--frames=".Length..]) };
             else if (arg.StartsWith("--speed=")) options = options with { Speed = double.Parse(arg["--speed=".Length..], CultureInfo.InvariantCulture) };
+            else if (arg.StartsWith("--screenshot-screen=") && Enum.TryParse<Screen>(arg["--screenshot-screen=".Length..], true, out var screen))
+                options = options with { ScreenshotScreen = screen };
+            else if (arg.StartsWith("--open=")) options = options with { Open = arg["--open=".Length..] };
+            else if (arg.StartsWith("--pause-at-frame=")) options = options with { PauseAtFrame = int.Parse(arg["--pause-at-frame=".Length..]) };
+            else if (arg.StartsWith("--restart-at-frame=")) options = options with { RestartAtFrame = int.Parse(arg["--restart-at-frame=".Length..]) };
         }
         return options;
     }

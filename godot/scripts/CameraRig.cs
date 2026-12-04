@@ -2,10 +2,12 @@ using Godot;
 
 namespace Tactics.Game;
 
-/// <summary>Orbit (right-drag), pan (middle-drag or WASD), zoom (mouse wheel).</summary>
+/// <summary>Orbit (right-drag), pan (middle-drag or WASD), zoom (mouse wheel), and a slow automatic orbit for the title screen.</summary>
 public partial class CameraRig : Node3D
 {
     public Camera3D Camera { get; private set; } = null!;
+    /// <summary>Slowly circles the board (behind the title screen).</summary>
+    public bool AutoOrbit { get; set; }
 
     private float _yaw = 0f;
     private float _pitch = -50f;
@@ -22,6 +24,11 @@ public partial class CameraRig : Node3D
 
     public override void _Process(double delta)
     {
+        if (AutoOrbit)
+        {
+            _yaw += Pacing.TitleOrbitDegreesPerSecond * (float)delta;
+            Apply();
+        }
         var move = Vector3.Zero;
         if (Input.IsKeyPressed(Key.W)) move.Z -= 1;
         if (Input.IsKeyPressed(Key.S)) move.Z += 1;

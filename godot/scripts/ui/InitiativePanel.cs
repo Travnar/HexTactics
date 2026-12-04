@@ -108,7 +108,7 @@ public partial class InitiativePanel : Control
         }
         var (die, roll) = _dice[index];
         die.Text = roll.ToString();
-        GetTree().CreateTimer(Pacing.DieReveal).Timeout += () => Reveal(gen, index + 1);
+        GetTree().CreateTimer(Pacing.DieReveal, processAlways: false).Timeout += () => Reveal(gen, index + 1);
     }
 
     private void OnBeginPressed()

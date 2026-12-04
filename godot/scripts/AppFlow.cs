@@ -1,0 +1,142 @@
+using System;
+using Godot;
+using Tactics.Game.UI;
+
+namespace Tactics.Game;
+
+/// <summary>The top-level screens. Paused is a match with the pause menu over it.</summary>
+public enum Screen { Title, Draft, Match, Paused, Result }
+
+/// <summary>
+/// Owns which screen is up, and is the only code that shows or hides the top-level panels (title, draft, match HUD,
+/// pause menu, result, and the Settings and How to play panels over the title or pause menu). Pausing sets
+/// <see cref="SceneTree.Paused"/>, which freezes the match, its playback and its timers; this node and the menu layer
+/// keep running. Esc backs out one step at a time. Choices that change the game (Restart, Rematch, Main menu) are
+/// raised as events for GameController.
+/// </summary>
+public partial class AppFlow : Node
+{
+    public Hud Hud { get; init; } = null!;
+
+    public Screen Current { get; private set; } = Screen.Title;
+
+    /// <summary>Raised after every <see cref="Show"/>.</summary>
+    public event Action<Screen>? Changed;
+    /// <summary>Restart match (pause menu) or Rematch (result screen): the same armies with a new seed.</summary>
+    public event Action? RestartRequested;
+    /// <summary>Main menu, from the pause menu or the result screen.</summary>
+    public event Action? MainMenuRequested;
+
+    /// <summary>Esc during a match, before it pauses: returns true if it backed out of something (an attack preview, a pinned move).</summary>
+    public Func<bool> MatchEscape { get; set; } = () => false;
+
+    /// <summary>Dev option --pause-at-frame: opens the pause menu at this frame of a match (0 = never).</summary>
+    public int PauseAtFrame { get; init; }
+    /// <summary>Dev option --restart-at-frame: chooses Restart match at this frame of a match (0 = never).</summary>
+    public int RestartAtFrame { get; init; }
+
+    private Control? _overlay; // Settings or How to play, over the title screen or the pause menu
+    private int _frame;
+    private bool _pausedByDev, _restartedByDev;
+
+    public override void _Ready()
+    {
+        ProcessMode = ProcessModeEnum.Always;
+
+        Hud.Title.PlayPressed += () => Show(Screen.Draft);
+        Hud.Title.HowToPlayPressed += () => OpenOverlay(Hud.HowToPlay);
+        Hud.Title.SettingsPressed += () => OpenOverlay(Hud.SettingsPanel);
+        Hud.Title.QuitPressed += Quit;
+
+        Hud.Start.BackPressed += () => Show(Screen.Title);
+
+        Hud.Pause.ResumePressed += () => Show(Screen.Match);
+        Hud.Pause.RestartPressed += () => RestartRequested?.Invoke();
+        Hud.Pause.SettingsPressed += () => OpenOverlay(Hud.SettingsPanel);
+        Hud.Pause.MainMenuPressed += () => MainMenuRequested?.Invoke();
+        Hud.Pause.QuitPressed += Quit;
+
+        Hud.GameOver.Rematch += () => RestartRequested?.Invoke();
+        Hud.GameOver.MainMenu += () => MainMenuRequested?.Invoke();
+
+        Hud.SettingsPanel.Closed += CloseOverlay;
+        Hud.HowToPlay.Closed += CloseOverlay;
+        Apply();
+    }
+
+    public void Show(Screen screen)
+    {
+        _overlay = null;
+        Current = screen;
+        Apply();
+        Changed?.Invoke(screen);
+    }
+
+    /// <summary>Opens Settings or How to play over the current menu.</summary>
+    public void OpenOverlay(Control panel)
+    {
+        _overlay = panel;
+        Apply();
+    }
+
+    public void CloseOverlay()
+    {
+        _overlay = null;
+        Apply();
+    }
+
+    private void Apply()
+    {
+        Hud.MatchLayer.Visible = Current != Screen.Title;
+        Hud.Title.Visible = Current == Screen.Title && _overlay is null;
+        Hud.Start.Visible = Current == Screen.Draft;
+        Hud.Pause.Visible = Current == Screen.Paused && _overlay is null;
+        Hud.GameOver.Visible = Current == Screen.Result;
+        Hud.SettingsPanel.Visible = _overlay == Hud.SettingsPanel;
+        Hud.HowToPlay.Visible = _overlay == Hud.HowToPlay;
+        GetTree().Paused = Current == Screen.Paused;
+    }
+
+    public override void _Input(InputEvent e)
+    {
+        if (e is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) return;
+        GetViewport().SetInputAsHandled();
+        if (_overlay == Hud.SettingsPanel) { Hud.SettingsPanel.Close(); return; }
+        if (_overlay is not null) { CloseOverlay(); return; }
+        switch (Current)
+        {
+            case Screen.Match:
+                if (!MatchEscape()) Show(Screen.Paused);
+                break;
+            case Screen.Paused:
+                Show(Screen.Match);
+                break;
+            case Screen.Draft:
+                Show(Screen.Title);
+                break;
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        _frame++;
+        bool inMatch = Current is Screen.Match or Screen.Paused;
+        if (PauseAtFrame > 0 && !_pausedByDev && _frame >= PauseAtFrame && Current == Screen.Match)
+        {
+            _pausedByDev = true;
+            Show(Screen.Paused);
+        }
+        if (RestartAtFrame > 0 && !_restartedByDev && _frame >= RestartAtFrame && inMatch)
+        {
+            _restartedByDev = true;
+            GD.Print($"Restart match at frame {_frame} (--restart-at-frame)");
+            RestartRequested?.Invoke();
+        }
+    }
+
+    private void Quit()
+    {
+        Settings.Save();
+        GetTree().Quit();
+    }
+}

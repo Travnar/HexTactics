@@ -5,13 +5,13 @@ Setup: install the .NET 8 SDK and Godot 4.7 **.NET** edition. Open `godot/projec
 Tick each item as you play. Note anything that feels wrong, not only bugs.
 
 ## Start
-- [ ] The title screen shows "Champions of Shackle" and the draft screen, which lists all six cards with their costs.
+- [ ] The title screen shows "Champions of Shackle" over the slowly circling board; **Play** opens the draft screen, which lists all six cards with their costs.
 - [ ] Adding and removing units updates "Points X / 300 · N figures".
 - [ ] Going over the budget shows the reason and disables **Start**.
 - [ ] Both presets, **The Ironbound** and **The Unfettered**, load their armies.
 - [ ] Load **The Ironbound** and press **Start**: the game begins with exactly your drafted units.
 - [ ] The log names the computer's army ("Computer's army: ...").
-- [ ] **Play again** returns to the draft screen with your last army still selected.
+- [ ] **Main menu**, then **Play**, returns to the draft screen with your last army still selected.
 - [ ] While drafting, no computer figures or life total are shown; after **Start** they appear.
 - [ ] The Chainridge map shows stacked hex columns (a central ridge, two tall outcrops, a small pond), with your blue figures on the left and red on the right.
 - [ ] The camera works: right-drag orbits, middle-drag or WASD pans, and the wheel zooms.
@@ -62,7 +62,7 @@ Tick each item as you play. Note anything that feels wrong, not only bugs.
 ## Computer opponent and the end
 - [ ] The computer never stalls for more than about 1 second per action.
 - [ ] Destroyed figures disappear. The game ends with Victory, Defeat or Draw (after round 12, the side with more life left wins).
-- [ ] "Play again" returns to the draft screen and a new game starts cleanly.
+- [ ] The result screen's **Rematch** starts a new game with the same armies, and **Main menu** returns to the title screen.
 
 ## Pacing and rolls
 - [ ] Dice appear one at a time in the dice tray.
@@ -71,7 +71,16 @@ Tick each item as you play. Note anything that feels wrong, not only bugs.
 - [ ] A computer turn ends with a "<unit>'s turn is over" banner.
 - [ ] Computer actions are readable: none happens instantly.
 - [ ] **Last-figure game over after dice:** Victory or Defeat appears only after the dice finish, with no **Roll defense** button left over.
-- [ ] After Play again, no dice, banner, markers or buttons remain from the old game.
+- [ ] After Rematch or Restart match, no dice, banner, markers or buttons remain from the old game.
+
+## Menus
+- [ ] Title buttons work: **Play**, **How to play**, **Settings** and **Quit**.
+- [ ] **Esc** pauses and resumes a match (it first cancels an open attack panel or unpins a move, and closes Settings before the pause menu).
+- [ ] **Restart match** mid-attack (while dice are revealing or the computer is mid-turn) starts a clean game with the same armies.
+- [ ] **Main menu** returns to the title screen.
+- [ ] Settings persist across launches.
+- [ ] Game speed changes pacing (dice, moves and banners play faster or slower).
+- [ ] Mute silences sound.
 
 ## Feel (write a sentence each)
 - Does height matter enough?

@@ -81,7 +81,7 @@ public partial class FigureView : Node3D
     {
         if (_material == null) return;
         _material.AlbedoColor = color;
-        var tween = CreateTween();
+        var tween = CreateTween().SetPauseMode(Tween.TweenPauseMode.Stop);
         tween.TweenProperty(_material, "albedo_color", _baseColor, Pacing.FlashFade);
     }
 

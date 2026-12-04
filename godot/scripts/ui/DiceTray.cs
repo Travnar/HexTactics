@@ -134,7 +134,7 @@ public partial class DiceTray : Control
     }
 
     private void Wait(int gen, float seconds, Action then) =>
-        GetTree().CreateTimer(seconds).Timeout += () => { if (gen == _generation) then(); };
+        GetTree().CreateTimer(seconds, processAlways: false).Timeout += () => { if (gen == _generation) then(); };
 
     private static void ClearRow(HBoxContainer row, string caption)
     {

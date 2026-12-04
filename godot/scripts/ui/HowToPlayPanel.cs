@@ -1,0 +1,74 @@
+using System;
+using Godot;
+using Tactics.Rules;
+
+namespace Tactics.Game.UI;
+
+/// <summary>One scrollable page of rules. <b>Close</b> (or Esc) raises <see cref="Closed"/>.</summary>
+public partial class HowToPlayPanel : Control
+{
+    public event Action? Closed;
+
+    private ScrollContainer _scroll = null!;
+
+    public override void _Ready()
+    {
+        var box = new VBoxContainer { CustomMinimumSize = new Vector2(680, 0) };
+        box.AddThemeConstantOverride("separation", 10);
+        box.AddChild(Ui.Heading("How to play"));
+
+        var text = Ui.Rich(16);
+        text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        text.Text = RulesText();
+        _scroll = new ScrollContainer
+        {
+            CustomMinimumSize = new Vector2(680, 460),
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        };
+        _scroll.AddChild(text);
+        box.AddChild(_scroll);
+
+        var close = Ui.Button("Close", () => Closed?.Invoke());
+        close.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+        box.AddChild(close);
+        Ui.FillCentered(this, Ui.Panel(box), dim: true);
+        VisibilityChanged += () => { if (Visible && IsInsideTree()) { _scroll.ScrollVertical = 0; close.GrabFocus(); } };
+        Visible = false;
+    }
+
+    private static string RulesText()
+    {
+        string gold = Ui.Hex(UiTheme.Accent);
+        string H(string s) => $"[color=#{gold}][b]{s}[/b][/color]\n";
+        return
+            H("The goal") +
+            "Rival warbands meet on a rugged hex field. The last team with figures standing wins. If more than one team " +
+            $"is still standing after round {Constants.MaxRounds}, the team with the most life left wins.\n\n" +
+            H("Orders") +
+            $"Each round begins with every player secretly placing {Constants.OrdersPerRound} numbered order markers " +
+            "(I, II and III) on their own units. A unit may hold more than one. Your opponent sees only that a marker exists, " +
+            "not where it sits, until it is revealed on its turn.\n\n" +
+            H("Initiative") +
+            $"Once orders are placed, every player rolls a d{Constants.InitiativeDieSides}; the highest goes first and ties roll again. " +
+            "Turns then run Order I for every player in initiative order, then Order II, then Order III.\n\n" +
+            H("Activation") +
+            "When your order is revealed, the unit holding it acts: first move its figures, then attack with them. " +
+            "Once any figure of the unit attacks, it can no longer move this activation. A unit wiped out before its marker " +
+            "comes up loses that turn. Press End activation when you are done.\n\n" +
+            H("Height") +
+            "The field is built from stacked columns. Stepping up costs extra movement, and a figure can't climb a rise taller " +
+            $"than its Climb. A figure attacking from higher ground rolls {Constants.HeightBonusDice} extra die; a defender " +
+            "standing above its attacker gets the same bonus on defense.\n\n" +
+            H("Dice") +
+            "Combat dice have six faces: two Blades, two Shields, one Crest and one blank. On attack every Blade is a hit; on " +
+            "defense every Shield blocks one hit. The Crest counts on both rolls, as a hit when attacking and a block when " +
+            "defending. Each hit not blocked is one wound.\n\n" +
+            H("Disengaging") +
+            $"Moving a figure away from an enemy standing next to it gives that enemy a free disengage strike: {Constants.DisengageDice} " +
+            "attack die with no defense roll. Some abilities let a figure slip away without one.\n\n" +
+            H("Controls") +
+            "Click a highlighted figure to choose it. Blue hexes are moves: click once to preview the path, again to move. " +
+            "Red hexes are targets: click one to see the odds, then Roll. Right-drag orbits the camera, middle-drag or WASD pans, " +
+            "and the wheel zooms. Esc backs out of a choice or pauses the game.";
+    }
+}

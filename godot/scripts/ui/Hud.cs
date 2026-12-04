@@ -6,9 +6,19 @@ using Tactics.Rules;
 
 namespace Tactics.Game.UI;
 
-/// <summary>All on-screen UI. GameController fills it in and listens to its events.</summary>
+/// <summary>
+/// All on-screen UI, under one themed root (<see cref="UiTheme"/>). The match HUD sits in <see cref="MatchLayer"/>,
+/// which freezes while the game is paused; the screens and menus sit in a layer above it that keeps running.
+/// GameController fills it in and listens to its events; <see cref="AppFlow"/> decides which screens show.
+/// </summary>
 public partial class Hud : CanvasLayer
 {
+    /// <summary>The match HUD: status, log, card, dice and the in-match panels.</summary>
+    public Control MatchLayer { get; private set; } = null!;
+    public TitleScreen Title { get; private set; } = null!;
+    public PauseMenu Pause { get; private set; } = null!;
+    public SettingsPanel SettingsPanel { get; private set; } = null!;
+    public HowToPlayPanel HowToPlay { get; private set; } = null!;
     public UnitCardPanel Card { get; private set; } = null!;
     public DiceTray Dice { get; private set; } = null!;
     public InitiativePanel Initiative { get; private set; } = null!;
@@ -29,16 +39,49 @@ public partial class Hud : CanvasLayer
 
     public override void _Ready()
     {
+        var root = new Control { Name = "Root", Theme = UiTheme.Build(), MouseFilter = Control.MouseFilterEnum.Ignore };
+        root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        AddChild(root);
+        MatchLayer = NewLayer("Match", Node.ProcessModeEnum.Inherit);
+        root.AddChild(MatchLayer);
+        var menus = NewLayer("Menus", Node.ProcessModeEnum.Always);
+        root.AddChild(menus);
+        BuildMatchHud(MatchLayer);
+
+        GameOver = new GameOverPanel();
+        menus.AddChild(GameOver);
+        Start = new StartPanel { Visible = false };
+        Start.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        menus.AddChild(Start);
+        Title = new TitleScreen { Visible = false };
+        menus.AddChild(Title);
+        Pause = new PauseMenu { Visible = false };
+        menus.AddChild(Pause);
+        HowToPlay = new HowToPlayPanel();
+        menus.AddChild(HowToPlay);
+        SettingsPanel = new SettingsPanel();
+        menus.AddChild(SettingsPanel);
+    }
+
+    private static Control NewLayer(string name, Node.ProcessModeEnum mode)
+    {
+        var layer = new Control { Name = name, MouseFilter = Control.MouseFilterEnum.Ignore, ProcessMode = mode };
+        layer.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        return layer;
+    }
+
+    private void BuildMatchHud(Control layer)
+    {
         _status = Ui.Rich(16);
         _status.CustomMinimumSize = new Vector2(520, 0);
         var top = Ui.Panel(_status);
         top.Position = new Vector2(12, 12);
-        AddChild(top);
+        layer.AddChild(top);
 
         Card = new UnitCardPanel();
         Card.SetAnchorsPreset(Control.LayoutPreset.BottomLeft);
         Card.Position = new Vector2(12, -190);
-        AddChild(Card);
+        layer.AddChild(Card);
 
         _log = Ui.Rich(13);
         _log.FitContent = false;
@@ -48,26 +91,26 @@ public partial class Hud : CanvasLayer
         var logPanel = Ui.Panel(_log);
         logPanel.SetAnchorsPreset(Control.LayoutPreset.TopRight);
         logPanel.Position = new Vector2(-390, 12);
-        AddChild(logPanel);
+        layer.AddChild(logPanel);
 
         Dice = new DiceTray();
         Dice.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
         Dice.Position = new Vector2(-220, -290);
-        AddChild(Dice);
+        layer.AddChild(Dice);
 
         var actions = new HBoxContainer();
         actions.SetAnchorsPreset(Control.LayoutPreset.BottomRight);
         actions.Position = new Vector2(-190, -60);
         EndButton = Ui.Button("End activation", () => EndActivationPressed?.Invoke());
         actions.AddChild(EndButton);
-        AddChild(actions);
+        layer.AddChild(actions);
 
         _message = Ui.Label("", 16);
         _message.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
         _message.Position = new Vector2(-300, -50);
         _message.CustomMinimumSize = new Vector2(600, 0);
         _message.HorizontalAlignment = HorizontalAlignment.Center;
-        AddChild(_message);
+        layer.AddChild(_message);
 
         _bannerText = Ui.Label("", 30);
         _bannerText.AutowrapMode = TextServer.AutowrapMode.Off;
@@ -79,37 +122,28 @@ public partial class Hud : CanvasLayer
         // Display only: let clicks through to the board while it's up.
         _banner.MouseFilter = Control.MouseFilterEnum.Ignore;
         _bannerText.MouseFilter = Control.MouseFilterEnum.Ignore;
-        AddChild(_banner);
+        layer.AddChild(_banner);
 
         Move = new MovePanel();
         Move.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
         Move.Position = new Vector2(-212, -150);
-        AddChild(Move);
+        layer.AddChild(Move);
 
         Initiative = new InitiativePanel();
         Initiative.SetAnchorsPreset(Control.LayoutPreset.Center);
         Initiative.Position = new Vector2(-180, -140);
-        AddChild(Initiative);
+        layer.AddChild(Initiative);
 
         Attack = new AttackPanel();
         Attack.SetAnchorsPreset(Control.LayoutPreset.Center);
         Attack.Position = new Vector2(-200, -130);
-        AddChild(Attack);
+        layer.AddChild(Attack);
 
         // Low on the screen, so the figures you place orders on stay clickable.
         Orders = new OrderTray();
         Orders.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
         Orders.Position = new Vector2(-242, -275);
-        AddChild(Orders);
-
-        GameOver = new GameOverPanel();
-        GameOver.SetAnchorsPreset(Control.LayoutPreset.Center);
-        GameOver.Position = new Vector2(-120, -60);
-        AddChild(GameOver);
-
-        Start = new StartPanel();
-        Start.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        AddChild(Start);
+        layer.AddChild(Orders);
     }
 
     public void SetMessage(string text) => _message.Text = text;

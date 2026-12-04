@@ -13,6 +13,7 @@ namespace Tactics.Game;
 /// Owns the game state. Every change goes through <see cref="Submit"/>, which calls the rules and hands
 /// the resulting events to the <see cref="EventPlayer"/>. AI seats decide on a background thread.
 /// Each seat drafts its own army before the match: the human on the draft screen, the computer with <see cref="ArmyDrafter"/>.
+/// <see cref="AppFlow"/> decides which screen is up; this class starts, restarts and leaves matches.
 /// Command-line dev options are described in <see cref="DevOptions"/>.
 /// </summary>
 public partial class GameController : Node
@@ -25,14 +26,18 @@ public partial class GameController : Node
     private MovePreviewController _move = null!;
     private AttackPreviewController _attack = null!;
     private OrderMarkers _markers = null!;
+    private AppFlow _flow = null!;
     private readonly Dictionary<int, FigureView> _figures = new();
     private readonly Dictionary<PlayerId, IAgent> _aiSeats = new();
 
     private readonly PlayerId _human = new(0);
     private int? _selected;
     private bool _aiThinking;
-    private bool _preview; // the game behind the draft screen: the computer's army stays hidden until Start
+    private bool _preview; // the game behind the title and draft screens: the computer's army stays hidden until Start
     private int _gameId;
+    // The last match's armies (for Restart and Rematch) and the human's last draft (for Main menu).
+    private Dictionary<string, Army>? _armies;
+    private IReadOnlyList<string> _humanCards = Array.Empty<string>();
 
     private DevOptions _dev = new();
 
@@ -42,15 +47,22 @@ public partial class GameController : Node
     {
         GetWindow().Title = GameInfo.Title;
         _dev = DevOptions.Parse(OS.GetCmdlineUserArgs());
-        if (_dev.Speed is double speed) Engine.TimeScale = speed;
+        Settings.Load();
+        if (_dev.Speed is double speed) Settings.OverrideSpeed((float)speed);
         BuildWorld();
-        if (_dev.ScreenshotPath is { } shot) AddChild(new ScreenshotCapture { Name = "ScreenshotCapture", Path = shot, Frames = _dev.ScreenshotFrames });
+        _flow = new AppFlow { Name = "AppFlow", Hud = _hud, PauseAtFrame = _dev.PauseAtFrame, RestartAtFrame = _dev.RestartAtFrame };
+        AddChild(_flow);
+        _flow.Changed += screen => _camera.AutoOrbit = screen == Screen.Title;
+        _flow.RestartRequested += RestartMatch;
+        _flow.MainMenuRequested += () => NewGame(_humanCards, Screen.Title);
+        _flow.MatchEscape = BackOut;
+        if (_dev.ScreenshotPath is { } shot)
+            AddChild(new ScreenshotCapture { Name = "ScreenshotCapture", Path = shot, Frames = _dev.ScreenshotFrames, WaitFor = _dev.ScreenshotScreen, Flow = _flow });
         _markers = new OrderMarkers(_figures, _hud, _human, () => State, Submit);
         _move = new MovePreviewController(_board, _hud, _human, () => State, () => _selected, CanHumanAct, HumanLegal,
             ShowSelection, Submit, FigureName, Pick);
         _attack = new AttackPreviewController(_hud, () => State, () => _selected, CanHumanAct, Select, Submit, FigureName);
-        _hud.Start.StartRequested += ids => NewGame(ids);
-        _hud.GameOver.PlayAgain += () => _hud.Start.Visible = true;
+        _hud.Start.StartRequested += ids => NewGame(ids, Screen.Match);
         _hud.Orders.ChipPressed += _markers.OnChipPressed;
         _hud.Orders.Confirmed += _markers.OnOrdersConfirmed;
         _hud.Orders.UnitName = id => Hud.ShortName(State, id);
@@ -61,16 +73,23 @@ public partial class GameController : Node
         _hud.Move.LeapToggled += _move.OnLeapToggled;
         _player.Drained += AfterEvents;
 
-        // Show the board behind the draft screen, with the first preset army picked to start from.
+        // Show the board behind the title screen, with the first preset army picked to start the draft from.
+        // --autoplay and --start skip the title screen.
         var armies = ArmyLoader.FromJson(DataPaths.Read("armies.json"));
         if (_dev.StartArmy is { } start && armies.TryGetValue(start, out var preset))
         {
-            NewGame(preset.CardIds);
+            NewGame(preset.CardIds, Screen.Match);
             return;
         }
         if (_dev.StartArmy is not null)
             GD.PrintErr($"Unknown --start army '{_dev.StartArmy}'. Choose one of: {string.Join(", ", armies.Keys)}.");
-        NewGame(armies.Values.First().CardIds, showStart: !_dev.Autoplay);
+        NewGame(armies.Values.First().CardIds, _dev.Autoplay ? Screen.Match : Screen.Title);
+        if (_flow.Current == Screen.Title && _dev.Open is { } open)
+        {
+            if (open == "settings") _flow.OpenOverlay(_hud.SettingsPanel);
+            else if (open == "howto") _flow.OpenOverlay(_hud.HowToPlay);
+            else if (open == "draft") _flow.Show(Screen.Draft);
+        }
     }
 
     private void BuildWorld()
@@ -107,25 +126,23 @@ public partial class GameController : Node
         AddChild(_player);
     }
 
+    private static readonly IReadOnlyList<PlayerSlot> Slots = new List<PlayerSlot>
+    {
+        new(new PlayerId(0), new TeamId(0), "draft-0", 0),
+        new(new PlayerId(1), new TeamId(1), "draft-1", 1),
+    };
+
     /// <summary>
     /// Starts a game with the human playing <paramref name="humanCards"/> (ignored with --autoplay) and every computer
-    /// seat drafting its own army, without seeing anyone else's. With <paramref name="showStart"/> the draft screen
-    /// opens over the new board.
+    /// seat drafting its own army, without seeing anyone else's, then shows <paramref name="screen"/>. On the title and
+    /// draft screens the game is only a preview behind the menus: the computer's army stays hidden and nobody acts.
     /// </summary>
-    public void NewGame(IReadOnlyList<string> humanCards, bool showStart = false)
+    public void NewGame(IReadOnlyList<string> humanCards, Screen screen)
     {
         var board = BoardLoader.FromJson(DataPaths.Read("maps", "ridge.json"));
         var cards = CardLoader.FromJson(DataPaths.Read("cards.json"));
-        var presets = ArmyLoader.FromJson(DataPaths.Read("armies.json"));
-        var slots = new List<PlayerSlot>
-        {
-            new(new PlayerId(0), new TeamId(0), "draft-0", 0),
-            new(new PlayerId(1), new TeamId(1), "draft-1", 1),
-        };
-        // The view layer is the only place allowed to pick a random seed.
-        ulong seed = (ulong)Random.Shared.NextInt64();
         var armies = new Dictionary<string, Army>();
-        foreach (var slot in slots)
+        foreach (var slot in Slots)
         {
             int zoneSize = board.StartZones[slot.StartZone].Count;
             bool drafted = slot.Id != _human || _dev.Autoplay;
@@ -140,15 +157,40 @@ public partial class GameController : Node
             string name = slot.Id == _human ? "Your army" : "Computer's army";
             armies[slot.ArmyId] = new Army(slot.ArmyId, name, ids);
         }
+        _humanCards = humanCards;
+        StartGame(armies, screen);
+    }
+
+    /// <summary>Restart match and Rematch: the same armies with a new seed.</summary>
+    private void RestartMatch()
+    {
+        if (_armies is null) return;
+        GD.Print($"Restart match: round {State.Round}, playback {(_player.Busy ? "running" : "idle")}, computer {(_aiThinking ? "thinking" : "idle")}");
+        StartGame(_armies, Screen.Match);
+    }
+
+    /// <summary>
+    /// Leaves whatever was playing and starts a game with <paramref name="armies"/> and a new seed. Playback is dropped
+    /// through <see cref="EventPlayer.Reset"/> (which aborts the dice tray and initiative panel), and the new game id
+    /// makes any pending computer decision or timer from the old game do nothing.
+    /// </summary>
+    private void StartGame(Dictionary<string, Army> armies, Screen screen)
+    {
+        var board = BoardLoader.FromJson(DataPaths.Read("maps", "ridge.json"));
+        var cards = CardLoader.FromJson(DataPaths.Read("cards.json"));
+        var presets = ArmyLoader.FromJson(DataPaths.Read("armies.json"));
+        // The view layer is the only place allowed to pick a random seed.
+        ulong seed = (ulong)Random.Shared.NextInt64();
+        _armies = armies;
 
         _player.Reset();
         _player.Interactive = !_dev.Autoplay;
         _player.IsHumanFigure = id => State.Units.Values.Any(u => u.Owner == _human && u.FigureIds.Contains(id));
         _gameId++;
-        State = GameSetup.Create(board, cards, armies, slots, seed);
+        State = GameSetup.Create(board, cards, armies, Slots, seed);
 
         _aiSeats.Clear();
-        foreach (var slot in slots)
+        foreach (var slot in Slots)
             if (slot.Id != _human || _dev.Autoplay)
                 _aiSeats[slot.Id] = new GreedyAgent(seed + (ulong)slot.Id.Index + 1);
 
@@ -160,21 +202,21 @@ public partial class GameController : Node
         _aiThinking = false;
         _board.Build(board);
         _camera.Position = _board.BoardCenter;
-        _preview = showStart;
+        _preview = screen is Screen.Title or Screen.Draft;
         SpawnFigures();
         _hud.ClearLog();
+        _hud.SetMessage("");
         _hud.Card.Visible = false;
-        _hud.GameOver.Visible = false;
-        // Keeps the human's last picks, so Play again reopens the draft screen with them.
-        _hud.Start.Draft.Setup(cards, presets, board.StartZones[slots.First(s => s.Id == _human).StartZone].Count, humanCards);
-        _hud.Start.Visible = showStart;
-        if (showStart)
+        // Keeps the human's last picks, so the draft screen reopens with them.
+        _hud.Start.Draft.Setup(cards, presets, board.StartZones[Slots.First(s => s.Id == _human).StartZone].Count, _humanCards);
+        _flow.Show(screen);
+        if (_preview)
         {
             _hud.UpdateStatus(State, _human, _preview);
             return;
         }
         _hud.Log($"New game on {board.Name}.");
-        foreach (var slot in slots)
+        foreach (var slot in Slots)
         {
             if (slot.Id == _human && !_dev.Autoplay) continue;
             string who = _dev.Autoplay ? $"{PlayerName(slot.Id)}'s army" : "Computer's army";
@@ -251,7 +293,7 @@ public partial class GameController : Node
     {
         _hud.UpdateStatus(State, _human, _preview);
         _hud.EndButton.Disabled = !CanHumanAct();
-        if (_hud.Start.Visible) return;
+        if (_preview) return;
 
         switch (State.Phase)
         {
@@ -289,10 +331,12 @@ public partial class GameController : Node
         {
             if (game != _gameId) return; // a new game started meanwhile
             if (decision is null || !minTimeDone) return;
+            // A decision can arrive while the game is paused: hold it until play resumes.
+            if (GetTree().Paused) { GetTree().CreateTimer(0, processAlways: false).Timeout += SubmitWhenReady; return; }
             _aiThinking = false;
             Submit(decision);
         }
-        GetTree().CreateTimer(Pacing.AiMinThink).Timeout += () => { minTimeDone = true; SubmitWhenReady(); };
+        GetTree().CreateTimer(Pacing.AiMinThink, processAlways: false).Timeout += () => { minTimeDone = true; SubmitWhenReady(); };
         Task.Run(() => agent.Decide(view, seat)).ContinueWith(t =>
         {
             Callable.From(() =>
@@ -307,13 +351,19 @@ public partial class GameController : Node
 
     private void ShowGameOver()
     {
+        if (_flow.Current == Screen.Result) return;
         string title;
         if (State.IsDraw) title = "Draw";
         else if (_dev.Autoplay) title = $"Team {State.WinningTeam!.Value.Index + 1} wins";
         else title = State.WinningTeam == State.TeamOf(_human) ? "Victory" : "Defeat";
+        int round = Math.Min(State.Round, Constants.MaxRounds);
         _hud.SetMessage("");
-        _hud.GameOver.Open(title);
-        GD.Print($"Game over: {title} after round {Math.Min(State.Round, Constants.MaxRounds)}");
+        var detail = new System.Text.StringBuilder($"Ended in round {round} of {Constants.MaxRounds}.\n");
+        foreach (var slot in State.Players)
+            detail.Append($"[color=#{Ui.Hex(VisualCatalog.PlayerColor(slot.Id.Index))}]■[/color] {PlayerName(slot.Id)}: life {State.RemainingLife(slot.Id)}\n");
+        _hud.GameOver.SetResult(title, detail.ToString().TrimEnd());
+        _flow.Show(Screen.Result);
+        GD.Print($"Game over: {title} after round {round}");
         if (_dev.Autoplay && _dev.ScreenshotPath is null) GetTree().Quit();
     }
 
@@ -321,7 +371,7 @@ public partial class GameController : Node
 
     private bool CanHumanAct() =>
         !_dev.Autoplay && State is not null && State.Phase == Phase.Turns && State.Current is not null && State.ActivePlayer == _human
-        && !_player.Busy && !_aiThinking && !_hud.Start.Visible;
+        && !_player.Busy && !_aiThinking && _flow.Current == Screen.Match;
 
     private IReadOnlyList<Command> HumanLegal() => CanHumanAct() ? LegalCommands.ForTurn(State) : Array.Empty<Command>();
 
@@ -369,25 +419,24 @@ public partial class GameController : Node
         _board.Highlight(legal.OfType<AttackFigure>().Where(a => a.AttackerId == figureId).Select(a => State.Figures[a.TargetId].Hex), VisualCatalog.AttackHighlight);
     }
 
+    /// <summary>Esc during a match, before it pauses: cancels an attack preview, else unpins a move. False if neither was up.</summary>
+    private bool BackOut()
+    {
+        if (_hud.Attack.IsOpen) { _hud.Attack.Cancel(); return true; }
+        if (_move.IsPinned) { _move.UnpinMove(); return true; }
+        return false;
+    }
+
     public override void _UnhandledInput(InputEvent e)
     {
-        if (_hud.Attack.IsOpen)
-        {
-            // The panel is modal: Esc backs out, and board clicks do nothing. It takes Esc before a pinned move does.
-            if (e is InputEventKey { Pressed: true, Keycode: Key.Escape }) _hud.Attack.Cancel();
-            return;
-        }
+        // The attack panel is modal: board clicks do nothing while it's up (Esc is handled by AppFlow, through BackOut).
+        if (_hud.Attack.IsOpen) return;
         if (_markers.OrderTrayOpen)
         {
             // Placing orders: a click on a figure places the order; nothing else on the board responds.
             if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } placeClick) return;
             if (Pick(placeClick.Position) is { } placeHit && FigureView.FigureOf(placeHit) is int placeId && State.Figures.ContainsKey(placeId))
                 _markers.ClickWhileAssigning(placeId);
-            return;
-        }
-        if (e is InputEventKey { Pressed: true, Keycode: Key.Escape } && _move.IsPinned)
-        {
-            _move.UnpinMove();
             return;
         }
         if (e is InputEventMouseMotion motion)
