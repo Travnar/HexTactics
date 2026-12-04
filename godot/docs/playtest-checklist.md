@@ -12,6 +12,7 @@ Tick each item as you play. Note anything that feels wrong, not only bugs.
 - [ ] Load **The Ironbound** and press **Start**: the game begins with exactly your drafted units.
 - [ ] The log names the computer's army ("Computer's army: ...").
 - [ ] **Play again** returns to the draft screen with your last army still selected.
+- [ ] While drafting, no computer figures or life total are shown; after **Start** they appear.
 - [ ] The Chainridge map shows stacked hex columns (a central ridge, two tall outcrops, a small pond), with your blue figures on the left and red on the right.
 - [ ] The camera works: right-drag orbits, middle-drag or WASD pans, and the wheel zooms.
 

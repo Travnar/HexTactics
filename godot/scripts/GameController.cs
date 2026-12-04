@@ -191,7 +191,7 @@ public partial class GameController : Node
         _hud.Card.Visible = false;
         _hud.GameOver.Visible = false;
         // Keeps the human's last picks, so Play again reopens the draft screen with them.
-        _hud.Start.Draft.Setup(cards, presets, board.StartZones[slots[0].StartZone].Count, humanCards);
+        _hud.Start.Draft.Setup(cards, presets, board.StartZones[slots.First(s => s.Id == _human).StartZone].Count, humanCards);
         _hud.Start.Visible = showStart;
         if (showStart)
         {
@@ -339,14 +339,14 @@ public partial class GameController : Node
         else title = State.WinningTeam == State.TeamOf(_human) ? "Victory" : "Defeat";
         _hud.SetMessage("");
         _hud.GameOver.Open(title);
-        GD.Print($"Game over: {title} after round {State.Round}");
+        GD.Print($"Game over: {title} after round {Math.Min(State.Round, Constants.MaxRounds)}");
         if (_autoplay && _screenshot is null) GetTree().Quit();
     }
 
     // ---------- human input ----------
 
     private bool CanHumanAct() =>
-        !_autoplay && State.Phase == Phase.Turns && State.Current is not null && State.ActivePlayer == _human
+        !_autoplay && State is not null && State.Phase == Phase.Turns && State.Current is not null && State.ActivePlayer == _human
         && !_player.Busy && !_aiThinking && !_hud.Start.Visible;
 
     private IReadOnlyList<Command> HumanLegal() => CanHumanAct() ? LegalCommands.ForTurn(State) : Array.Empty<Command>();
