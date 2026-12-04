@@ -13,9 +13,7 @@ namespace Tactics.Game;
 /// Owns the game state. Every change goes through <see cref="Submit"/>, which calls the rules and hands
 /// the resulting events to the <see cref="EventPlayer"/>. AI seats decide on a background thread.
 /// Each seat drafts its own army before the match: the human on the draft screen, the computer with <see cref="ArmyDrafter"/>.
-/// Dev options (after "--" on the command line): --autoplay (AI drafts and plays every seat), --start=ironbound|unfettered
-/// (skip the draft screen with that preset army; the computer still drafts), --speed=N,
-/// --screenshot=path.png --frames=N (save a screenshot after N frames and quit; with --frames=0, F12 saves one).
+/// Command-line dev options are described in <see cref="DevOptions"/>.
 /// </summary>
 public partial class GameController : Node
 {
@@ -24,77 +22,55 @@ public partial class GameController : Node
     private Node3D _figuresRoot = null!;
     private Hud _hud = null!;
     private EventPlayer _player = null!;
+    private MovePreviewController _move = null!;
+    private AttackPreviewController _attack = null!;
+    private OrderMarkers _markers = null!;
     private readonly Dictionary<int, FigureView> _figures = new();
     private readonly Dictionary<PlayerId, IAgent> _aiSeats = new();
 
     private readonly PlayerId _human = new(0);
     private int? _selected;
-    private AttackFigure? _pendingAttack;
-    private MoveFigure? _pendingMove; // a destination chosen with one click, moved to with a second
-    private Hex? _previewHex;         // the hex the move panel describes, pinned or hovered
-    private bool _useLeap;            // the Use Leap toggle, for the previewed hex only
-    private OrderDraft? _draft;       // the human's orders this round: placed in the tray, then kept as markers until revealed
     private bool _aiThinking;
     private bool _preview; // the game behind the draft screen: the computer's army stays hidden until Start
     private int _gameId;
 
-    private bool _autoplay;
-    private string? _startArmy;
-    private string? _screenshot;
-    private int _screenshotFrames = 120;
-    private int _frame;
+    private DevOptions _dev = new();
 
     public GameState State { get; private set; } = null!;
 
     public override void _Ready()
     {
         GetWindow().Title = GameInfo.Title;
-        ParseArgs();
+        _dev = DevOptions.Parse(OS.GetCmdlineUserArgs());
+        if (_dev.Speed is double speed) Engine.TimeScale = speed;
         BuildWorld();
+        if (_dev.ScreenshotPath is { } shot) AddChild(new ScreenshotCapture { Name = "ScreenshotCapture", Path = shot, Frames = _dev.ScreenshotFrames });
+        _markers = new OrderMarkers(_figures, _hud, _human, () => State, Submit);
+        _move = new MovePreviewController(_board, _hud, _human, () => State, () => _selected, CanHumanAct, HumanLegal,
+            ShowSelection, Submit, FigureName, Pick);
+        _attack = new AttackPreviewController(_hud, () => State, () => _selected, CanHumanAct, Select, Submit, FigureName);
         _hud.Start.StartRequested += ids => NewGame(ids);
         _hud.GameOver.PlayAgain += () => _hud.Start.Visible = true;
-        _hud.Orders.ChipPressed += OnChipPressed;
-        _hud.Orders.Confirmed += OnOrdersConfirmed;
+        _hud.Orders.ChipPressed += _markers.OnChipPressed;
+        _hud.Orders.Confirmed += _markers.OnOrdersConfirmed;
         _hud.Orders.UnitName = id => Hud.ShortName(State, id);
         _hud.EndActivationPressed += () => { if (CanHumanAct()) Submit(new EndActivation(_human)); };
-        _hud.Attack.Rolled += OnAttackRolled;
-        _hud.Attack.Cancelled += OnAttackCancelled;
-        _hud.Move.MovePressed += OnMovePressed;
-        _hud.Move.LeapToggled += OnLeapToggled;
+        _hud.Attack.Rolled += _attack.OnAttackRolled;
+        _hud.Attack.Cancelled += _attack.OnAttackCancelled;
+        _hud.Move.MovePressed += _move.OnMovePressed;
+        _hud.Move.LeapToggled += _move.OnLeapToggled;
         _player.Drained += AfterEvents;
 
         // Show the board behind the draft screen, with the first preset army picked to start from.
         var armies = ArmyLoader.FromJson(DataPaths.Read("armies.json"));
-        if (_startArmy is not null && armies.TryGetValue(_startArmy, out var preset))
+        if (_dev.StartArmy is { } start && armies.TryGetValue(start, out var preset))
         {
             NewGame(preset.CardIds);
             return;
         }
-        if (_startArmy is not null)
-            GD.PrintErr($"Unknown --start army '{_startArmy}'. Choose one of: {string.Join(", ", armies.Keys)}.");
-        NewGame(armies.Values.First().CardIds, showStart: !_autoplay);
-    }
-
-    private void ParseArgs()
-    {
-        foreach (var arg in OS.GetCmdlineUserArgs())
-        {
-            if (arg == "--autoplay") _autoplay = true;
-            else if (arg.StartsWith("--start=")) _startArmy = arg["--start=".Length..];
-            else if (arg.StartsWith("--screenshot=")) _screenshot = arg["--screenshot=".Length..];
-            else if (arg.StartsWith("--frames=")) _screenshotFrames = int.Parse(arg["--frames=".Length..]);
-            else if (arg.StartsWith("--speed=")) Engine.TimeScale = double.Parse(arg["--speed=".Length..], System.Globalization.CultureInfo.InvariantCulture);
-        }
-    }
-
-    public override void _Process(double delta)
-    {
-        if (_screenshot is null || _screenshotFrames <= 0) return;
-        if (++_frame < _screenshotFrames) return;
-        var image = GetViewport().GetTexture().GetImage();
-        image.SavePng(_screenshot);
-        GD.Print($"Saved screenshot to {_screenshot}");
-        GetTree().Quit();
+        if (_dev.StartArmy is not null)
+            GD.PrintErr($"Unknown --start army '{_dev.StartArmy}'. Choose one of: {string.Join(", ", armies.Keys)}.");
+        NewGame(armies.Values.First().CardIds, showStart: !_dev.Autoplay);
     }
 
     private void BuildWorld()
@@ -126,7 +102,7 @@ public partial class GameController : Node
             FigureName = FigureName,
             TurnBannerText = TurnBannerText,
             PlayerName = PlayerName,
-            Observed = OnEventPlayed,
+            Observed = e => _markers.OnEventPlayed(e),
         };
         AddChild(_player);
     }
@@ -152,7 +128,7 @@ public partial class GameController : Node
         foreach (var slot in slots)
         {
             int zoneSize = board.StartZones[slot.StartZone].Count;
-            bool drafted = slot.Id != _human || _autoplay;
+            bool drafted = slot.Id != _human || _dev.Autoplay;
             var ids = drafted
                 ? ArmyDrafter.Choose(cards, Constants.ArmyPointBudget, zoneSize, (ulong)Random.Shared.NextInt64())
                 : humanCards;
@@ -166,22 +142,21 @@ public partial class GameController : Node
         }
 
         _player.Reset();
-        _player.Interactive = !_autoplay;
+        _player.Interactive = !_dev.Autoplay;
         _player.IsHumanFigure = id => State.Units.Values.Any(u => u.Owner == _human && u.FigureIds.Contains(id));
         _gameId++;
         State = GameSetup.Create(board, cards, armies, slots, seed);
 
         _aiSeats.Clear();
         foreach (var slot in slots)
-            if (slot.Id != _human || _autoplay)
+            if (slot.Id != _human || _dev.Autoplay)
                 _aiSeats[slot.Id] = new GreedyAgent(seed + (ulong)slot.Id.Index + 1);
 
         _selected = null;
-        _pendingAttack = null;
-        _draft = null;
+        _attack.Close();
+        _markers.Draft = null;
         _hud.Orders.Close();
-        _hud.Attack.Close();
-        ClearMovePreview();
+        _move.ClearMovePreview();
         _aiThinking = false;
         _board.Build(board);
         _camera.Position = _board.BoardCenter;
@@ -201,8 +176,8 @@ public partial class GameController : Node
         _hud.Log($"New game on {board.Name}.");
         foreach (var slot in slots)
         {
-            if (slot.Id == _human && !_autoplay) continue;
-            string who = _autoplay ? $"{PlayerName(slot.Id)}'s army" : "Computer's army";
+            if (slot.Id == _human && !_dev.Autoplay) continue;
+            string who = _dev.Autoplay ? $"{PlayerName(slot.Id)}'s army" : "Computer's army";
             string line = $"{who}: {string.Join(", ", armies[slot.ArmyId].CardIds.Select(id => cards[id].Name))}";
             _hud.Log(line);
             GD.Print(line);
@@ -231,16 +206,16 @@ public partial class GameController : Node
             if (u.FigureIds.Contains(id))
             {
                 var name = State.Cards[u.CardId].Name;
-                return u.Owner == _human && !_autoplay ? $"your {name}" : name;
+                return u.Owner == _human && !_dev.Autoplay ? $"your {name}" : name;
             }
         return $"#{id}";
     }
 
-    private string PlayerName(PlayerId p) => p == _human && !_autoplay ? "You" : $"Player {p.Index + 1} (AI)";
+    private string PlayerName(PlayerId p) => p == _human && !_dev.Autoplay ? "You" : $"Player {p.Index + 1} (AI)";
 
     private string TurnBannerText(TurnStarted t)
     {
-        string who = t.Player == _human && !_autoplay ? "Your turn" : $"Player {t.Player.Index + 1} (AI)";
+        string who = t.Player == _human && !_dev.Autoplay ? "Your turn" : $"Player {t.Player.Index + 1} (AI)";
         return $"{who} — Order {Hud.Numeral(t.OrderIndex)}: {State.Cards[State.Units[t.UnitId].CardId].Name}";
     }
 
@@ -252,9 +227,8 @@ public partial class GameController : Node
         string? endingUnit = command is EndActivation && _aiSeats.ContainsKey(command.Player) && State.Current is not null
             ? State.Cards[State.Units[State.Current.UnitId].CardId].Name
             : null;
-        _pendingAttack = null;
-        _hud.Attack.Close();
-        ClearMovePreview();
+        _attack.Close();
+        _move.ClearMovePreview();
         var result = GameRules.Apply(State, command);
         if (!result.Ok)
         {
@@ -289,7 +263,7 @@ public partial class GameController : Node
                 var waiting = State.Players.Select(p => p.Id).Where(p => !State.IsEliminated(p) && !State.Orders.ContainsKey(p)).ToList();
                 var ai = waiting.FirstOrDefault(p => _aiSeats.ContainsKey(p), new PlayerId(-1));
                 if (ai.Index >= 0) { RunAi(ai); return; }
-                if (waiting.Contains(_human) && !_hud.Orders.Visible) OpenOrderTray();
+                if (waiting.Contains(_human) && !_hud.Orders.Visible) _markers.OpenOrderTray();
                 return;
             }
             case Phase.Turns when _aiSeats.ContainsKey(State.ActivePlayer):
@@ -335,18 +309,18 @@ public partial class GameController : Node
     {
         string title;
         if (State.IsDraw) title = "Draw";
-        else if (_autoplay) title = $"Team {State.WinningTeam!.Value.Index + 1} wins";
+        else if (_dev.Autoplay) title = $"Team {State.WinningTeam!.Value.Index + 1} wins";
         else title = State.WinningTeam == State.TeamOf(_human) ? "Victory" : "Defeat";
         _hud.SetMessage("");
         _hud.GameOver.Open(title);
         GD.Print($"Game over: {title} after round {Math.Min(State.Round, Constants.MaxRounds)}");
-        if (_autoplay && _screenshot is null) GetTree().Quit();
+        if (_dev.Autoplay && _dev.ScreenshotPath is null) GetTree().Quit();
     }
 
     // ---------- human input ----------
 
     private bool CanHumanAct() =>
-        !_autoplay && State is not null && State.Phase == Phase.Turns && State.Current is not null && State.ActivePlayer == _human
+        !_dev.Autoplay && State is not null && State.Phase == Phase.Turns && State.Current is not null && State.ActivePlayer == _human
         && !_player.Busy && !_aiThinking && !_hud.Start.Visible;
 
     private IReadOnlyList<Command> HumanLegal() => CanHumanAct() ? LegalCommands.ForTurn(State) : Array.Empty<Command>();
@@ -372,14 +346,14 @@ public partial class GameController : Node
     private void ClearSelection()
     {
         _selected = null;
-        ClearMovePreview();
+        _move.ClearMovePreview();
         _board.ClearHighlights();
     }
 
     private void Select(int figureId)
     {
         _selected = figureId;
-        ClearMovePreview();
+        _move.ClearMovePreview();
         _hud.Card.ShowFigure(State, State.Figures[figureId]);
         ShowSelection(figureId);
     }
@@ -395,277 +369,30 @@ public partial class GameController : Node
         _board.Highlight(legal.OfType<AttackFigure>().Where(a => a.AttackerId == figureId).Select(a => State.Figures[a.TargetId].Hex), VisualCatalog.AttackHighlight);
     }
 
-    // ---------- orders ----------
-
-    /// <summary>Opens the tray with nothing placed (or with this round's draft, if a submit was rejected).</summary>
-    private void OpenOrderTray()
-    {
-        _draft ??= new OrderDraft(Constants.OrdersPerRound);
-        _hud.Dice.Dismiss();
-        _hud.Orders.Open(_draft);
-        _hud.SetMessage("Pick an order, then click one of your figures to give it that order.");
-        RefreshMarkers();
-    }
-
-    private bool OrderTrayOpen => _draft is not null && _hud.Orders.Visible && State.Phase == Phase.AssignOrders;
-
-    private void OnChipPressed(int slot)
-    {
-        if (!OrderTrayOpen) return;
-        _draft!.Pick(slot);
-        _hud.Orders.Refresh();
-        RefreshMarkers();
-    }
-
-    private void OnOrdersConfirmed()
-    {
-        // The tray hides itself before raising Confirmed.
-        if (_draft is not { Complete: true } || State.Phase != Phase.AssignOrders || State.Orders.ContainsKey(_human)) return;
-        Submit(new AssignOrders(_human, _draft.UnitIds()));
-    }
-
-    /// <summary>A click on the board while the tray is open: your figure takes an order, any other just shows its card.</summary>
-    private void ClickWhileAssigning(int figureId)
-    {
-        var fig = State.Figures[figureId];
-        if (State.Units[fig.UnitId].Owner != _human)
-        {
-            _hud.Card.ShowFigure(State, fig);
-            return;
-        }
-        if (!_draft!.PlaceOn(fig.UnitId, figureId))
-        {
-            _hud.SetMessage("Every order is placed. Pick one up to move it, or confirm.");
-            return;
-        }
-        _hud.SetMessage(_draft.Complete ? "All orders placed. Confirm, or pick one up to move it." : "Pick an order, then click one of your figures to give it that order.");
-        _hud.Orders.Refresh();
-        RefreshMarkers();
-    }
-
-    /// <summary>Shows the human's order markers ("I · III") over the figures they sit on.</summary>
-    private void RefreshMarkers()
-    {
-        foreach (var (id, view) in _figures)
-            view.SetMarkers(_draft is null ? "" : string.Join(" · ", _draft.SlotsOnFigure(id).Select(Hud.Numeral)));
-    }
-
-    /// <summary>Takes markers off as their orders play out, in step with the banners.</summary>
-    private void OnEventPlayed(GameEvent e)
-    {
-        if (_draft is null) return;
-        switch (e)
-        {
-            case TurnStarted t when t.Player == _human:
-                _draft.Remove(t.OrderIndex);
-                break;
-            case TurnSkipped t when t.Player == _human:
-                _draft.Remove(t.OrderIndex);
-                break;
-            case RoundEnded:
-                _draft = null;
-                break;
-            case FigureDestroyed d:
-                MoveMarkersOff(d.FigureId);
-                break;
-            default:
-                return;
-        }
-        RefreshMarkers();
-    }
-
-    /// <summary>A squad figure holding markers is destroyed: its unit keeps the orders, so they move to a figure still standing.</summary>
-    private void MoveMarkersOff(int deadFigureId)
-    {
-        var slots = _draft!.SlotsOnFigure(deadFigureId).ToList();
-        if (slots.Count == 0) return;
-        var unitId = _draft[slots[0]]!.Value.UnitId;
-        // The state is already final for the whole batch; a figure still shown on the board is alive at this point of playback.
-        int? heir = State.Units.TryGetValue(unitId, out var unit)
-            ? unit.FigureIds.Where(id => id != deadFigureId && _figures.TryGetValue(id, out var v) && v.Visible).Cast<int?>().FirstOrDefault()
-            : null;
-        if (heir is not int to) return; // the unit is wiped out: the markers go when its turns are skipped
-        foreach (var slot in slots)
-        {
-            _draft.Pick(slot);
-            _draft.PlaceOn(unitId, to);
-        }
-    }
-
-    // ---------- move preview ----------
-
-    /// <summary>Forgets any pinned or hovered destination and hides the move panel (highlights are left alone).</summary>
-    private void ClearMovePreview()
-    {
-        _pendingMove = null;
-        _previewHex = null;
-        _useLeap = false;
-        _hud.Move.Hide();
-    }
-
-    /// <summary>Unpins the destination and goes back to showing just the selection.</summary>
-    private void UnpinMove()
-    {
-        ClearMovePreview();
-        if (_selected is int sel && CanHumanAct()) ShowSelection(sel);
-    }
-
-    /// <summary>
-    /// The routes to <paramref name="hex"/> if it's a legal (blue) destination for the figure: the plain route, and the
-    /// Leap route for figures that have Leap when it differs from the plain one. Null if the hex isn't a legal destination.
-    /// </summary>
-    private (MovePreview? Plain, MovePreview? Leap)? MoveRoutes(int figureId, Hex hex)
-    {
-        if (!HumanLegal().Any(c => c is MoveFigure m && m.FigureId == figureId && m.Destination == hex)) return null;
-        var plain = Movement.Preview(State, figureId, hex, useLeap: false);
-        var leap = Abilities.HasLeap(State.CardOf(State.Figures[figureId])) ? Movement.Preview(State, figureId, hex, useLeap: true) : null;
-        // Leap routes include every plain route; only offer Leap as a choice when it changes the move.
-        if (plain is not null && leap is not null && SameRoute(plain, leap)) leap = null;
-        return plain is null && leap is null ? null : (plain, leap);
-    }
-
-    private static bool SameRoute(MovePreview a, MovePreview b) =>
-        a.Cost == b.Cost && a.Path.SequenceEqual(b.Path) && a.Strikers.SequenceEqual(b.Strikers);
-
-    /// <summary>
-    /// Paints the path to <paramref name="hex"/> and describes it in the move panel; pinned, the panel's Move button is
-    /// active. Returns the route shown, or null (showing just the selection) if the hex isn't a legal destination.
-    /// </summary>
-    private MovePreview? ShowMovePreview(int figureId, Hex hex, bool pinned)
-    {
-        bool newHex = _previewHex != hex;
-        _previewHex = hex;
-        if (MoveRoutes(figureId, hex) is not { } routes)
-        {
-            if (newHex) _useLeap = false;
-            _hud.Move.Hide();
-            ShowSelection(figureId);
-            return null;
-        }
-        var (plain, leap) = routes;
-        bool choice = plain is not null && leap is not null;
-        // For each new hex the toggle starts on only if Leap avoids some disengage strikes.
-        if (newHex) _useLeap = choice && leap!.Strikers.Count < plain!.Strikers.Count;
-        var shown = plain is null || (choice && _useLeap) ? leap! : plain;
-        ShowSelection(figureId);
-        _board.Highlight(shown.Path, VisualCatalog.PathHighlight);
-        _hud.Move.Show(MoveText(figureId, shown, leapOnly: plain is null), choice, _useLeap, pinned);
-        return shown;
-    }
-
-    private string MoveText(int figureId, MovePreview p, bool leapOnly)
-    {
-        var text = $"Cost {p.Cost} of {State.CardOf(State.Figures[figureId]).Move}";
-        foreach (var striker in p.Strikers) text += $" · disengage strike from {FigureName(striker)}";
-        if (leapOnly) text += " · uses Leap";
-        return text;
-    }
-
-    /// <summary>Hovering previews a destination, unless one is pinned.</summary>
-    private void OnHover(Vector2 screen)
-    {
-        if (_selected is not int sel || _pendingMove is not null || !CanHumanAct()) return;
-        var hit = Pick(screen);
-        Hex? hex = hit is null ? null : FigureView.FigureOf(hit) is int fid && State.Figures.TryGetValue(fid, out var fig) ? fig.Hex : BoardView.HexOf(hit);
-        if (hex == _previewHex) return;
-        if (hex is Hex h && MoveRoutes(sel, h) is not null)
-        {
-            ShowMovePreview(sel, h, pinned: false);
-            return;
-        }
-        _previewHex = hex;
-        _useLeap = false;
-        if (_hud.Move.Visible) // leaving a blue hex: drop its path
-        {
-            _hud.Move.Hide();
-            ShowSelection(sel);
-        }
-    }
-
-    /// <summary>The first click on a blue hex pins it; a second click on the same hex moves there.</summary>
-    private void ClickDestination(int figureId, Hex hex)
-    {
-        if (_pendingMove is { } pending && pending.Destination == hex)
-        {
-            Submit(pending);
-            return;
-        }
-        if (MoveRoutes(figureId, hex) is null) return; // not a blue hex
-        _pendingMove = null;
-        if (ShowMovePreview(figureId, hex, pinned: true) is { } shown)
-            _pendingMove = new MoveFigure(_human, figureId, hex, shown.UseLeap);
-    }
-
-    private void OnMovePressed()
-    {
-        if (_pendingMove is { } move && CanHumanAct()) Submit(move);
-    }
-
-    private void OnLeapToggled(bool on)
-    {
-        _useLeap = on;
-        if (_selected is not int sel || _previewHex is not Hex hex || !CanHumanAct()) return;
-        bool pinned = _pendingMove is not null;
-        var shown = ShowMovePreview(sel, hex, pinned);
-        if (pinned) _pendingMove = shown is null ? null : new MoveFigure(_human, sel, hex, shown.UseLeap);
-    }
-
-    /// <summary>Opens the attack panel for <paramref name="attack"/>; nothing is submitted until Roll.</summary>
-    private void PreviewAttack(AttackFigure attack)
-    {
-        var attacker = State.Figures[attack.AttackerId];
-        var target = State.Figures[attack.TargetId];
-        var atk = Combat.AttackModifiers(State, attacker, target);
-        var def = Combat.DefenseModifiers(State, attacker, target);
-        var (expected, kill) = Odds.Against(atk.Sum(m => m.Dice), def.Sum(m => m.Dice), State.CardOf(target).Life - target.Wounds);
-        _pendingAttack = attack;
-        _hud.Attack.Open(FigureName(attack.AttackerId), FigureName(attack.TargetId), atk, def, expected, kill);
-    }
-
-    private void OnAttackRolled()
-    {
-        var attack = _pendingAttack;
-        _pendingAttack = null;
-        if (attack is not null && CanHumanAct()) Submit(attack);
-    }
-
-    private void OnAttackCancelled()
-    {
-        _pendingAttack = null;
-        if (_selected is int sel && CanHumanAct()) Select(sel); // keep the attacker selected
-    }
-
     public override void _UnhandledInput(InputEvent e)
     {
-        if (e is InputEventKey { Pressed: true, Keycode: Key.F12 } && _screenshot is not null)
-        {
-            var path = _screenshot.Replace(".png", $"-{++_frame}.png");
-            GetViewport().GetTexture().GetImage().SavePng(path);
-            GD.Print($"Saved screenshot to {path}");
-            return;
-        }
         if (_hud.Attack.IsOpen)
         {
             // The panel is modal: Esc backs out, and board clicks do nothing. It takes Esc before a pinned move does.
             if (e is InputEventKey { Pressed: true, Keycode: Key.Escape }) _hud.Attack.Cancel();
             return;
         }
-        if (OrderTrayOpen)
+        if (_markers.OrderTrayOpen)
         {
             // Placing orders: a click on a figure places the order; nothing else on the board responds.
             if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } placeClick) return;
             if (Pick(placeClick.Position) is { } placeHit && FigureView.FigureOf(placeHit) is int placeId && State.Figures.ContainsKey(placeId))
-                ClickWhileAssigning(placeId);
+                _markers.ClickWhileAssigning(placeId);
             return;
         }
-        if (e is InputEventKey { Pressed: true, Keycode: Key.Escape } && _pendingMove is not null)
+        if (e is InputEventKey { Pressed: true, Keycode: Key.Escape } && _move.IsPinned)
         {
-            UnpinMove();
+            _move.UnpinMove();
             return;
         }
         if (e is InputEventMouseMotion motion)
         {
-            OnHover(motion.Position);
+            _move.OnHover(motion.Position);
             return;
         }
         if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click) return;
@@ -680,13 +407,13 @@ public partial class GameController : Node
             var legal = HumanLegal();
             if (_selected is int sel && legal.OfType<AttackFigure>().FirstOrDefault(a => a.AttackerId == sel && a.TargetId == fid) is { } attack)
             {
-                UnpinMove();
-                PreviewAttack(attack);
+                _move.UnpinMove();
+                _attack.PreviewAttack(attack);
                 return;
             }
-            if (fid == _selected && _pendingMove is not null)
+            if (fid == _selected && _move.IsPinned)
             {
-                UnpinMove();
+                _move.UnpinMove();
                 return;
             }
             if (legal.Any(c => c is MoveFigure m && m.FigureId == fid || c is AttackFigure a && a.AttackerId == fid))
@@ -698,7 +425,7 @@ public partial class GameController : Node
             return;
         }
 
-        if (hex is Hex target && _selected is int selected && CanHumanAct()) ClickDestination(selected, target);
+        if (hex is Hex target && _selected is int selected && CanHumanAct()) _move.ClickDestination(selected, target);
     }
 
     private Node? Pick(Vector2 screen)
