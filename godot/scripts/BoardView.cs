@@ -41,6 +41,19 @@ public partial class BoardView : Node3D
     public static Vector3 Center(Hex h) =>
         new(HexSize * Mathf.Sqrt(3f) * (h.Q + h.R / 2f), 0f, HexSize * 1.5f * h.R);
 
+    /// <summary>The hex whose column a world point is over (the inverse of <see cref="Center"/>, ignoring height).</summary>
+    public static Hex HexAt(Vector3 p)
+    {
+        float r = p.Z / (HexSize * 1.5f);
+        float q = p.X / (HexSize * Mathf.Sqrt(3f)) - r / 2f;
+        float s = -q - r;
+        int rq = Mathf.RoundToInt(q), rr = Mathf.RoundToInt(r), rs = Mathf.RoundToInt(s);
+        float dq = Mathf.Abs(rq - q), dr = Mathf.Abs(rr - r), ds = Mathf.Abs(rs - s);
+        if (dq > dr && dq > ds) rq = -rr - rs;
+        else if (dr > ds) rr = -rq - rs;
+        return new Hex(rq, rr);
+    }
+
     /// <summary>Where a figure stands on a hex: the top of its column, or the surface of its water.</summary>
     public Vector3 TopCenter(Hex h)
     {

@@ -83,7 +83,16 @@ public partial class GameController : Node
         _flow.MainMenuRequested += () => NewGame(_humanCards, Screen.Title);
         _flow.MatchEscape = BackOut;
         if (_dev.ScreenshotPath is { } shot)
-            AddChild(new ScreenshotCapture { Name = "ScreenshotCapture", Path = shot, Frames = _dev.ScreenshotFrames, WaitFor = _dev.ScreenshotScreen, Flow = _flow });
+        {
+            var capture = new ScreenshotCapture
+            {
+                Name = "ScreenshotCapture", Path = shot, Frames = _dev.ScreenshotFrames, WaitFor = _dev.ScreenshotScreen, Flow = _flow,
+                WaitForEvent = _dev.ScreenshotEvent,
+            };
+            AddChild(capture);
+            var observed = _player.Observed;
+            _player.Observed = e => { observed?.Invoke(e); capture.OnEventPlayed(e); };
+        }
         _markers = new OrderMarkers(_figures, _hud, _human, () => State, Submit);
         _move = new MovePreviewController(_board, _hud, _human, () => State, () => _selected, CanHumanAct, HumanLegal,
             ShowSelection, Submit, FigureName, Pick);
@@ -134,6 +143,9 @@ public partial class GameController : Node
             Board = _board,
             Hud = _hud,
             FigureLookup = id => _figures.TryGetValue(id, out var f) ? f : null,
+            AllFigures = () => _figures.Values,
+            FigureTop = id => State is not null && State.Figures.TryGetValue(id, out var f) ? _board.TopCenter(f.Hex) : null,
+            Effects = _figuresRoot,
             FigureName = FigureName,
             TurnBannerText = TurnBannerText,
             PlayerName = PlayerName,

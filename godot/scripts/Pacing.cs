@@ -3,12 +3,16 @@ using System;
 namespace Tactics.Game;
 
 /// <summary>
-/// Every playback wait, in seconds, divided by <see cref="Settings.GameSpeed"/> (the speed setting, or --speed).
-/// Timers and tweens that use these stop while the game is paused.
+/// Every playback wait, in seconds, divided by <see cref="Settings.GameSpeed"/> (the speed setting, or --speed) through
+/// <see cref="Scaled"/>. Timers and tweens that use these stop while the game is paused.
 /// </summary>
 public static class Pacing
 {
-    private static float Scaled(float seconds) => seconds / Math.Max(0.01f, Settings.GameSpeed);
+    /// <summary>The shortest any scaled wait or tween gets, so none is ever zero or negative.</summary>
+    public const float MinSeconds = 0.01f;
+
+    /// <summary>A base duration divided by the game speed, never shorter than <see cref="MinSeconds"/>.</summary>
+    public static float Scaled(float seconds) => Math.Max(seconds / Math.Max(0.01f, Settings.GameSpeed), MinSeconds);
 
     /// <summary>Time between dice appearing in the tray.</summary>
     public static float DieReveal => Scaled(0.25f);
@@ -18,16 +22,25 @@ public static class Pacing
     public static float Banner => Scaled(1.2f);
     /// <summary>Shortest time a computer action takes, so you can follow it.</summary>
     public static float AiMinThink => Scaled(0.6f);
-    /// <summary>Time a figure takes to step one hex.</summary>
-    public static float MoveStep => Scaled(0.15f);
     /// <summary>Time a figure takes to be dragged down a level.</summary>
     public static float Pull => Scaled(0.3f);
     /// <summary>Pause after a figure flashes for a wound.</summary>
     public static float WoundFlash => Scaled(0.2f);
-    /// <summary>Time a destroyed figure takes to shrink away.</summary>
-    public static float Destroy => Scaled(0.3f);
     /// <summary>Time a figure's flash colour takes to fade back.</summary>
     public static float FlashFade => Scaled(0.5f);
+    /// <summary>Time a moving figure takes to hop one hex.</summary>
+    public static float HopPerHex => Scaled(0.22f);
+    /// <summary>Time a melee attacker takes to lunge toward its target, and again to step back.</summary>
+    public static float Lunge => Scaled(0.14f);
+    /// <summary>Time a ranged shot takes to fly from attacker to target.</summary>
+    public static float Projectile => Scaled(0.35f);
+    /// <summary>Time a destroyed figure takes to topple, and again to sink out of sight.</summary>
+    public static float Topple => Scaled(0.45f);
+    /// <summary>Time a floating "-N" or "Blocked" takes to rise and fade.</summary>
+    public static float FloatText => Scaled(1.1f);
+
+    /// <summary>How high a hop arcs over level ground, in world units (not a time); a hop up or down arcs higher by the height difference.</summary>
+    public const float HopHeight = 0.35f;
 
     /// <summary>How fast the camera circles the board behind the title screen, in degrees per second (not scaled).</summary>
     public const float TitleOrbitDegreesPerSecond = 4f;

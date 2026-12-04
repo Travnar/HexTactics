@@ -8,8 +8,11 @@ using Tactics.Game.UI;
 namespace Tactics.Game;
 
 /// <summary>
-/// Plays rules events (and banner steps) back one at a time as simple animations, then raises <see cref="Drained"/>.
+/// Plays rules events (and banner steps) back one at a time as animations, then raises <see cref="Drained"/>.
 /// A step can wait on the player (Roll defense); <see cref="Drained"/> is raised only when the queue is empty and no step is open.
+/// Figures hop along their path, melee attackers lunge and ranged ones shoot, the dice tray rolls, the hit figure shows
+/// "-N" or "Blocked", and destroyed figures topple and sink. Every wait and tween is guarded by the generation counter,
+/// so <see cref="Reset"/> stops all of it.
 /// </summary>
 public partial class EventPlayer : Node
 {
@@ -18,6 +21,12 @@ public partial class EventPlayer : Node
     public BoardView Board { get; set; } = null!;
     public Hud Hud { get; set; } = null!;
     public Func<int, FigureView?> FigureLookup { get; set; } = _ => null;
+    /// <summary>Every figure on the board, for <see cref="Reset"/> to snap back.</summary>
+    public Func<IEnumerable<FigureView>> AllFigures { get; set; } = Array.Empty<FigureView>;
+    /// <summary>Where a figure stands in the game state (the top of its hex), or null once it is destroyed.</summary>
+    public Func<int, Vector3?> FigureTop { get; set; } = _ => null;
+    /// <summary>Where shots and floating text go (the figures' parent).</summary>
+    public Node3D Effects { get; set; } = null!;
     public Func<int, string> FigureName { get; set; } = id => id.ToString();
     /// <summary>Whether a figure belongs to the human seat (its defense waits on the Roll defense button).</summary>
     public Func<int, bool> IsHumanFigure { get; set; } = _ => false;
@@ -34,7 +43,22 @@ public partial class EventPlayer : Node
 
     private readonly Queue<object> _queue = new();
     private int _generation;
-    private Tween? _tween;
+    /// <summary>Playback tweens still running (made by <see cref="NewTween"/>).</summary>
+    private readonly List<Tween> _tweens = new();
+    /// <summary>Shots and floating text still on the board.</summary>
+    private readonly List<Node> _effects = new();
+
+    private static readonly Color WoundColor = new(1f, 0.25f, 0.2f);
+    private static readonly Color BlockedColor = new(0.45f, 0.7f, 1f);
+    /// <summary>How far a melee lunge reaches toward its target, at most, in world units (inside the attacker's own hex).</summary>
+    private const float LungeReach = 0.4f;
+    /// <summary>How far a destroyed figure sinks once it has toppled: enough to put it below its hex's top.</summary>
+    private const float SinkDepth = 0.7f;
+    private const float ToppleDegrees = 80f;
+    /// <summary>The last figure struck, and where its attacker stood: a destroyed figure falls away from that point.</summary>
+    private (int FigureId, Vector3 From)? _lastHit;
+    private static SphereMesh? _shotMesh;
+    private static StandardMaterial3D? _shotMaterial;
     public bool Busy { get; private set; }
 
     public void Enqueue(IEnumerable<GameEvent> events)
@@ -50,13 +74,35 @@ public partial class EventPlayer : Node
         if (!Busy) Next();
     }
 
-    /// <summary>Drops everything queued or playing. Callbacks from before the reset are ignored.</summary>
+    /// <summary>
+    /// Drops everything queued or playing. Callbacks from before the reset are ignored, running tweens are killed, shots
+    /// and floating text are removed, and every figure is snapped to where the game state has it (or hidden and made
+    /// unpickable if it is destroyed), so none is left mid-hop, mid-lunge or half-toppled.
+    /// </summary>
     public void Reset()
     {
         _generation++;
         _queue.Clear();
-        _tween?.Kill();
-        _tween = null;
+        foreach (var tween in _tweens) tween.Kill();
+        _tweens.Clear();
+        foreach (var node in _effects)
+            if (IsInstanceValid(node)) node.QueueFree();
+        _effects.Clear();
+        _lastHit = null;
+        foreach (var fig in AllFigures())
+        {
+            if (!IsInstanceValid(fig)) continue;
+            if (FigureTop(fig.FigureId) is { } top)
+            {
+                fig.Position = top;
+                fig.Upright();
+            }
+            else
+            {
+                fig.BeginDestroyed();
+                fig.Visible = false;
+            }
+        }
         Hud.Dice.Abort();
         Hud.Initiative.Abort();
         Hud.HideBanner();
@@ -88,11 +134,19 @@ public partial class EventPlayer : Node
     private void After(float seconds, Action? then = null) =>
         GetTree().CreateTimer(seconds, processAlways: false).Timeout += Guard(then ?? Next);
 
+    /// <summary>A tween that stops while the game is paused, is killed by <see cref="Reset"/>, and then runs <paramref name="finished"/>.</summary>
     private Tween NewTween(Action finished)
     {
-        _tween = CreateTween().SetPauseMode(Tween.TweenPauseMode.Stop);
-        _tween.Finished += Guard(() => { _tween = null; finished(); });
-        return _tween;
+        var tween = CreateTween().SetPauseMode(Tween.TweenPauseMode.Stop);
+        _tweens.Add(tween);
+        tween.Finished += Guard(() => { _tweens.Remove(tween); finished(); });
+        return tween;
+    }
+
+    private void TrackEffect(Node node)
+    {
+        _effects.RemoveAll(n => !IsInstanceValid(n));
+        _effects.Add(node);
     }
 
     private void ShowBanner(string text)
@@ -106,10 +160,20 @@ public partial class EventPlayer : Node
         Observed?.Invoke(e);
         switch (e)
         {
-            case FigureMoved m when FigureLookup(m.FigureId) is { } fig:
+            case FigureMoved m when FigureLookup(m.FigureId) is { } fig && m.Path.Count > 0:
             {
+                // One hop per hex, turning to face each hop.
                 var tween = NewTween(Next);
-                foreach (var h in m.Path) tween.TweenProperty(fig, "position", Board.TopCenter(h), Pacing.MoveStep);
+                var from = fig.Position;
+                foreach (var h in m.Path)
+                {
+                    var a = from;
+                    var b = Board.TopCenter(h);
+                    float arc = Pacing.HopHeight + Mathf.Abs(b.Y - a.Y);
+                    tween.TweenCallback(Callable.From(() => fig.FaceToward(b, leanToCamera: false)));
+                    tween.TweenMethod(Callable.From<float>(t => fig.Position = Arc(a, b, arc, t)), 0f, 1f, Pacing.HopPerHex);
+                    from = b;
+                }
                 return;
             }
             case FigurePulled p when FigureLookup(p.FigureId) is { } fig:
@@ -121,33 +185,37 @@ public partial class EventPlayer : Node
             case AttackResolved a:
             {
                 string title = $"{FigureName(a.AttackerId)} attacks {FigureName(a.TargetId)}";
-                Hud.Dice.Play(title, a.AttackFaces, a.DefenseFaces, a.Wounds,
-                    waitForDefenseClick: Interactive && IsHumanFigure(a.TargetId),
-                    done: Guard(() =>
-                    {
-                        Hud.Log($"{title}: {a.Wounds} wound(s).");
-                        Next();
-                    }));
+                var target = FigureLookup(a.TargetId);
+                Strike(FigureLookup(a.AttackerId), target, alwaysMelee: false, () =>
+                    Hud.Dice.Play(title, a.AttackFaces, a.DefenseFaces, a.Wounds,
+                        waitForDefenseClick: Interactive && IsHumanFigure(a.TargetId),
+                        done: Guard(() =>
+                        {
+                            Hud.Log($"{title}: {a.Wounds} wound(s).");
+                            ShowHit(target, a.Wounds);
+                        })));
                 return;
             }
             case DisengageStruck d:
-                Hud.Dice.Play($"{FigureName(d.StrikerId)} strikes {FigureName(d.MoverId)} as it disengages", d.Faces, null, d.Wounds,
-                    waitForDefenseClick: false,
-                    done: Guard(() =>
-                    {
-                        Hud.Log($"Disengage strike by {FigureName(d.StrikerId)}: {d.Wounds} wound(s).");
-                        Next();
-                    }));
+            {
+                var mover = FigureLookup(d.MoverId);
+                Strike(FigureLookup(d.StrikerId), mover, alwaysMelee: true, () =>
+                    Hud.Dice.Play($"{FigureName(d.StrikerId)} strikes {FigureName(d.MoverId)} as it disengages", d.Faces, null, d.Wounds,
+                        waitForDefenseClick: false,
+                        done: Guard(() =>
+                        {
+                            Hud.Log($"Disengage strike by {FigureName(d.StrikerId)}: {d.Wounds} wound(s).");
+                            ShowHit(mover, d.Wounds);
+                        })));
                 return;
-            case FigureWounded w:
-                FigureLookup(w.FigureId)?.Flash(new Color(1, 0.2f, 0.2f));
-                After(Pacing.WoundFlash);
-                return;
+            }
+            case FigureWounded:
+                // The flash and "-N" already played with the attack or strike that caused it (ShowHit), once per hit.
+                break;
             case FigureDestroyed x when FigureLookup(x.FigureId) is { } fig:
             {
                 Hud.Log($"[color=#ff7060]{FigureName(x.FigureId)} is destroyed.[/color]");
-                NewTween(() => { fig.Visible = false; Next(); })
-                    .TweenProperty(fig, "scale", new Vector3(0.01f, 0.01f, 0.01f), Pacing.Destroy);
+                Topple(fig);
                 return;
             }
             case InitiativeRolled i:
@@ -175,6 +243,99 @@ public partial class EventPlayer : Node
                 break;
         }
         Next();
+    }
+
+    /// <summary>A point on a hop or shot from <paramref name="a"/> to <paramref name="b"/>, <paramref name="height"/> above the straight line at its middle.</summary>
+    private static Vector3 Arc(Vector3 a, Vector3 b, float height, float t) =>
+        a.Lerp(b, t) + Vector3.Up * (height * 4f * t * (1f - t));
+
+    /// <summary>
+    /// The attacker turns to face the target, then lunges at it (next to it, or <paramref name="alwaysMelee"/>) or shoots
+    /// at it (farther away), then <paramref name="then"/> runs. Distance is between the hexes the two figures stand on now.
+    /// </summary>
+    private void Strike(FigureView? attacker, FigureView? target, bool alwaysMelee, Action then)
+    {
+        if (attacker is null || target is null || attacker == target) { then(); return; }
+        _lastHit = (target.FigureId, attacker.Position);
+        attacker.FaceToward(target.Position, leanToCamera: false);
+        int distance = BoardView.HexAt(attacker.Position).DistanceTo(BoardView.HexAt(target.Position));
+        if (alwaysMelee || distance <= 1) Lunge(attacker, target, then);
+        else Shoot(attacker, target, distance, then);
+    }
+
+    private void Lunge(FigureView attacker, FigureView target, Action then)
+    {
+        var home = attacker.Position;
+        var toward = target.Position - home;
+        toward.Y = 0; // the base stays at its own height
+        float reach = Mathf.Min(LungeReach, toward.Length() * 0.4f);
+        var tip = toward.LengthSquared() > 0.0001f ? home + toward.Normalized() * reach : home;
+        var tween = NewTween(then);
+        tween.TweenProperty(attacker, "position", tip, Pacing.Lunge).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        tween.TweenProperty(attacker, "position", home, Pacing.Lunge).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.InOut);
+    }
+
+    /// <summary>A small glowing shot arcs from the attacker's chest to the target's.</summary>
+    private void Shoot(FigureView attacker, FigureView target, int distance, Action then)
+    {
+        _shotMesh ??= new SphereMesh { Radius = 0.11f, Height = 0.22f, RadialSegments = 12, Rings = 6 };
+        _shotMaterial ??= new StandardMaterial3D
+        {
+            AlbedoColor = new Color(1f, 0.85f, 0.45f),
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            EmissionEnabled = true,
+            Emission = new Color(1f, 0.7f, 0.3f),
+            EmissionEnergyMultiplier = 3f,
+        };
+        var shot = new MeshInstance3D
+        {
+            Name = "Shot",
+            Mesh = _shotMesh,
+            MaterialOverride = _shotMaterial,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        shot.AddChild(new OmniLight3D { LightColor = new Color(1f, 0.75f, 0.4f), LightEnergy = 1.5f, OmniRange = 1.2f, ShadowEnabled = false });
+        var start = attacker.Position + Vector3.Up * (attacker.Height * 0.7f);
+        var end = target.Position + Vector3.Up * (target.Height * 0.55f);
+        shot.Position = start;
+        Effects.AddChild(shot);
+        TrackEffect(shot);
+        float arc = 0.3f + 0.15f * distance;
+        var tween = NewTween(() => { shot.QueueFree(); then(); });
+        tween.TweenMethod(Callable.From<float>(t => shot.Position = Arc(start, end, arc, t)), 0f, 1f, Pacing.Projectile);
+    }
+
+    /// <summary>After the dice: the hit figure flashes red and shows "-N", or shows "Blocked"; then the next step.</summary>
+    private void ShowHit(FigureView? target, int wounds)
+    {
+        if (target is not null)
+        {
+            var at = target.Position + Vector3.Up * (target.Height + 0.45f);
+            if (wounds > 0)
+            {
+                target.Flash(WoundColor);
+                TrackEffect(FloatingText.Spawn(Effects, at, $"-{wounds}", WoundColor));
+            }
+            else
+            {
+                TrackEffect(FloatingText.Spawn(Effects, at, "Blocked", BlockedColor));
+            }
+        }
+        After(Pacing.WoundFlash);
+    }
+
+    /// <summary>A destroyed figure stops being pickable, topples about 80 degrees, sinks below its hex's top and is hidden.</summary>
+    private void Topple(FigureView fig)
+    {
+        fig.BeginDestroyed();
+        // Turn to the one who struck it, so it falls backward, away from them.
+        if (_lastHit is { } hit && hit.FigureId == fig.FigureId) fig.FaceToward(hit.From, leanToCamera: false);
+        var tween = NewTween(() => { fig.Visible = false; Next(); });
+        if (fig.Model is { } model)
+            tween.TweenProperty(model, "rotation:x", -Mathf.DegToRad(ToppleDegrees), Pacing.Topple)
+                .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+        tween.TweenProperty(fig, "position:y", fig.Position.Y - SinkDepth, Pacing.Topple)
+            .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
     }
 }
 

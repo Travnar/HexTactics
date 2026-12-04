@@ -9,6 +9,7 @@ namespace Tactics.Game;
 /// --start=ironbound|unfettered (skip the draft screen with that preset army; the computer still drafts), --speed=N,
 /// --screenshot=path.png --frames=N (save a screenshot after N frames and quit; with --frames=0, F12 saves one),
 /// --screenshot-screen=title|draft|match|paused|result (count the screenshot frames only once that screen is up),
+/// --screenshot-event=AttackResolved|FigureMoved|FigureDestroyed|... (count them only once a rules event of that type plays),
 /// --open=settings|howto|draft (open that panel over the title screen, or go on to the draft screen), --pause-at-frame=N (open the pause menu at frame N of a
 /// match), --restart-at-frame=N (choose Restart match at frame N of a match) and --start-at-frame=N (start the match
 /// with the drafted army after N frames on the title screen), --camera-focus=<figureId> (start a match with the camera
@@ -24,6 +25,8 @@ public sealed record DevOptions
     public string? ScreenshotPath { get; init; }
     public int ScreenshotFrames { get; init; } = 120;
     public Screen? ScreenshotScreen { get; init; }
+    /// <summary>A rules event type name; the screenshot frames are counted only once one of these starts playing.</summary>
+    public string? ScreenshotEvent { get; init; }
     /// <summary>"settings", "howto" or "draft": a panel to open over the title screen at start, or the draft screen.</summary>
     public string? Open { get; init; }
     public int PauseAtFrame { get; init; }
@@ -45,6 +48,7 @@ public sealed record DevOptions
             else if (arg.StartsWith("--speed=")) options = options with { Speed = double.Parse(arg["--speed=".Length..], CultureInfo.InvariantCulture) };
             else if (arg.StartsWith("--screenshot-screen=") && Enum.TryParse<Screen>(arg["--screenshot-screen=".Length..], true, out var screen))
                 options = options with { ScreenshotScreen = screen };
+            else if (arg.StartsWith("--screenshot-event=")) options = options with { ScreenshotEvent = arg["--screenshot-event=".Length..] };
             else if (arg.StartsWith("--open=")) options = options with { Open = arg["--open=".Length..] };
             else if (arg.StartsWith("--pause-at-frame=")) options = options with { PauseAtFrame = int.Parse(arg["--pause-at-frame=".Length..]) };
             else if (arg.StartsWith("--start-at-frame=")) options = options with { StartAtFrame = int.Parse(arg["--start-at-frame=".Length..]) };

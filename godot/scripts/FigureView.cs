@@ -22,6 +22,10 @@ public partial class FigureView : Node3D
     /// </summary>
     private const float HeroPickHeight = 1.2f, SquadPickHeight = 0.85f;
     public int FigureId { get; private set; }
+    /// <summary>The top of the model above the figure's origin (where the label sits, less its margin).</summary>
+    public float Height { get; private set; }
+    /// <summary>The miniature itself (turned to face, toppled when destroyed), or null for a scene that isn't a Node3D.</summary>
+    public Node3D? Model => _model;
 
     private IReadOnlyList<StandardMaterial3D> _materials = Array.Empty<StandardMaterial3D>();
     private Color[] _baseColors = Array.Empty<Color>();
@@ -30,6 +34,8 @@ public partial class FigureView : Node3D
     private float _phase;
     private float _time;
     private Label3D _markers = null!;
+    private Label3D _name = null!;
+    private CollisionShape3D _pickShape = null!;
     private MeshInstance3D _selectedRing = null!;
     private MeshInstance3D _activeRing = null!;
     private StandardMaterial3D _activeMaterial = null!;
@@ -72,12 +78,14 @@ public partial class FigureView : Node3D
         pick.SetMeta(FigureMeta, figure.Id);
         float pickRadius = radius + 0.05f;
         float pickHeight = Math.Max(Math.Min(height, card.Kind == UnitKind.Hero ? HeroPickHeight : SquadPickHeight), 2f * pickRadius);
-        pick.AddChild(new CollisionShape3D
+        view._pickShape = new CollisionShape3D
         {
             Shape = new CapsuleShape3D { Radius = pickRadius, Height = pickHeight },
             Position = new Vector3(0, pickHeight / 2f, 0),
-        });
+        };
+        pick.AddChild(view._pickShape);
         view.AddChild(pick);
+        view.Height = height;
 
         view._selectedRing = Ring(radius + 0.19f, radius + 0.26f, new StandardMaterial3D
         {
@@ -96,7 +104,7 @@ public partial class FigureView : Node3D
         view.AddChild(view._selectedRing);
         view.AddChild(view._activeRing);
 
-        view.AddChild(new Label3D
+        view._name = new Label3D
         {
             Text = card.Name.Split(' ')[^1],
             Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
@@ -105,7 +113,8 @@ public partial class FigureView : Node3D
             PixelSize = 0.0045f,
             OutlineSize = 10,
             Modulate = Colors.White,
-        });
+        };
+        view.AddChild(view._name);
         view._markers = new Label3D
         {
             Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
@@ -152,17 +161,40 @@ public partial class FigureView : Node3D
     }
 
     /// <summary>
-    /// Turns the model to face a point on the board (the board's center, at spawn), leaning toward the default camera
-    /// so the figure shows its front three-quarters rather than its side.
+    /// Turns the model to face a point on the board. At spawn (toward the board's center) it leans toward the default
+    /// camera, so the figure shows its front three-quarters rather than its side; turning to face a target or the way
+    /// it is moving passes <paramref name="leanToCamera"/> false to face the point squarely.
     /// </summary>
-    public void FaceToward(Vector3 point)
+    public void FaceToward(Vector3 point, bool leanToCamera = true)
     {
         if (_model is null) return;
         var to = point - Position;
         to.Y = 0;
         if (to.LengthSquared() < 0.0001f) return;
-        to = to.Normalized() + VisualCatalog.FigureCameraLean;
+        to = to.Normalized();
+        if (leanToCamera) to += VisualCatalog.FigureCameraLean;
         _model.Rotation = new Vector3(0, Mathf.Atan2(to.X, to.Z), 0);
+    }
+
+    /// <summary>
+    /// The start of a destroyed figure's fall: it can no longer be picked or hovered, and its name, markers and rings go.
+    /// </summary>
+    public void BeginDestroyed()
+    {
+        _pickShape.Disabled = true;
+        _name.Visible = false;
+        _markers.Visible = false;
+        _selectedRing.Visible = false;
+        _activeRing.Visible = false;
+    }
+
+    /// <summary>Whether this figure can still be clicked or hovered (false once it is destroyed).</summary>
+    public bool Pickable => !_pickShape.Disabled;
+
+    /// <summary>Clears any topple from the model, keeping the way it faces.</summary>
+    public void Upright()
+    {
+        if (_model is not null) _model.Rotation = new Vector3(0, _model.Rotation.Y, 0);
     }
 
     /// <summary>Shows the order markers on this figure above its name, such as "I · III". Empty text hides them.</summary>

@@ -65,10 +65,15 @@ Tick each item as you play. Note anything that feels wrong, not only bugs.
 
 ## Computer opponent and the end
 - [ ] The computer never stalls for more than about 1 second per action.
-- [ ] Destroyed figures disappear. The game ends with Victory, Defeat or Draw (after round 12, the side with more life left wins).
+- [ ] Destroyed figures topple over, sink below their hex and disappear, and can't be clicked or hovered afterwards. The game ends with Victory, Defeat or Draw (after round 12, the side with more life left wins).
 - [ ] The result screen's **Rematch** starts a new game with the same armies, and **Main menu** returns to the title screen.
 
 ## Pacing and rolls
+- [ ] Moves hop along the shown path, one hop per hex (higher hops up and down a level), with the figure facing the way it moves.
+- [ ] Orra's **Drag Down** slides the target without a hop.
+- [ ] Melee attackers (and disengage strikes) turn to face the target and lunge at it and back before the dice roll.
+- [ ] Ranged shots fly: a small glowing shot arcs from the attacker to the target before the dice roll.
+- [ ] Wounds float up: after the dice, the hit figure flashes red and "-N" rises from it in red, or "Blocked" rises in blue. It appears once per attack.
 - [ ] Dice appear one at a time in the dice tray.
 - [ ] When the computer attacks you, play stops at **Roll defense** until you press it, then your defense dice appear.
 - [ ] Every turn opens with a banner naming the player, the order and the unit (for example "Your turn — Order II: Warden Halveth").
