@@ -65,6 +65,12 @@ public class TerrainTests
         Assert.All(reach.Keys, h => Assert.True(h.ToOffsetOddR().col < 4, $"{h} is past the wall"));
         Assert.All(reach.Values, path => Assert.DoesNotContain(path, h => board.Tiles[h].Feature != Feature.None));
 
+        // Leap ignores climbing, not features: Kesh can't leap the wall either
+        var leaper = Game(board).Only(1, 6).Place(6, 2, 5).Place(1, 13, 0);
+        var leapReach = Movement.Reachable(leaper, 6, useLeap: true);
+        Assert.NotEmpty(leapReach);
+        Assert.All(leapReach.Keys, h => Assert.True(h.ToOffsetOddR().col < 4, $"{h} is past the wall"));
+
         // without the wall, the same hexes past column 4 are in reach
         var open = Game(Map()).Only(1, 6).Place(1, 2, 5).Place(6, 13, 0);
         Assert.Contains(H(5, 5), Movement.Reachable(open, 1, useLeap: false).Keys);
@@ -274,6 +280,38 @@ public class TerrainTests
             }
         }
         Assert.True(sawLethal && sawSurvive, "expected 1-wound attacks for both cases");
+    }
+
+    [Fact]
+    public void DragDown_SkipsFeatureHexes()
+    {
+        // Orra at (3,1), Kesh at (6,5): (5,5) and (6,4) are both one step closer; (5,5) wins the tie on open ground.
+        // The line of sight runs through (6,4), not (5,5), so a tree on (5,5) doesn't stop the attack.
+        var open = Game(Map()).Only(2, 6, 7).Place(2, 3, 1).Place(6, 6, 5).Place(7, 13, 9);
+        Assert.Equal(H(5, 5), Abilities.DragDownDestination(open, open.Figures[2], open.Figures[6]));
+
+        var board = Map(features: At('T', (5, 5)));
+        var s = Game(board).Only(2, 6, 7).Place(2, 3, 1).Place(6, 6, 5).Place(7, 13, 9);
+        Assert.True(Combat.CanAttack(s, s.Figures[2], s.Figures[6]));
+        Assert.Equal(H(6, 4), Abilities.DragDownDestination(s, s.Figures[2], s.Figures[6])); // the next open hex
+
+        // with the other closer hex occupied as well, there is nowhere to pull to
+        var blocked = s.Place(7, 6, 4);
+        Assert.Null(Abilities.DragDownDestination(blocked, blocked.Figures[2], blocked.Figures[6]));
+
+        // a real wounding attack pulls Kesh to (6,4), never into the tree
+        for (ulong seed = 1; seed < 200; seed++)
+        {
+            var g = ActiveTurn(Game(board, seed), P(0), "chainspeaker_orra", "kesh_brokenchain")
+                .Only(2, 6, 7).Place(2, 3, 1).Place(6, 6, 5).Place(7, 13, 9);
+            var events = Do(ref g, new AttackFigure(P(0), 2, 6));
+            if (events.OfType<AttackResolved>().Single().Wounds == 0) continue;
+            Assert.Equal(new FigurePulled(6, H(6, 5), H(6, 4)), events.OfType<FigurePulled>().Single());
+            Assert.Equal(H(6, 4), g.Figures[6].Hex);
+            Assert.All(g.Figures.Values, f => Assert.Equal(Feature.None, board.Tiles[f.Hex].Feature));
+            return;
+        }
+        Assert.Fail("no wounding attack found");
     }
 
     // ---------- move preview ----------

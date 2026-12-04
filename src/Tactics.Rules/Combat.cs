@@ -35,10 +35,14 @@ public static class Combat
         if (s.HeightAt(defender.Hex) > s.HeightAt(attacker.Hex)) mods.Add(new(ModifierKind.HigherGround, Constants.HeightBonusDice));
         int bonus = Abilities.DefenseBonus(s, attacker, defender);
         if (bonus > 0) mods.Add(new(ModifierKind.Ability, bonus, card.AbilityName));
-        if (s.Board.TryGetTile(defender.Hex, out var tile) && tile.Terrain == Terrain.Ice)
-            mods.Add(new(ModifierKind.Terrain, -Constants.IceDefensePenalty));
+        int footing = FootingDefense(s, defender.Hex);
+        if (footing != 0) mods.Add(new(ModifierKind.Terrain, footing));
         return mods;
     }
+
+    /// <summary>Defense dice a figure standing on <paramref name="h"/> gains or loses from the ground: -1 on ice, else 0.</summary>
+    public static int FootingDefense(GameState s, Hex h) =>
+        s.Board.TryGetTile(h, out var t) && t.Terrain == Terrain.Ice ? -Constants.IceDefensePenalty : 0;
 
     public static int AttackDice(GameState s, Figure attacker, Figure target) =>
         AttackModifiers(s, attacker, target).Sum(m => m.Dice);
