@@ -10,6 +10,6 @@ public static class Constants
     public const int InitiativeDieSides = 20;
     public const int MinPlayers = 2;
     public const int MaxPlayers = 8;
-    /// <summary>Points each player may spend drafting an army. Starting value; retuned by the balance tool.</summary>
+    /// <summary>Points each player may spend drafting an army. Calibrated with tools/Balance (docs/balance/2026-12-04-calibration.md).</summary>
     public const int ArmyPointBudget = 300;
 }
