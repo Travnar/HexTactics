@@ -201,11 +201,20 @@ public partial class GameController : Node
     /// Starts a game with the human playing <paramref name="humanCards"/> (ignored with --autoplay) and every computer
     /// seat drafting its own army, without seeing anyone else's, then shows <paramref name="screen"/>. On the title and
     /// draft screens the game is only a preview behind the menus: the computer's army stays hidden and nobody acts.
+    /// The game is played on <paramref name="mapId"/> if given (it becomes the picked map only if the game starts), or
+    /// on the picked map. Returns null once the game is up, or why it couldn't start (the last game is then left as it was).
     /// </summary>
-    public void NewGame(IReadOnlyList<string> humanCards, Screen screen)
+    public string? NewGame(IReadOnlyList<string> humanCards, Screen screen, string? mapId = null)
     {
         RefreshMaps();
-        var board = LoadBoard();
+        var map = _map;
+        if (mapId is not null)
+        {
+            if (_maps.FirstOrDefault(m => m.Id == mapId) is not { Playable: true } wanted)
+                return $"{mapId}.json is no longer in {MapCatalog.UserFolder} or can't be played now.";
+            map = wanted;
+        }
+        var board = map.Board!;
         var cards = CardLoader.FromJson(DataPaths.Read("cards.json"));
         int seats = _dev.Players ?? 2;
         if (seats > board.StartZones.Count)
@@ -224,18 +233,17 @@ public partial class GameController : Node
                 : screen == Screen.Match ? humanCards : PreviewArmy(cards, humanCards, zoneSize);
             if (Draft.Validate(cards, ids, Constants.ArmyPointBudget, zoneSize) is { } reason)
             {
-                GD.PrintErr(drafted ? $"The computer could not draft an army for seat {slot.Id.Index}: {reason}" : $"Your army is not valid: {reason}");
-                return;
+                string error = drafted ? $"The computer could not draft an army for seat {slot.Id.Index}: {reason}" : $"Your army is not valid: {reason}";
+                GD.PrintErr(error);
+                return error;
             }
             string name = slot.Id == _human ? "Your army" : "Computer's army";
             armies[slot.ArmyId] = new Army(slot.ArmyId, name, ids);
         }
         _humanCards = humanCards;
-        StartGame(armies, screen);
+        StartGame(armies, screen, map);
+        return null;
     }
-
-    /// <summary>The map every match is played on: the picked map. The one place a match's board is chosen.</summary>
-    private Board LoadBoard() => _map.Board!;
 
     /// <summary>--map (a built-in or saved map id), else Chainridge, else the first playable map; null if none can be played.</summary>
     private MapEntry? PickStartMap()
@@ -249,22 +257,44 @@ public partial class GameController : Node
 
     /// <summary>
     /// Lists the maps again (a map saved or broken since is shown as it is now) and keeps the picked one, freshly loaded.
-    /// If the picked map is gone or now broken, the copy already loaded keeps being played; it just isn't in the list.
+    /// If the picked map is gone or now broken, Chainridge (or the first playable map) is picked instead, so the dropdown
+    /// always shows the map being played. Only if no map can be played at all does the copy loaded earlier stay.
     /// </summary>
     private void RefreshMaps()
     {
         _maps = MapCatalog.List();
-        if (_maps.FirstOrDefault(m => m.Id == _map.Id) is { Playable: true } fresh) _map = fresh;
-        else GD.PrintErr($"Map '{_map.Id}' is no longer in the catalog or can't be played now; playing the copy loaded earlier.");
+        if (_maps.FirstOrDefault(m => m.Id == _map.Id) is { Playable: true } fresh)
+        {
+            _map = fresh;
+            return;
+        }
+        var fallback = _maps.FirstOrDefault(m => m.Id == MapCatalog.DefaultId && m.Playable) ?? _maps.FirstOrDefault(m => m.Playable);
+        if (fallback is null)
+        {
+            GD.PrintErr($"Map '{_map.Id}' can't be played now and no other map can; playing the copy loaded earlier.");
+            return;
+        }
+        GD.PrintErr($"Map '{_map.Id}' is no longer in the catalog or can't be played now; playing {fallback.Name}.");
+        _map = fallback;
     }
 
-    /// <summary>Picked on the draft screen: the preview board, the zone size the draft is checked against, and every later match switch to that map.</summary>
+    /// <summary>
+    /// Picked on the draft screen: the preview board, the zone size the draft is checked against, and every later match
+    /// switch to that map, once its preview game is up. If it can't start, the previous map stays picked and the draft
+    /// panel says why.
+    /// </summary>
     private void PickMap(string id)
     {
-        if (_maps.FirstOrDefault(m => m.Id == id) is not { Playable: true } entry || entry.Id == _map.Id) return;
-        _map = entry;
-        GD.Print($"Map picked: {entry.Name} ({entry.Id})");
-        NewGame(_humanCards, Screen.Draft);
+        if (id == _map.Id) return;
+        if (NewGame(_humanCards, Screen.Draft, id) is { } error)
+        {
+            string name = _maps.FirstOrDefault(m => m.Id == id)?.Name ?? id;
+            GD.PrintErr($"Map '{id}' can't be played: {error}");
+            _hud.Start.Draft.SetMaps(_maps, _map.Id);
+            _hud.Start.Draft.ShowMapError($"Can't play {name}: {error} Still on {_map.Name}.");
+            return;
+        }
+        GD.Print($"Map picked: {_map.Name} ({_map.Id})");
     }
 
     /// <summary>
@@ -286,17 +316,19 @@ public partial class GameController : Node
     {
         if (_armies is null) return;
         GD.Print($"Restart match: round {State.Round}, playback {(_player.Busy ? "running" : "idle")}, computer {(_aiThinking ? "thinking" : "idle")}");
-        StartGame(_armies, Screen.Match);
+        StartGame(_armies, Screen.Match, _map);
     }
 
     /// <summary>
     /// Leaves whatever was playing and starts a game with <paramref name="armies"/> and a new seed. Playback is dropped
     /// through <see cref="EventPlayer.Reset"/> (which aborts the dice tray and initiative panel), and the new game id
-    /// makes any pending computer decision or timer from the old game do nothing.
+    /// makes any pending computer decision or timer from the old game do nothing. The game is played on
+    /// <paramref name="map"/>, which becomes the picked map: the one place a game's board is chosen.
     /// </summary>
-    private void StartGame(Dictionary<string, Army> armies, Screen screen)
+    private void StartGame(Dictionary<string, Army> armies, Screen screen, MapEntry map)
     {
-        var board = LoadBoard();
+        _map = map;
+        var board = map.Board!;
         var cards = CardLoader.FromJson(DataPaths.Read("cards.json"));
         var presets = ArmyLoader.FromJson(DataPaths.Read("armies.json"));
         // The view layer is the only place allowed to pick a random seed.

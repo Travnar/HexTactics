@@ -10,8 +10,8 @@ namespace Tactics.Game.UI;
 /// Builds the human's army: one row per card with an Add/Remove toggle, the preset armies, the point total and
 /// figure count, and the reason the army isn't legal yet. <b>Start</b> is enabled only for a legal army and raises
 /// <see cref="StartRequested"/> with the chosen card ids, in card-list order. The rules (<see cref="Draft"/>) decide legality.
-/// Above the army, a dropdown picks the map (<see cref="SetMaps"/>); maps that can't be played are greyed out, with the
-/// reason as a tooltip. Picking one raises <see cref="MapPicked"/>, and GameController calls <see cref="Setup"/> again
+/// Above the army, a dropdown picks the map (<see cref="SetMaps"/>); maps that can't be played are greyed out, and
+/// each one's file and reason is listed under it. Picking one raises <see cref="MapPicked"/>, and GameController calls <see cref="Setup"/> again
 /// with that map's start zone size.
 /// </summary>
 public partial class DraftPanel : VBoxContainer
@@ -35,6 +35,12 @@ public partial class DraftPanel : VBoxContainer
     private Button _start = null!;
     private OptionButton _maps = null!;
     private Label _mapHint = null!;
+    private VBoxContainer _brokenList = null!;
+    private Label _mapError = null!;
+    /// <summary>The most broken maps listed by name under the map row; the rest are counted in a "+N more" line.</summary>
+    private const int MaxBrokenLines = 4;
+    private static readonly Color HintColor = new(0.75f, 0.75f, 0.78f);
+    private static readonly Color ProblemColor = new(1f, 0.55f, 0.45f);
     private readonly List<string> _mapIds = new();
 
     /// <summary>The map dropdown (for the --open=draft-maps screenshot option).</summary>
@@ -64,9 +70,16 @@ public partial class DraftPanel : VBoxContainer
         _mapHint = Ui.Label("", 13);
         _mapHint.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _mapHint.VerticalAlignment = VerticalAlignment.Center;
-        _mapHint.AddThemeColorOverride("font_color", new Color(0.75f, 0.75f, 0.78f));
+        _mapHint.AddThemeColorOverride("font_color", HintColor);
         mapRow.AddChild(_mapHint);
         AddChild(mapRow);
+        _brokenList = new VBoxContainer { Visible = false };
+        _brokenList.AddThemeConstantOverride("separation", 0);
+        AddChild(_brokenList);
+        _mapError = Ui.Label("", 14);
+        _mapError.AddThemeColorOverride("font_color", ProblemColor);
+        _mapError.Visible = false;
+        AddChild(_mapError);
 
         _presets = new HBoxContainer();
         _presets.AddThemeConstantOverride("separation", 12);
@@ -116,24 +129,26 @@ public partial class DraftPanel : VBoxContainer
     }
 
     /// <summary>
-    /// Fills the map dropdown: playable maps by name, broken ones greyed out as "Name (can't be played)" with the reason
-    /// as their tooltip. <paramref name="pickedId"/> is shown as selected.
+    /// Fills the map dropdown: playable maps by name, broken ones greyed out as "Name (can't be played)" (a broken
+    /// saved map by its file name, tagged "· saved"), with the reason as their tooltip. Under the map row, each broken
+    /// map is listed as "&lt;file&gt;.json: &lt;reason&gt;", up to <see cref="MaxBrokenLines"/> lines and then "+N more".
+    /// <paramref name="pickedId"/> is shown as selected. Clears any message from <see cref="ShowMapError"/>.
     /// </summary>
     public void SetMaps(IReadOnlyList<MapEntry> maps, string pickedId)
     {
         _maps.Clear();
         _mapIds.Clear();
-        int broken = 0;
+        var brokenMaps = new List<MapEntry>();
         foreach (var map in maps)
         {
             int index = _mapIds.Count;
-            string text = map.Playable ? map.Name : $"{map.Name} (can't be played)";
-            if (!map.BuiltIn) text += map.Playable ? "  · saved" : "";
+            string saved = map.BuiltIn ? "" : " · saved";
+            string text = map.Playable ? map.Name + saved : $"{map.Name}{saved} (can't be played)";
             _maps.AddItem(text, index);
             _mapIds.Add(map.Id);
             if (!map.Playable)
             {
-                broken++;
+                brokenMaps.Add(map);
                 _maps.SetItemDisabled(index, true);
                 _maps.SetItemTooltip(index, map.Problem ?? "");
             }
@@ -141,12 +156,38 @@ public partial class DraftPanel : VBoxContainer
         }
         int picked = _mapIds.IndexOf(pickedId);
         if (picked >= 0) _maps.Select(picked);
-        _mapHint.Text = broken switch
+        _mapHint.Text = brokenMaps.Count switch
         {
             0 => "",
-            1 => "1 map can't be played; hover it to see why.",
-            _ => $"{broken} maps can't be played; hover one to see why.",
+            1 => "1 map can't be played:",
+            int n => $"{n} maps can't be played:",
         };
+        foreach (var child in _brokenList.GetChildren()) child.QueueFree();
+        foreach (var map in brokenMaps.Take(MaxBrokenLines))
+            _brokenList.AddChild(BrokenLine($"{System.IO.Path.GetFileName(map.Path)}: {map.Problem}"));
+        if (brokenMaps.Count > MaxBrokenLines) _brokenList.AddChild(BrokenLine($"+{brokenMaps.Count - MaxBrokenLines} more"));
+        _brokenList.Visible = brokenMaps.Count > 0;
+        ShowMapError(null);
+    }
+
+    /// <summary>Shows why the map just picked couldn't be played (the previous map stays picked), or hides the message.</summary>
+    public void ShowMapError(string? text)
+    {
+        _mapError.Text = text ?? "";
+        _mapError.Visible = !string.IsNullOrEmpty(text);
+    }
+
+    /// <summary>One line of the broken-map list: on one row, cut short with "…" if too long (the dropdown tooltip has it all).</summary>
+    private static Label BrokenLine(string text)
+    {
+        var line = Ui.Label(text, 13);
+        line.AutowrapMode = TextServer.AutowrapMode.Off;
+        line.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        line.ClipText = true;
+        line.TooltipText = text;
+        line.MouseFilter = MouseFilterEnum.Pass;
+        line.AddThemeColorOverride("font_color", ProblemColor);
+        return line;
     }
 
     /// <summary>Picks the map <paramref name="id"/> in the dropdown as a player would (for --pick-map); a broken or unknown map is refused.</summary>
