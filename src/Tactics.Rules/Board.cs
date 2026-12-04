@@ -1,8 +1,11 @@
 namespace Tactics.Rules;
 
-public enum Terrain { Ground, Rock, Water }
+public enum Terrain { Ground, Rock, Water, Lava, Ice }
 
-public readonly record struct Tile(Hex Hex, int Height, Terrain Terrain);
+/// <summary>A piece standing on a hex and filling it: a tree, a boulder or a mountain peak.</summary>
+public enum Feature { None, Tree, Boulder, Mountain }
+
+public readonly record struct Tile(Hex Hex, int Height, Terrain Terrain, Feature Feature = Feature.None);
 
 /// <summary>A player seat, 0-based. Any count from 2 to <see cref="Constants.MaxPlayers"/>.</summary>
 public readonly record struct PlayerId(int Index)
