@@ -287,8 +287,12 @@ public partial class GameController : Node
         if (wanted is { Playable: true }) return wanted;
         if (wanted is null) GD.PrintErr($"--map={_dev.Map}: no such map in data/maps or {MapCatalog.UserFolder}. Playing {MapCatalog.DefaultId}.");
         else GD.PrintErr($"--map={_dev.Map}: this map can't be played ({wanted.Problem}). Playing {MapCatalog.DefaultId}.");
-        return _maps.FirstOrDefault(m => m.Id == MapCatalog.DefaultId && m.Playable) ?? _maps.FirstOrDefault(m => m.Playable);
+        return DefaultMap();
     }
+
+    /// <summary>Chainridge, else the first playable map; null if none can be played.</summary>
+    private MapEntry? DefaultMap() =>
+        _maps.FirstOrDefault(m => m.Id == MapCatalog.DefaultId && m.Playable) ?? _maps.FirstOrDefault(m => m.Playable);
 
     /// <summary>
     /// Lists the maps again (a map saved or broken since is shown as it is now) and keeps the picked one, freshly loaded.
@@ -304,7 +308,7 @@ public partial class GameController : Node
             _map = fresh;
             return;
         }
-        var fallback = _maps.FirstOrDefault(m => m.Id == MapCatalog.DefaultId && m.Playable) ?? _maps.FirstOrDefault(m => m.Playable);
+        var fallback = DefaultMap();
         if (fallback is null)
         {
             GD.PrintErr($"Map '{_map.Id}' can't be played now and no other map can; playing the copy loaded earlier.");
@@ -342,7 +346,7 @@ public partial class GameController : Node
     private void TestPlay(Board board, string? savedId)
     {
         var (previousMap, previousUnsaved) = (_map, _unsaved);
-        if (savedId is null) _unsaved = new MapEntry(MapCatalog.UnsavedId, $"{board.Name} (unsaved)", false, "", board, null);
+        _unsaved = savedId is null ? new MapEntry(MapCatalog.UnsavedId, $"{board.Name} (unsaved)", false, "", board, null) : null;
         _builder.Exit();
         if (NewGame(_humanCards, Screen.Draft, savedId ?? MapCatalog.UnsavedId) is { } error)
         {

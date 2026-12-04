@@ -16,6 +16,8 @@ namespace Tactics.Game;
 /// prompts, as the Load and New buttons do) · ok · cancel (answer the open
 /// prompt) · back · testplay · checkpicks (clicks every piece through the camera and checks it picks its own hex) ·
 /// checkghosts (with the Add hex brush: clicks every ghost hex through the camera and checks it picks that hex) ·
+/// checkmatchpicks (clicks at figure height over every open hex beside a piece with a match's ray and checks the piece
+/// never takes it) ·
 /// print · wait N (frames) · screenshot &lt;path&gt; · quit. Every command and its result is printed.
 /// </summary>
 public partial class BuilderScript : Node
@@ -98,6 +100,7 @@ public partial class BuilderScript : Node
             case "testplay": _builder.TestPlay(); break;
             case "checkpicks": CheckPicks(); break;
             case "checkghosts": CheckGhosts(); break;
+            case "checkmatchpicks": CheckMatchPicks(); break;
             case "print": break;
             case "wait": _wait = int.Parse(parts[1]); break;
             case "screenshot":
@@ -117,6 +120,54 @@ public partial class BuilderScript : Node
         var p = colRow.Split(',');
         return Tactics.Rules.Hex.FromOffsetOddR(int.Parse(p[0]), int.Parse(p[1]));
     }
+
+    /// <summary>
+    /// Where a figure would stand on an open hex beside a piece (a point <see cref="FigureHeight"/> above its top), a click
+    /// with a match's ray (<see cref="HumanTurnController.PickMask"/>) must never hit a piece's pick body: it picks the hex
+    /// itself, or a column in front of it. Also counts the clicks on the hex itself that a piece would have taken if its
+    /// pick body were on that mask (the bug this layer split fixes).
+    /// </summary>
+    private void CheckMatchPicks()
+    {
+        var cam = GetViewport().GetCamera3D();
+        var rect = GetViewport().GetVisibleRect();
+        var space = cam.GetWorld3D().DirectSpaceState;
+        Node? Under(Vector2 screen, uint mask)
+        {
+            var from = cam.ProjectRayOrigin(screen);
+            var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(from, from + cam.ProjectRayNormal(screen) * 500f, mask));
+            return hit.Count > 0 ? hit["collider"].AsGodotObject() as Node : null;
+        }
+        bool IsPieceBody(Node? node) => node is CollisionObject3D body && (body.CollisionLayer & BoardView.FeaturePickLayer) != 0;
+        var map = _builder.Map.Tiles;
+        int own = 0, front = 0, none = 0, offScreen = 0, wrong = 0, rescued = 0;
+        foreach (var tile in map.Values.Where(t => t.Feature == Feature.None
+                     && Tactics.Rules.Hex.Directions.Any(d => map.TryGetValue(t.Hex + d, out var n) && n.Feature != Feature.None)))
+        {
+            var point = _builder.Board.TopCenter(tile.Hex) + Vector3.Up * FigureHeight;
+            if (cam.IsPositionBehind(point) || !rect.HasPoint(cam.UnprojectPosition(point))) { offScreen++; continue; }
+            var screen = cam.UnprojectPosition(point);
+            var hit = Under(screen, HumanTurnController.PickMask);
+            if (IsPieceBody(hit))
+            {
+                wrong++;
+                GD.PrintErr($"checkmatchpicks: beside a piece, {tile.Hex.ToOffsetOddR()} picked the piece on {BoardView.HexOf(hit!)?.ToOffsetOddR()}");
+            }
+            else if (hit is null) none++;
+            else if (BoardView.HexOf(hit) == tile.Hex)
+            {
+                own++;
+                if (IsPieceBody(Under(screen, HumanTurnController.PickMask | BoardView.FeaturePickLayer))) rescued++;
+            }
+            else front++; // another hex's column stands in front of the point
+        }
+        GD.Print($"checkmatchpicks: of the open hexes beside a piece, {own} pick themselves at figure height, {front} are behind " +
+                 $"another column, {none} hit nothing, {offScreen} off screen, {wrong} hit a piece; {rescued} of those picking " +
+                 "themselves would be taken by a piece if its pick body were on the match's mask");
+    }
+
+    /// <summary>How far above a hex's top <see cref="CheckMatchPicks"/> clicks: about the middle of a standing figure.</summary>
+    private const float FigureHeight = 0.5f;
 
     /// <summary>Every ghost hex (the Add hex brush's) must pick as itself where nothing stands in front of it.</summary>
     private void CheckGhosts()

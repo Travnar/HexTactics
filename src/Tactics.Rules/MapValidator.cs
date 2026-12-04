@@ -43,7 +43,7 @@ public static class MapValidator
 
         for (int i = 0; i < zones.Count; i++)
             if (zones[i].Any(h => board.TryGetTile(h, out var t) && !IsStartable(t)))
-                problems.Add($"Start zone {i + 1} includes water, lava or a tree/boulder.");
+                problems.Add($"Start zone {i + 1} includes water, lava or a tree, boulder or mountain peak.");
 
         // Connection: every zone with an open (feature-free) hex must share an open region with the
         // first such zone. Zones with no open hex are skipped; their tile problem is already reported.

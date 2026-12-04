@@ -152,7 +152,7 @@ public class EditableMapTests
         Assert.Empty(MapValidator.Problems(map.ToBoard()));
         Assert.True(map.SetFeature(H(0, 0), Feature.Boulder));
         Assert.Equal(0, map.ZoneOf(H(0, 0)));
-        Assert.Contains("Start zone 1 includes water, lava or a tree/boulder.", MapValidator.Problems(map.ToBoard()));
+        Assert.Contains("Start zone 1 includes water, lava or a tree, boulder or mountain peak.", MapValidator.Problems(map.ToBoard()));
     }
 
     [Fact]

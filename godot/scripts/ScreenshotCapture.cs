@@ -64,6 +64,12 @@ public partial class ScreenshotCapture : Node
 
     private void Save(string path)
     {
+        // A headless run renders nothing, so there is no image to read back: say so instead of throwing.
+        if (DisplayServer.GetName() == "headless")
+        {
+            GD.PrintErr($"Screenshot {path} skipped: a headless run renders nothing (run without --headless to capture).");
+            return;
+        }
         GetViewport().GetTexture().GetImage().SavePng(path);
         GD.Print($"Saved screenshot to {path}");
     }

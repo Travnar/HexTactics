@@ -138,8 +138,40 @@ public class MapDataTests
         Assert.Contains(tiles, t => t.Height == 6);
         Assert.Contains(tiles, t => t.Height == 5 && t.Feature == Feature.None); // spine high ground you can stand on
 
-        // A Climb 1 figure can walk from zone 1 to zone 2 without setting foot on lava or water: the lava has crossings.
-        bool Walkable(Hex h) => b.TryGetTile(h, out var t) && t.Feature == Feature.None && t.Terrain is not (Terrain.Lava or Terrain.Water);
+        // A Climb 1 figure can walk from zone 1 to zone 2 without setting foot on lava or water: the lava channel (rows
+        // 6-8) has three crossings, the ground causeways at columns 2-3 and 16-17 and the saddle over the spine (columns
+        // 6-13), and no one of them is the only way across.
+        bool West(Hex h) => Within(h, 2, 3);
+        bool Saddle(Hex h) => Within(h, 6, 13);
+        bool East(Hex h) => Within(h, 16, 17);
+        Assert.True(ZoneTwoReachable(b, _ => false), "zone 2 can't be reached from zone 1");
+        Assert.True(ZoneTwoReachable(b, West), "zone 2 can't be reached with the west crossing blocked");
+        Assert.True(ZoneTwoReachable(b, East), "zone 2 can't be reached with the east crossing blocked");
+        // each causeway alone is enough, even with the saddle blocked too
+        Assert.True(ZoneTwoReachable(b, h => West(h) || Saddle(h)), "the east crossing alone doesn't join zones 1 and 2");
+        Assert.True(ZoneTwoReachable(b, h => East(h) || Saddle(h)), "the west crossing alone doesn't join zones 1 and 2");
+        // and these are all the crossings: blocking the three cuts zone 2 off
+        Assert.False(ZoneTwoReachable(b, h => West(h) || Saddle(h) || East(h)), "a crossing other than the three is open");
+        // the causeway hexes are ground, between lava
+        foreach (var (c, r) in new[] { (2, 6), (3, 6), (2, 7), (2, 8), (3, 8), (16, 6), (17, 6), (16, 7), (16, 8), (17, 8) })
+            Assert.Equal(Terrain.Ground, b.Tiles[Hex.FromOffsetOddR(c, r)].Terrain);
+    }
+
+    /// <summary>Whether the hex is in rows 6-8 (the lava channel) and columns <paramref name="from"/>-<paramref name="to"/>.</summary>
+    private static bool Within(Hex h, int from, int to)
+    {
+        var (col, row) = h.ToOffsetOddR();
+        return row is >= 6 and <= 8 && col >= from && col <= to;
+    }
+
+    /// <summary>
+    /// Whether a Climb 1 figure can walk from start zone 1 to start zone 2 without stepping on lava, water, a piece or a
+    /// <paramref name="blocked"/> hex.
+    /// </summary>
+    private static bool ZoneTwoReachable(Board b, Func<Hex, bool> blocked)
+    {
+        bool Walkable(Hex h) => !blocked(h) && b.TryGetTile(h, out var t) && t.Feature == Feature.None
+            && t.Terrain is not (Terrain.Lava or Terrain.Water);
         var seen = new HashSet<Hex>(b.StartZones[0]);
         var queue = new Queue<Hex>(seen);
         while (queue.Count > 0)
@@ -148,7 +180,7 @@ public class MapDataTests
             foreach (var d in Hex.Directions)
                 if (Walkable(h + d) && b.Tiles[h + d].Height - b.Tiles[h].Height <= 1 && seen.Add(h + d)) queue.Enqueue(h + d);
         }
-        Assert.Contains(b.StartZones[1], seen.Contains);
+        return b.StartZones[1].Any(seen.Contains);
     }
 
     [Fact]
@@ -170,7 +202,7 @@ public class MapDataTests
     {
         var terrain = new[] { "GGGGGGGG", "GGGGGGGG", "GGGGGGGG", "GGGGGGGG", "GGGGGGGG", "GLGGGGGG" };
         var b = BoardLoader.FromJson(Map(terrain));
-        Assert.Equal(new[] { "Start zone 2 includes water, lava or a tree/boulder." }, MapValidator.Problems(b));
+        Assert.Equal(new[] { "Start zone 2 includes water, lava or a tree, boulder or mountain peak." }, MapValidator.Problems(b));
     }
 
     [Fact]
@@ -178,7 +210,7 @@ public class MapDataTests
     {
         var features = new[] { "..T.....", "........", "........", "........", "........", "........" };
         var b = BoardLoader.FromJson(Map(features: features));
-        Assert.Equal(new[] { "Start zone 1 includes water, lava or a tree/boulder." }, MapValidator.Problems(b));
+        Assert.Equal(new[] { "Start zone 1 includes water, lava or a tree, boulder or mountain peak." }, MapValidator.Problems(b));
     }
 
     [Fact]
@@ -210,13 +242,13 @@ public class MapDataTests
         var features = new[] { "BBBB....", "........", "........", "........", "........", "........" };
         var zones = Zones(RowZone(0, 0, 4), RowZone(5, 0, 4), RowZone(3, 0, 4));
         var b = BoardLoader.FromJson(Map(features: features, zones: zones));
-        Assert.Equal(new[] { "Start zone 1 includes water, lava or a tree/boulder." }, MapValidator.Problems(b));
+        Assert.Equal(new[] { "Start zone 1 includes water, lava or a tree, boulder or mountain peak." }, MapValidator.Problems(b));
 
         var walled = new[] { "BBBB....", "........", "........", "........", "BBBBBBBB", "........" };
         var b2 = BoardLoader.FromJson(Map(features: walled, zones: zones));
         Assert.Equal(new[]
         {
-            "Start zone 1 includes water, lava or a tree/boulder.",
+            "Start zone 1 includes water, lava or a tree, boulder or mountain peak.",
             "Start zones 2 and 3 aren't connected.",
         }, MapValidator.Problems(b2));
     }

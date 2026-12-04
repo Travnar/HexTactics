@@ -63,7 +63,7 @@
   - `"Start zone N has only K hexes; it needs at least 4."`
   - `"Start zone N includes a hex that isn't on the map."`
   - `"Start zones N and M overlap."`
-  - `"Start zone N includes water, lava or a tree/boulder."`
+  - `"Start zone N includes water, lava or a tree, boulder or mountain peak."`
   - `"Start zones N and M aren't connected."`
 
   N and M are numbered from 1. The connection check is a flood fill over tiles without features, ignoring height and terrain.

@@ -75,19 +75,22 @@ public partial class MapBuilder : Node
     public bool Active { get; private set; }
 
     private int _savedRevision;
+    private string _savedName = "";
     private string? _savedId; // the user map this copy was loaded from or last saved as
     private Board _shown = null!;
     private IReadOnlyList<string> _problems = Array.Empty<string>();
     private bool _stroking;
     private readonly HashSet<Hex> _strokeHexes = new();
+    private bool _strokeReshaped; // an Add hex or Remove hex stroke changed the board's outline, so the world is redressed when it ends
     private Vector2? _rightPress;
 
-    public bool Unsaved => Map.Revision != _savedRevision;
+    public bool Unsaved => Map.Revision != _savedRevision || Map.Name != _savedName;
     public IReadOnlyList<string> Problems => _problems;
 
     public override void _Ready()
     {
         _savedRevision = Map.Revision;
+        _savedName = Map.Name;
         Panel.BrushPicked += PickBrush;
         Panel.NewPressed += () => Panel.OpenNew(Unsaved);
         Panel.NewRequested += NewMap;
@@ -96,7 +99,11 @@ public partial class MapBuilder : Node
         Panel.SaveRequested += () => Save(Panel.MapName);
         Panel.TestPlayRequested += TestPlay;
         Panel.BackRequested += Back;
-        Panel.NameChanged += name => Map.Name = name;
+        Panel.NameChanged += name =>
+        {
+            Map.Name = name;
+            Panel.ShowProblems(_problems, Unsaved); // a rename alone is an unsaved change
+        };
     }
 
     /// <summary>The builder screen is up: show the working copy on the board.</summary>
@@ -114,6 +121,7 @@ public partial class MapBuilder : Node
     {
         Active = false;
         _stroking = false;
+        _strokeReshaped = false;
         _rightPress = null;
         Panel.ClosePrompt();
         Panel.SetMessage("");
@@ -144,6 +152,7 @@ public partial class MapBuilder : Node
             return;
         }
         _savedRevision = Map.Revision;
+        _savedName = Map.Name;
         _savedId = null;
         Panel.MapName = Map.Name;
         Panel.SetMessage($"New {width} × {height} map.");
@@ -161,6 +170,7 @@ public partial class MapBuilder : Node
         Map = EditableMap.FromBoard(entry.Board);
         if (entry.BuiltIn) Map.Name = $"{entry.Board.Name} copy";
         _savedRevision = Map.Revision;
+        _savedName = Map.Name;
         _savedId = entry.BuiltIn ? null : entry.Id;
         Panel.MapName = Map.Name;
         Panel.SetMessage(entry.BuiltIn ? $"Loaded a copy of {entry.Name}. Saving it makes a new map; {entry.Name} is never changed." : $"Loaded {entry.Name}.");
@@ -208,6 +218,7 @@ public partial class MapBuilder : Node
         {
             var entry = MapCatalog.Save(Map.ToBoard(), Map.Name);
             _savedRevision = Map.Revision;
+            _savedName = Map.Name;
             _savedId = entry.Id;
             Panel.SetMessage($"Saved {entry.Name} as {MapCatalog.UserFolder}/{entry.Id}.json.");
             GD.Print($"Map builder: saved {entry.Name} to {entry.Path}");
@@ -248,6 +259,7 @@ public partial class MapBuilder : Node
         {
             Map = EditableMap.New(StartWidth, StartHeight);
             _savedRevision = Map.Revision;
+            _savedName = Map.Name;
             _savedId = null;
             LeaveRequested?.Invoke();
         });
@@ -271,6 +283,7 @@ public partial class MapBuilder : Node
     {
         Map.Snapshot();
         _stroking = true;
+        _strokeReshaped = false;
         _strokeHexes.Clear();
     }
 
@@ -278,6 +291,9 @@ public partial class MapBuilder : Node
     {
         _stroking = false;
         _strokeHexes.Clear();
+        if (!_strokeReshaped) return;
+        _strokeReshaped = false;
+        BoardReplaced(false);
     }
 
     /// <summary>Paints the brush on a hex, once per stroke (a drag back over a hex doesn't raise it twice).</summary>
@@ -311,7 +327,11 @@ public partial class MapBuilder : Node
         Panel.SetMessage("");
         _shown = Map.ToBoard();
         Board.Refresh(_shown, new[] { hex });
-        if (Brush.Kind is BrushKind.AddHex or BrushKind.RemoveHex) ShowGhosts();
+        if (Brush.Kind is BrushKind.AddHex or BrushKind.RemoveHex)
+        {
+            ShowGhosts();
+            _strokeReshaped = true;
+        }
         RefreshStatus();
     }
 
@@ -359,6 +379,7 @@ public partial class MapBuilder : Node
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } b:
                 if (b.Pressed)
                 {
+                    GetViewport().GuiReleaseFocus(); // so typing after a board click doesn't go on into the name field
                     BeginStroke();
                     if (HexUnder(b.Position) is { } hex) Paint(hex);
                 }
@@ -369,7 +390,11 @@ public partial class MapBuilder : Node
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Right } r:
                 // The camera orbits on a right drag; only a right click with no drag lowers.
-                if (r.Pressed) _rightPress = r.Position;
+                if (r.Pressed)
+                {
+                    GetViewport().GuiReleaseFocus();
+                    _rightPress = r.Position;
+                }
                 else if (_rightPress is { } from)
                 {
                     _rightPress = null;
@@ -380,14 +405,15 @@ public partial class MapBuilder : Node
     }
 
     /// <summary>
-    /// The hex under a screen point: a column, the piece standing on it, or a ghost hex. Only the board's pick layer is
+    /// The hex under a screen point: a column, the piece standing on it, or a ghost hex. Only the board's pick layers are
     /// tested, so a figure left on the board never takes the click. A piece picks as its own hex, so it can be cleared.
     /// </summary>
     public Hex? HexUnder(Vector2 screen)
     {
         var cam = Camera.Camera;
         var from = cam.ProjectRayOrigin(screen);
-        var query = PhysicsRayQueryParameters3D.Create(from, from + cam.ProjectRayNormal(screen) * 500f, BoardView.PickLayer);
+        var query = PhysicsRayQueryParameters3D.Create(from, from + cam.ProjectRayNormal(screen) * 500f,
+            BoardView.PickLayer | BoardView.FeaturePickLayer);
         var hit = cam.GetWorld3D().DirectSpaceState.IntersectRay(query);
         return hit.Count > 0 && hit["collider"].AsGodotObject() is Node node ? BoardView.HexOf(node) : null;
     }

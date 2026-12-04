@@ -24,6 +24,12 @@ public partial class BoardView : Node3D
     /// hexes alone, never a figure left on the board.
     /// </summary>
     public const uint PickLayer = 1u << 1;
+    /// <summary>
+    /// The physics layer a piece's (tree, boulder, mountain peak) pick body is on, alone: the builder's ray includes it so a
+    /// piece can be clicked and cleared, but a match ray leaves it out, so a tall peak never steals a click from a figure
+    /// beside or above it (the hex still picks through its column).
+    /// </summary>
+    public const uint FeaturePickLayer = 1u << 2;
 
     private const float ColumnRadius = HexSize * 0.97f;
     private const float WaterBedDepth = 0.12f; // how far below the water surface its bed is drawn
@@ -186,7 +192,7 @@ public partial class BoardView : Node3D
         {
             piece.Root.Position = new Vector3(0, solid, 0);
             column.AddChild(piece.Root);
-            column.AddChild(PickBody(tile.Hex, solid + piece.Height / 2f, piece.Radius, piece.Height));
+            column.AddChild(PickBody(tile.Hex, solid + piece.Height / 2f, piece.Radius, piece.Height, FeaturePickLayer));
         }
 
         var highlight = new MeshInstance3D
@@ -280,10 +286,13 @@ public partial class BoardView : Node3D
         _lavaTop.SetShaderParameter("energy", Mathf.Lerp(VisualCatalog.LavaGlowMin, VisualCatalog.LavaGlowMax, wave));
     }
 
-    /// <summary>An invisible body a ray pick reports as the hex: a cylinder of the given size centered <paramref name="y"/> up.</summary>
-    private static StaticBody3D PickBody(Hex hex, float y, float radius, float height)
+    /// <summary>
+    /// An invisible body a ray pick reports as the hex: a cylinder of the given size centered <paramref name="y"/> up, on
+    /// <paramref name="layers"/> (by default the default layer and <see cref="PickLayer"/>).
+    /// </summary>
+    private static StaticBody3D PickBody(Hex hex, float y, float radius, float height, uint layers = 1u | PickLayer)
     {
-        var body = new StaticBody3D { Position = new Vector3(0, y, 0), CollisionLayer = 1u | PickLayer };
+        var body = new StaticBody3D { Position = new Vector3(0, y, 0), CollisionLayer = layers };
         body.SetMeta(HexQMeta, hex.Q);
         body.SetMeta(HexRMeta, hex.R);
         body.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = radius, Height = height } });

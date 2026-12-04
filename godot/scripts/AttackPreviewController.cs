@@ -52,7 +52,8 @@ public sealed class AttackPreviewController
         var target = state.Figures[attack.TargetId];
         var atk = Combat.AttackModifiers(state, attacker, target);
         var def = Combat.DefenseModifiers(state, attacker, target);
-        var (expected, kill) = Odds.Against(atk.Sum(m => m.Dice), def.Sum(m => m.Dice), state.CardOf(target).Life - target.Wounds);
+        var (expected, kill) = Odds.Against(Combat.AttackDice(state, attacker, target), Combat.DefenseDice(state, attacker, target),
+            state.CardOf(target).Life - target.Wounds);
         _pendingAttack = attack;
         _hud.Attack.Open(_figureName(attack.AttackerId), _figureName(attack.TargetId), atk, def, expected, kill);
     }

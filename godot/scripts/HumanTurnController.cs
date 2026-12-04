@@ -14,6 +14,13 @@ namespace Tactics.Game;
 /// </summary>
 public sealed class HumanTurnController
 {
+    /// <summary>
+    /// The physics layers a match's ray pick tests: the default layer, where the hex columns and the figures are. A piece's
+    /// pick body (<see cref="BoardView.FeaturePickLayer"/>) is left out, so a mountain peak never takes the click from a
+    /// figure beside or above it; its hex still picks through its column.
+    /// </summary>
+    public const uint PickMask = 1u;
+
     private readonly BoardView _board;
     private readonly Hud _hud;
     private readonly CameraRig _camera;
@@ -245,6 +252,7 @@ public sealed class HumanTurnController
         var from = cam.ProjectRayOrigin(screen);
         var to = from + cam.ProjectRayNormal(screen) * 500f;
         var query = PhysicsRayQueryParameters3D.Create(from, to);
+        query.CollisionMask = PickMask; // columns and figures, never a piece's pick body
         var hit = cam.GetWorld3D().DirectSpaceState.IntersectRay(query);
         if (hit.Count == 0) return null;
         return hit["collider"].AsGodotObject() as Node;

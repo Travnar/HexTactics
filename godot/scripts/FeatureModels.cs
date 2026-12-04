@@ -17,7 +17,7 @@ public sealed record FeatureModel(Node3D Root, float Height, float Radius);
 public static class FeatureModels
 {
     private static readonly Dictionary<(string Shape, float A, float B, float C), Mesh> MeshCache = new();
-    private static readonly Dictionary<Color, StandardMaterial3D> MaterialCache = new();
+    private static readonly Dictionary<(Color, float), StandardMaterial3D> MaterialCache = new();
 
     /// <summary>The piece for a hex's feature, or null for none. <paramref name="hash"/> picks its stable variation.</summary>
     public static FeatureModel? Build(Feature feature, uint hash) => feature switch
@@ -111,9 +111,9 @@ public static class FeatureModels
 
     private static StandardMaterial3D Material(Color color, float roughness = 0.95f)
     {
-        if (MaterialCache.TryGetValue(color, out var m)) return m;
+        if (MaterialCache.TryGetValue((color, roughness), out var m)) return m;
         m = new StandardMaterial3D { AlbedoColor = color, Roughness = roughness };
-        MaterialCache[color] = m;
+        MaterialCache[(color, roughness)] = m;
         return m;
     }
 

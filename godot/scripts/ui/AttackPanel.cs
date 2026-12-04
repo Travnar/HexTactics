@@ -53,7 +53,7 @@ public partial class AttackPanel : Control
     {
         _title.Text = $"{Capitalize(attacker)} attacks {target}";
         _attack.Text = $"Attack dice: {attack.Sum(m => m.Dice)}\n" + string.Join("\n", attack.Select(m => "  " + Describe(m, "Attack")));
-        _defense.Text = $"Defense dice: {defense.Sum(m => m.Dice)}\n" + string.Join("\n", defense.Select(m => "  " + Describe(m, "Defense")));
+        _defense.Text = $"Defense dice: {Math.Max(0, defense.Sum(m => m.Dice))}\n" + string.Join("\n", defense.Select(m => "  " + Describe(m, "Defense")));
         _odds.Text = string.Format(CultureInfo.InvariantCulture, "Expected wounds {0:0.0} · {1:0}% to destroy", expected, kill * 100);
         Visible = true;
         _roll.GrabFocus();

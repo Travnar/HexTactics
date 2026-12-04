@@ -68,6 +68,24 @@ out = {
     "startZones": zones,
 }
 p = pathlib.Path(__file__).resolve().parent.parent / "data" / "maps" / "emberfrost.json"
-p.write_text(json.dumps(out, indent=1) + "\n")
+
+
+def write_json(board):
+    """The map's JSON as BoardWriter writes it: one line per row string, one compact line of [c,r] pairs per zone."""
+    lines = ["{", f' "name": {json.dumps(board["name"])},']
+    for key in ("heights", "terrain", "features"):
+        lines.append(f' "{key}": [')
+        lines += [f'  "{row}"' + ("," if i + 1 < len(board[key]) else "") for i, row in enumerate(board[key])]
+        lines.append(" ],")
+    lines.append(' "startZones": [')
+    zone_list = board["startZones"]
+    lines += ["  [" + ",".join(f"[{c},{r}]" for c, r in z) + "]" + ("," if i + 1 < len(zone_list) else "")
+              for i, z in enumerate(zone_list)]
+    lines.append(" ]")
+    lines.append("}")
+    return "\n".join(lines) + "\n"
+
+
+p.write_text(write_json(out), newline="\n")
 for r in range(H):
     print(("  " if r % 2 else "") + "  ".join(heights[r][c] + terrain[r][c] + features[r][c] for c in range(W)))
