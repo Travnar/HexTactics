@@ -33,6 +33,10 @@ public partial class BoardView : Node3D
     private readonly Dictionary<Color, StandardMaterial3D> _highlightMaterials = new();
     private StandardMaterial3D? _waterBed;
     private Mesh? _highlightMesh;
+    private Mesh? _rimMesh;
+    private Mesh? _hoverMesh;
+    private StandardMaterial3D? _hoverMaterial;
+    private readonly Dictionary<Color, StandardMaterial3D> _rimMaterials = new();
 
     public static Vector3 Center(Hex h) =>
         new(HexSize * Mathf.Sqrt(3f) * (h.Q + h.R / 2f), 0f, HexSize * 1.5f * h.R);
@@ -78,6 +82,15 @@ public partial class BoardView : Node3D
         foreach (var child in GetChildren()) child.QueueFree();
         _highlights.Clear();
         _highlightMesh ??= new CylinderMesh { TopRadius = HexSize * 0.8f, BottomRadius = HexSize * 0.8f, Height = 0.04f, RadialSegments = 6, Rings = 1 };
+        _rimMesh ??= HexRing(HexSize * 0.70f, HexSize * 0.80f);
+        _hoverMesh ??= HexRing(HexSize * 0.84f, HexSize * 0.95f);
+        _hoverMaterial ??= new StandardMaterial3D
+        {
+            AlbedoColor = VisualCatalog.HoverOutline,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            RenderPriority = 2,
+        };
 
         foreach (var tile in board.Tiles.Values)
         {
@@ -106,6 +119,14 @@ public partial class BoardView : Node3D
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 Visible = false,
             };
+            // A darker rim around the disk, so a highlight reads on any terrain color.
+            highlight.AddChild(new MeshInstance3D
+            {
+                Name = "Rim",
+                Mesh = _rimMesh,
+                Position = new Vector3(0, 0.021f, 0),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
             AddChild(highlight);
             _highlights[tile.Hex] = highlight;
         }
@@ -113,14 +134,8 @@ public partial class BoardView : Node3D
         _hover = new MeshInstance3D
         {
             Name = "HoverOutline",
-            Mesh = HexRing(HexSize * 0.84f, HexSize * 0.95f),
-            MaterialOverride = new StandardMaterial3D
-            {
-                AlbedoColor = VisualCatalog.HoverOutline,
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-                RenderPriority = 2,
-            },
+            Mesh = _hoverMesh,
+            MaterialOverride = _hoverMaterial,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Visible = false,
         };
@@ -130,10 +145,12 @@ public partial class BoardView : Node3D
     public void Highlight(IEnumerable<Hex> hexes, Color color)
     {
         var material = HighlightMaterial(color);
+        var rim = RimMaterial(color);
         foreach (var h in hexes)
         {
             if (!_highlights.TryGetValue(h, out var m)) continue;
             m.MaterialOverride = material;
+            m.GetChild<MeshInstance3D>(0).MaterialOverride = rim;
             m.Visible = true;
         }
     }
@@ -179,7 +196,7 @@ public partial class BoardView : Node3D
         float alpha = color.A;
         // Higher ground is a little lighter, and each hex is nudged lighter or darker so the grid doesn't look flat.
         float jitter = (bucket - (TintBuckets - 1) / 2f) * 0.025f;
-        color = color.Lightened(height * 0.05f);
+        color = color.Lightened(height * 0.035f);
         color = jitter >= 0 ? color.Lightened(jitter) : color.Darkened(-jitter);
         color.A = alpha;
         m = terrain == Terrain.Water
@@ -211,6 +228,24 @@ public partial class BoardView : Node3D
 
     private StandardMaterial3D WaterBedMaterial() =>
         _waterBed ??= new StandardMaterial3D { AlbedoColor = VisualCatalog.WaterBed, Roughness = 1f };
+
+    /// <summary>The rim of a highlight: its color, darkened and nearly opaque.</summary>
+    private StandardMaterial3D RimMaterial(Color color)
+    {
+        if (_rimMaterials.TryGetValue(color, out var m)) return m;
+        var rim = color.Darkened(0.45f);
+        rim.A = 0.95f;
+        m = new StandardMaterial3D
+        {
+            AlbedoColor = rim,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            RenderPriority = 1,
+        };
+        _rimMaterials[color] = m;
+        return m;
+    }
 
     private StandardMaterial3D HighlightMaterial(Color color)
     {

@@ -25,10 +25,12 @@ public static class WorldDressing
             Sky = new Sky { SkyMaterial = sky },
             AmbientLightSource = Environment.AmbientSource.Sky,
             AmbientLightSkyContribution = 1f,
-            AmbientLightEnergy = 0.4f,
+            AmbientLightEnergy = 0.3f,
             ReflectedLightSource = Environment.ReflectionSource.Sky,
-            TonemapMode = Environment.ToneMapper.Filmic,
-            TonemapExposure = 1.05f,
+            TonemapMode = Environment.ToneMapper.Agx,
+            TonemapExposure = 1.0f,
+            AdjustmentEnabled = true,
+            AdjustmentSaturation = 1.15f,
         };
         parent.AddChild(new WorldEnvironment { Name = "WorldEnvironment", Environment = env });
 
@@ -39,7 +41,7 @@ public static class WorldDressing
             Name = "Sun",
             RotationDegrees = new Vector3(-48f, -40f, 0f),
             LightColor = new Color(1f, 0.95f, 0.86f),
-            LightEnergy = 1.4f,
+            LightEnergy = 1.25f,
             ShadowEnabled = true,
             ShadowBias = 0.03f,
             ShadowNormalBias = 1f,
@@ -49,17 +51,24 @@ public static class WorldDressing
 
         // The table: far larger than the board, so it fills the view behind it from any camera angle.
         float size = Mathf.Max(boardRadius * 12f, 200f);
+        // Wood grain: smooth, low-frequency noise run through a banded ramp draws contour lines like growth rings,
+        // and the UV scale below stretches them along X into long grain lines.
+        var dark = VisualCatalog.TableWood.Darkened(0.18f);
+        var light = VisualCatalog.TableWood.Lightened(0.08f);
+        var bands = new float[9];
+        var colors = new Color[9];
+        for (int i = 0; i < bands.Length; i++)
+        {
+            bands[i] = i / 8f;
+            colors[i] = i % 2 == 0 ? dark : light;
+        }
         var grain = new NoiseTexture2D
         {
-            Width = 512,
-            Height = 512,
+            Width = 1024,
+            Height = 1024,
             Seamless = true,
-            Noise = new FastNoiseLite { NoiseType = FastNoiseLite.NoiseTypeEnum.Perlin, Frequency = 0.02f },
-            ColorRamp = new Gradient
-            {
-                Offsets = new[] { 0f, 1f },
-                Colors = new[] { VisualCatalog.TableWood.Darkened(0.25f), VisualCatalog.TableWood.Lightened(0.12f) },
-            },
+            Noise = new FastNoiseLite { NoiseType = FastNoiseLite.NoiseTypeEnum.Perlin, Frequency = 0.006f, FractalOctaves = 2 },
+            ColorRamp = new Gradient { Offsets = bands, Colors = colors },
         };
         parent.AddChild(new MeshInstance3D
         {
@@ -72,7 +81,7 @@ public static class WorldDressing
                 AlbedoTexture = grain,
                 Roughness = 0.75f,
                 // Stretched along X for a wood-grain look, repeated across the table.
-                Uv1Scale = new Vector3(size / 24f, size / 5f, 1f),
+                Uv1Scale = new Vector3(size / 60f, size / 12f, 1f),
             },
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });

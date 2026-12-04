@@ -37,6 +37,11 @@ public partial class GameController : Node
     private int _gameId;
     private bool _dressed; // the sky, sun and table exist
     private bool _mouseInWindow = true;
+    // The last hover pick and what it was computed from (see HoveredHex).
+    private Vector2 _hoverMouse;
+    private Transform3D _hoverView;
+    private GameState? _hoverState;
+    private Hex? _hoverHex;
     // The last match's armies (for Restart and Rematch) and the human's last draft (for Main menu).
     private Dictionary<string, Army>? _armies;
     private IReadOnlyList<string> _humanCards = Array.Empty<string>();
@@ -525,13 +530,21 @@ public partial class GameController : Node
     /// </summary>
     private Hex? HoveredHex()
     {
-        if (!_mouseInWindow || State is null || _flow.Current != Screen.Match || _hud.Attack.IsOpen) return null;
+        if (_dev.Autoplay || !_mouseInWindow || State is null || _flow.Current != Screen.Match || _hud.Attack.IsOpen) return null;
         var viewport = GetViewport();
         if (viewport.GuiGetHoveredControl() is not null) return null;
         var mouse = viewport.GetMousePosition();
         if (!viewport.GetVisibleRect().HasPoint(mouse)) return null;
-        if (Pick(mouse) is not { } hit) return null;
-        return FigureView.FigureOf(hit) is int id && State.Figures.TryGetValue(id, out var f) ? f.Hex : BoardView.HexOf(hit);
+        // The ray pick only reruns when the cursor, the camera or the game state has changed.
+        var view = _camera.Camera.GlobalTransform;
+        if (mouse != _hoverMouse || view != _hoverView || !ReferenceEquals(State, _hoverState))
+        {
+            (_hoverMouse, _hoverView, _hoverState) = (mouse, view, State);
+            var hit = Pick(mouse);
+            _hoverHex = hit is null ? null
+                : FigureView.FigureOf(hit) is int id && State.Figures.TryGetValue(id, out var f) ? f.Hex : BoardView.HexOf(hit);
+        }
+        return _hoverHex;
     }
 
     private Node? Pick(Vector2 screen)

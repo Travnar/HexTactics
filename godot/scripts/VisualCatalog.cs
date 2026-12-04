@@ -12,9 +12,9 @@ public static class VisualCatalog
     /// <summary>The color of a column's top cap: green grass, grey rock, translucent blue water (alpha is its opacity).</summary>
     public static Color TerrainTop(Terrain terrain) => terrain switch
     {
-        Terrain.Rock => new Color(0.50f, 0.49f, 0.47f),
+        Terrain.Rock => new Color(0.42f, 0.41f, 0.40f),
         Terrain.Water => new Color(0.18f, 0.42f, 0.66f, 0.75f),
-        _ => new Color(0.33f, 0.52f, 0.24f),
+        _ => new Color(0.27f, 0.49f, 0.17f),
     };
 
     /// <summary>The color of a column's sides: earth under grass and water, darker stone under rock.</summary>
@@ -75,7 +75,7 @@ public static class VisualCatalog
     public static readonly Color ModelWood = new(0.46f, 0.31f, 0.18f);
     public static readonly Color ModelSkin = new(0.86f, 0.68f, 0.54f);
 
-    public static readonly Color MoveHighlight = new(0.3f, 0.6f, 1f, 0.55f);
+    public static readonly Color MoveHighlight = new(0.35f, 0.55f, 1f, 0.6f);
     /// <summary>The path of the previewed move: a brighter blue than <see cref="MoveHighlight"/>.</summary>
     public static readonly Color PathHighlight = new(0.55f, 0.85f, 1f, 0.85f);
     public static readonly Color AttackHighlight = new(1f, 0.25f, 0.2f, 0.6f);

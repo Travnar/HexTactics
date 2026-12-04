@@ -23,7 +23,7 @@ public partial class CameraRig : Node3D
     private bool _titleView;
 
     private const float DefaultYaw = 0f, DefaultPitch = -50f, DefaultDistance = 22f;
-    private const float TitleDistance = 36f, TitleHOffset = -4f;
+    private const float TitleDistance = 36f, TitleHOffset = -9f;
     private float _yaw = DefaultYaw;
     private float _pitch = DefaultPitch;
     private float _distance = DefaultDistance;
