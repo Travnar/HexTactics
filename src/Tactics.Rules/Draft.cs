@@ -1,0 +1,34 @@
+namespace Tactics.Rules;
+
+/// <summary>Pure queries for drafting an army of unit cards under a point budget.</summary>
+public static class Draft
+{
+    /// <summary>Total points of the given cards. Every id must be a known card.</summary>
+    public static int Cost(IReadOnlyDictionary<string, UnitCard> cards, IReadOnlyList<string> cardIds) =>
+        cardIds.Sum(id => cards[id].Points);
+
+    /// <summary>Total figures the given cards put on the board. Every id must be a known card.</summary>
+    public static int Figures(IReadOnlyDictionary<string, UnitCard> cards, IReadOnlyList<string> cardIds) =>
+        cardIds.Sum(id => cards[id].FigureCount);
+
+    /// <summary>Null when the army is legal; otherwise the first reason it is not.</summary>
+    public static string? Validate(IReadOnlyDictionary<string, UnitCard> cards, IReadOnlyList<string> cardIds, int budget, int zoneSize)
+    {
+        if (cardIds.Count == 0)
+            return "Pick at least one unit.";
+        foreach (var id in cardIds)
+            if (!cards.ContainsKey(id))
+                return $"Unknown card '{id}'.";
+        var seen = new HashSet<string>();
+        foreach (var id in cardIds)
+            if (!seen.Add(id))
+                return $"Card '{id}' is picked more than once.";
+        int cost = Cost(cards, cardIds);
+        if (cost > budget)
+            return $"Army costs {cost}, budget is {budget}.";
+        int figures = Figures(cards, cardIds);
+        if (figures > zoneSize)
+            return $"Army has {figures} figures; the start zone holds {zoneSize}.";
+        return null;
+    }
+}

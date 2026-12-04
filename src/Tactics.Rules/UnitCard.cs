@@ -6,6 +6,6 @@ public enum UnitKind { Hero, Squad }
 public sealed record UnitCard(
     string Id, string Name, string Faction, UnitKind Kind, int FigureCount,
     int Life, int Move, int Range, int Attack, int Defense, int Climb,
-    string AbilityId, string AbilityName, string AbilityText, string VisualId);
+    string AbilityId, string AbilityName, string AbilityText, string VisualId, int Points);
 
 public sealed record Army(string Id, string Name, IReadOnlyList<string> CardIds);
