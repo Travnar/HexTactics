@@ -6,8 +6,8 @@ using Tactics.Rules;
 namespace Tactics.Game;
 
 /// <summary>
-/// SPIKE: figures and terrain pieces from free CC0 model packs (KayKit Adventurers, Kenney Nature Kit) under
-/// res://assets/free. Each builder returns the same record the primitive builders do, so the rest of the view is unchanged.
+/// Figures and terrain pieces from free CC0 model packs (KayKit Adventurers, Kenney Nature Kit) under
+/// res://assets/free (see CREDITS.md). Kept by Travis on 2026-12-04 in place of the primitive models. Each builder returns the same record the primitive builders do, so the rest of the view is unchanged.
 /// Pass --models=primitive to see the primitive models instead. Returns null for anything without a model, which falls
 /// back to the primitive builder.
 /// </summary>
@@ -24,7 +24,7 @@ public static class SceneModels
     {
         ["warden_halveth"] = ("Knight.glb", "sword_1handed.gltf", "shield_badge.gltf"),
         ["chainspeaker_orra"] = ("Mage.glb", "staff.gltf", null),
-        ["gaol_sentinels"] = ("Knight.glb", "sword_1handed.gltf", "shield_round.gltf"),
+        ["gaol_sentinels"] = ("Rogue.glb", "sword_1handed.gltf", "shield_round.gltf"),
         ["kesh_brokenchain"] = ("Barbarian.glb", "axe_2handed.gltf", null),
         ["vell_thornwise"] = ("Rogue_Hooded.glb", "dagger.gltf", "dagger.gltf"),
         ["ashmark_skirmishers"] = ("Ranger.glb", null, "bow_withString.gltf"),
@@ -32,18 +32,20 @@ public static class SceneModels
 
     private static readonly Dictionary<string, PackedScene> Scenes = new();
     private static AnimationLibrary? _animations;
+    private const string IdleClip = "Idle_A", WalkClip = "Walking_A", HitClip = "Hit_A", DeathClip = "Death_A";
 
     private static PackedScene Scene(string path) =>
         Scenes.TryGetValue(path, out var s) ? s : Scenes[path] = GD.Load<PackedScene>(path);
 
-    public static FigureModel? BuildFigure(string visualId, UnitKind kind, Color owner)
+    public static FigureModel? BuildFigure(string visualId, UnitKind kind, Color owner, Color faction)
     {
         if (!Enabled || !Figures.TryGetValue(visualId, out var spec)) return null;
         bool hero = kind == UnitKind.Hero;
         float targetHeight = hero ? 1.15f : 0.85f, radius = hero ? 0.38f : 0.27f;
 
         var root = new Node3D { Name = "Model" };
-        var body = new Node3D { Name = FigureModels.BodyName };
+        // Not named FigureModels.BodyName: the idle animation already breathes, so FigureView doesn't bob it.
+        var body = new Node3D { Name = "Character" };
         root.AddChild(body);
         var character = Scene(Kay + spec.Body).Instantiate<Node3D>();
         body.AddChild(character);
@@ -57,10 +59,8 @@ public static class SceneModels
         character.AddChild(player);
         player.RootNode = new NodePath("..");
         player.AddAnimationLibrary("", _animations ??= LoadAnimations());
-        var idle = player.GetAnimation("Idle_A");
-        idle.LoopMode = Animation.LoopModeEnum.Linear;
-        float start = (float)(GD.Randf() * idle.Length);
-        player.Ready += () => { player.Play("Idle_A"); player.Seek(start, true); };
+        float start = (float)(GD.Randf() * player.GetAnimation(IdleClip).Length);
+        player.Ready += () => { player.Play(IdleClip); player.Seek(start, true); };
 
         // KayKit characters are about 2.4 tall at rest; scale to the board's miniature size.
         float scale = targetHeight / 2.4f;
@@ -68,9 +68,9 @@ public static class SceneModels
         character.Position = new Vector3(0, BaseHeight, 0);
 
         var materials = new List<StandardMaterial3D>();
-        OwnMaterials(character, materials);
+        OwnMaterials(character, materials, faction);
         AddBase(root, radius, owner, materials);
-        return new FigureModel(root, BaseHeight + targetHeight, radius, materials);
+        return new FigureModel(root, BaseHeight + targetHeight, radius, materials, new Animator(player));
     }
 
     private static void Attach(Skeleton3D skeleton, string bone, string? item)
@@ -81,17 +81,57 @@ public static class SceneModels
         slot.AddChild(Scene(Kay + item).Instantiate<Node3D>());
     }
 
+    /// <summary>
+    /// The clips the view uses, from the two shared KayKit rigs (same bone names as every character): idle, hit and
+    /// death from General, walking from MovementBasic. Idle and walk loop.
+    /// </summary>
     private static AnimationLibrary LoadAnimations()
     {
-        var rig = Scene(Kay + "Rig_Medium_General.glb").Instantiate();
-        var source = rig.FindChildren("*", nameof(AnimationPlayer)).OfType<AnimationPlayer>().First();
-        var library = (AnimationLibrary)source.GetAnimationLibrary("").Duplicate(true);
-        rig.Free();
+        var library = new AnimationLibrary();
+        foreach (var (file, clips) in new[]
+        {
+            ("Rig_Medium_General.glb", new[] { IdleClip, HitClip, DeathClip }),
+            ("Rig_Medium_MovementBasic.glb", new[] { WalkClip }),
+        })
+        {
+            var rig = Scene(Kay + file).Instantiate();
+            var source = rig.FindChildren("*", nameof(AnimationPlayer)).OfType<AnimationPlayer>().First();
+            foreach (var clip in clips)
+            {
+                var anim = (Animation)source.GetAnimation(clip).Duplicate(true);
+                if (clip is IdleClip or WalkClip) anim.LoopMode = Animation.LoopModeEnum.Linear;
+                library.AddAnimation(clip, anim);
+            }
+            rig.Free();
+        }
         return library;
     }
 
-    /// <summary>Gives each mesh surface its own copy of its material (so a flash tints this figure only) and collects them.</summary>
-    private static void OwnMaterials(Node node, List<StandardMaterial3D> materials)
+    /// <summary>Plays the KayKit clips, at the game speed. A hit plays once and goes back to idle; death holds its last frame.</summary>
+    private sealed class Animator(AnimationPlayer player) : IFigureAnimator
+    {
+        public float DeathSeconds => Pacing.Scaled((float)player.GetAnimation(DeathClip).Length * 0.8f);
+
+        public void Play(FigureAnim anim)
+        {
+            if (!GodotObject.IsInstanceValid(player) || !player.IsInsideTree()) return;
+            player.SpeedScale = 1f / Pacing.Scaled(1f);
+            player.ClearQueue();
+            switch (anim)
+            {
+                case FigureAnim.Idle: player.Play(IdleClip, 0.15); break;
+                case FigureAnim.Walk: player.Play(WalkClip, 0.1); break;
+                case FigureAnim.Hit: player.Play(HitClip, 0.05); player.Queue(IdleClip); break;
+                case FigureAnim.Death: player.Play(DeathClip, 0.05); break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gives each mesh surface its own copy of its material (so a flash tints this figure only) and collects them.
+    /// Capes are tinted with the faction color, so the two sides read apart beyond their bases.
+    /// </summary>
+    private static void OwnMaterials(Node node, List<StandardMaterial3D> materials, Color faction)
     {
         foreach (var mesh in node.FindChildren("*", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>())
         {
@@ -99,6 +139,7 @@ public static class SceneModels
             {
                 if (mesh.GetActiveMaterial(s) is not StandardMaterial3D source) continue;
                 var copy = (StandardMaterial3D)source.Duplicate();
+                if (mesh.Name.ToString().EndsWith("_Cape")) copy.AlbedoColor = faction;
                 mesh.SetSurfaceOverrideMaterial(s, copy);
                 materials.Add(copy);
             }

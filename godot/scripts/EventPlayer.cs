@@ -161,7 +161,8 @@ public partial class EventPlayer : Node
             case FigureMoved m when FigureLookup(m.FigureId) is { } fig && m.Path.Count > 0:
             {
                 // One hop per hex, turning to face each hop.
-                var tween = NewTween(Next);
+                fig.Animate(FigureAnim.Walk);
+                var tween = NewTween(() => { fig.Animate(FigureAnim.Idle); Next(); });
                 var from = fig.Position;
                 foreach (var h in m.Path)
                 {
@@ -326,6 +327,7 @@ public partial class EventPlayer : Node
         if (FigureLookup(w.FigureId) is { } fig)
         {
             fig.Flash(VisualCatalog.WoundColor);
+            fig.Animate(FigureAnim.Hit);
             TrackEffect(FloatingText.Spawn(Effects, TextAbove(fig), $"-{w.Wounds}", VisualCatalog.WoundColor));
         }
         After(Pacing.WoundFlash);
@@ -355,7 +357,13 @@ public partial class EventPlayer : Node
         // Turn to the one who struck it, so it falls backward, away from them.
         if (_lastHit is { } hit && hit.FigureId == fig.FigureId) fig.FaceToward(hit.From, leanToCamera: false);
         var tween = NewTween(() => { fig.Visible = false; Next(); });
-        if (fig.Model is { } model)
+        if (fig.Animated)
+        {
+            // The model falls by its own death animation, then sinks.
+            fig.Animate(FigureAnim.Death);
+            tween.TweenInterval(fig.DeathSeconds);
+        }
+        else if (fig.Model is { } model)
             tween.TweenProperty(model, "rotation:x", -Mathf.DegToRad(ToppleDegrees), Pacing.Topple)
                 .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
         tween.TweenProperty(fig, "position:y", fig.Position.Y - SinkDepth, Pacing.Topple)

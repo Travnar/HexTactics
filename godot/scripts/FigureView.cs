@@ -41,6 +41,16 @@ public partial class FigureView : Node3D
     private StandardMaterial3D _activeMaterial = null!;
     private Color _ownerColor;
     private Tween? _flash;
+    private IFigureAnimator? _animator;
+
+    /// <summary>True when the model has its own animations (walk, hit, death), so playback doesn't topple it whole.</summary>
+    public bool Animated => _animator is not null;
+
+    /// <summary>Plays one of the model's own animations; does nothing for a model without them.</summary>
+    public void Animate(FigureAnim anim) => _animator?.Play(anim);
+
+    /// <summary>How long the model's death animation takes, or 0 without one.</summary>
+    public float DeathSeconds => _animator?.DeathSeconds ?? 0f;
 
     public static FigureView Create(Figure figure, UnitCard card, int seat)
     {
@@ -69,6 +79,7 @@ public partial class FigureView : Node3D
             view._materials = model.Materials;
             view._baseColors = model.Materials.Select(m => m.AlbedoColor).ToArray();
             view._bob = model.Root.GetNodeOrNull<Node3D>(FigureModels.BodyName);
+            view._animator = model.Animator;
         }
 
         var pick = new StaticBody3D();
@@ -189,6 +200,7 @@ public partial class FigureView : Node3D
     public void Upright()
     {
         if (_model is not null) _model.Rotation = new Vector3(0, _model.Rotation.Y, 0);
+        _animator?.Play(FigureAnim.Idle);
     }
 
     /// <summary>Shows the order markers on this figure above its name, such as "I · III". Empty text hides them.</summary>

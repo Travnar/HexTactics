@@ -7,9 +7,21 @@ namespace Tactics.Game;
 /// <summary>
 /// A built figure model. <see cref="Height"/> is the top of the model (for the name label and order markers) and
 /// <see cref="Radius"/> its footprint (for picking and the selection rings). <see cref="Materials"/> are every material
-/// the model uses, so a flash can tint them all.
+/// the model uses, so a flash can tint them all. <see cref="Animator"/> plays the model's own animations, if it has any.
 /// </summary>
-public sealed record FigureModel(Node3D Root, float Height, float Radius, IReadOnlyList<StandardMaterial3D> Materials);
+public sealed record FigureModel(Node3D Root, float Height, float Radius, IReadOnlyList<StandardMaterial3D> Materials,
+    IFigureAnimator? Animator = null);
+
+/// <summary>The moments event playback can show with a model's own animations.</summary>
+public enum FigureAnim { Idle, Walk, Hit, Death }
+
+/// <summary>Plays a model's own animations. Primitive models have none, and are moved whole instead.</summary>
+public interface IFigureAnimator
+{
+    void Play(FigureAnim anim);
+    /// <summary>How long <see cref="FigureAnim.Death"/> takes at the current game speed.</summary>
+    float DeathSeconds { get; }
+}
 
 /// <summary>
 /// Low-poly tabletop miniatures built from primitive meshes, one builder per visual id. Every model stands on a base disc

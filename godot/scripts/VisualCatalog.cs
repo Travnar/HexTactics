@@ -110,7 +110,7 @@ public static class VisualCatalog
     /// body in the faction's color. An unknown visual id gets the generic hero or squad figure.
     /// </summary>
     public static FigureModel BuildFigure(UnitCard card, int seat) =>
-        SceneModels.BuildFigure(card.VisualId, card.Kind, PlayerColor(seat)) ?? FigureModels.Build(card.VisualId, card.Kind, PlayerColor(seat), FactionColor(card.Faction));
+        SceneModels.BuildFigure(card.VisualId, card.Kind, PlayerColor(seat), FactionColor(card.Faction)) ?? FigureModels.Build(card.VisualId, card.Kind, PlayerColor(seat), FactionColor(card.Faction));
 
     /// <summary>
     /// Added to a figure's (unit) direction to the board center to choose its facing: a lean toward the default camera
