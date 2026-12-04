@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace Tactics.Game;
 
@@ -36,6 +37,12 @@ public sealed record DevOptions
     public int? CameraFocus { get; init; }
     public float CameraFocusDistance { get; init; } = 7f;
 
+    /// <summary>The rules event type names --screenshot-event accepts.</summary>
+    private static readonly HashSet<string> EventNames = typeof(Tactics.Rules.GameEvent).Assembly.GetTypes()
+        .Where(t => t.IsSubclassOf(typeof(Tactics.Rules.GameEvent)) && !t.IsAbstract)
+        .Select(t => t.Name)
+        .ToHashSet();
+
     public static DevOptions Parse(IEnumerable<string> args)
     {
         var options = new DevOptions();
@@ -48,7 +55,12 @@ public sealed record DevOptions
             else if (arg.StartsWith("--speed=")) options = options with { Speed = double.Parse(arg["--speed=".Length..], CultureInfo.InvariantCulture) };
             else if (arg.StartsWith("--screenshot-screen=") && Enum.TryParse<Screen>(arg["--screenshot-screen=".Length..], true, out var screen))
                 options = options with { ScreenshotScreen = screen };
-            else if (arg.StartsWith("--screenshot-event=")) options = options with { ScreenshotEvent = arg["--screenshot-event=".Length..] };
+            else if (arg.StartsWith("--screenshot-event="))
+            {
+                string name = arg["--screenshot-event=".Length..];
+                if (EventNames.Contains(name)) options = options with { ScreenshotEvent = name };
+                else Godot.GD.PrintErr($"Unknown --screenshot-event '{name}', ignored. Choose one of: {string.Join(", ", EventNames.Order())}.");
+            }
             else if (arg.StartsWith("--open=")) options = options with { Open = arg["--open=".Length..] };
             else if (arg.StartsWith("--pause-at-frame=")) options = options with { PauseAtFrame = int.Parse(arg["--pause-at-frame=".Length..]) };
             else if (arg.StartsWith("--start-at-frame=")) options = options with { StartAtFrame = int.Parse(arg["--start-at-frame=".Length..]) };

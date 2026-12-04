@@ -188,9 +188,6 @@ public partial class FigureView : Node3D
         _activeRing.Visible = false;
     }
 
-    /// <summary>Whether this figure can still be clicked or hovered (false once it is destroyed).</summary>
-    public bool Pickable => !_pickShape.Disabled;
-
     /// <summary>Clears any topple from the model, keeping the way it faces.</summary>
     public void Upright()
     {

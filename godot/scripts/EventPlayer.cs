@@ -209,9 +209,9 @@ public partial class EventPlayer : Node
                         })));
                 return;
             }
-            case FigureWounded:
-                // The flash and "-N" already played with the attack or strike that caused it (ShowHit), once per hit.
-                break;
+            case FigureWounded w:
+                ShowWound(w);
+                return;
             case FigureDestroyed x when FigureLookup(x.FigureId) is { } fig:
             {
                 Hud.Log($"[color=#ff7060]{FigureName(x.FigureId)} is destroyed.[/color]");
@@ -275,17 +275,14 @@ public partial class EventPlayer : Node
         tween.TweenProperty(attacker, "position", home, Pacing.Lunge).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.InOut);
     }
 
-    /// <summary>A small glowing shot arcs from the attacker's chest to the target's.</summary>
+    /// <summary>A small bright orange shot arcs from the attacker's chest to the target's.</summary>
     private void Shoot(FigureView attacker, FigureView target, int distance, Action then)
     {
-        _shotMesh ??= new SphereMesh { Radius = 0.11f, Height = 0.22f, RadialSegments = 12, Rings = 6 };
+        _shotMesh ??= new SphereMesh { Radius = 0.14f, Height = 0.28f, RadialSegments = 12, Rings = 6 };
         _shotMaterial ??= new StandardMaterial3D
         {
-            AlbedoColor = new Color(1f, 0.85f, 0.45f),
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            EmissionEnabled = true,
-            Emission = new Color(1f, 0.7f, 0.3f),
-            EmissionEnergyMultiplier = 3f,
+            AlbedoColor = new Color(1f, 0.6f, 0.2f),
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, // full-bright whatever the light
         };
         var shot = new MeshInstance3D
         {
@@ -294,7 +291,6 @@ public partial class EventPlayer : Node
             MaterialOverride = _shotMaterial,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
-        shot.AddChild(new OmniLight3D { LightColor = new Color(1f, 0.75f, 0.4f), LightEnergy = 1.5f, OmniRange = 1.2f, ShadowEnabled = false });
         var start = attacker.Position + Vector3.Up * (attacker.Height * 0.7f);
         var end = target.Position + Vector3.Up * (target.Height * 0.55f);
         shot.Position = start;
@@ -305,24 +301,30 @@ public partial class EventPlayer : Node
         tween.TweenMethod(Callable.From<float>(t => shot.Position = Arc(start, end, arc, t)), 0f, 1f, Pacing.Projectile);
     }
 
-    /// <summary>After the dice: the hit figure flashes red and shows "-N", or shows "Blocked"; then the next step.</summary>
+    /// <summary>
+    /// After the dice. A miss shows "Blocked" over the target, then waits a moment; a hit goes straight on to the
+    /// <see cref="FigureWounded"/> that always follows it, which shows the wounds actually dealt (see <see cref="ShowWound"/>).
+    /// So every attack or strike floats exactly one text.
+    /// </summary>
     private void ShowHit(FigureView? target, int wounds)
     {
-        if (target is not null)
+        if (wounds > 0) { Next(); return; }
+        if (target is not null) TrackEffect(FloatingText.Spawn(Effects, TextAbove(target), "Blocked", BlockedColor));
+        After(Pacing.WoundFlash);
+    }
+
+    /// <summary>The wounded figure flashes red and "-N" (the wounds dealt, capped at its remaining life) rises from it.</summary>
+    private void ShowWound(FigureWounded w)
+    {
+        if (FigureLookup(w.FigureId) is { } fig)
         {
-            var at = target.Position + Vector3.Up * (target.Height + 0.45f);
-            if (wounds > 0)
-            {
-                target.Flash(WoundColor);
-                TrackEffect(FloatingText.Spawn(Effects, at, $"-{wounds}", WoundColor));
-            }
-            else
-            {
-                TrackEffect(FloatingText.Spawn(Effects, at, "Blocked", BlockedColor));
-            }
+            fig.Flash(WoundColor);
+            TrackEffect(FloatingText.Spawn(Effects, TextAbove(fig), $"-{w.Wounds}", WoundColor));
         }
         After(Pacing.WoundFlash);
     }
+
+    private static Vector3 TextAbove(FigureView fig) => fig.Position + Vector3.Up * (fig.Height + 0.45f);
 
     /// <summary>A destroyed figure stops being pickable, topples about 80 degrees, sinks below its hex's top and is hidden.</summary>
     private void Topple(FigureView fig)

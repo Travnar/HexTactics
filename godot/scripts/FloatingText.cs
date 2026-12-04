@@ -7,6 +7,10 @@ public static class FloatingText
 {
     /// <summary>How far the text rises while it fades, in world units.</summary>
     private const float Rise = 0.8f;
+    /// <summary>The share of <see cref="Pacing.FloatText"/> the text holds full color before fading.</summary>
+    private const float HoldShare = 0.4f;
+    /// <summary>The share of <see cref="Pacing.FloatText"/> it spends fading out, after the hold.</summary>
+    private const float FadeShare = 1f - HoldShare;
 
     /// <summary>
     /// Adds the text under <paramref name="parent"/> at <paramref name="at"/> and returns it; it frees itself when it has
@@ -34,8 +38,8 @@ public static class FloatingText
         tween.TweenProperty(label, "position:y", at.Y + Rise, Pacing.FloatText)
             .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
         // Hold full color for the first part, then fade out.
-        tween.TweenProperty(label, "modulate:a", 0f, Pacing.FloatText * 0.6f).SetDelay(Pacing.FloatText * 0.4f);
-        tween.TweenProperty(label, "outline_modulate:a", 0f, Pacing.FloatText * 0.6f).SetDelay(Pacing.FloatText * 0.4f);
+        tween.TweenProperty(label, "modulate:a", 0f, Pacing.FloatText * FadeShare).SetDelay(Pacing.FloatText * HoldShare);
+        tween.TweenProperty(label, "outline_modulate:a", 0f, Pacing.FloatText * FadeShare).SetDelay(Pacing.FloatText * HoldShare);
         tween.Chain().TweenCallback(Callable.From(label.QueueFree));
         return label;
     }
