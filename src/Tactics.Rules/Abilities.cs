@@ -46,7 +46,7 @@ public static class Abilities
 
     /// <summary>
     /// Where Drag Down pulls the target: the open neighbor of the target's hex that is closest to the attacker
-    /// (and strictly closer than the target is now). Ties break by lower (Q, R). Null if none or not applicable.
+    /// (and strictly closer than the target is now); a hex holding a feature is never open. Ties break by lower (Q, R). Null if none or not applicable.
     /// </summary>
     public static Hex? DragDownDestination(GameState s, Figure attacker, Figure target)
     {
@@ -54,18 +54,19 @@ public static class Abilities
         if (card.AbilityId != DragDown || card.Range <= 1) return null;
         int now = target.Hex.DistanceTo(attacker.Hex);
         var best = target.Hex.Neighbors()
-            .Where(n => s.Board.Tiles.ContainsKey(n) && s.FigureAt(n) is null && n.DistanceTo(attacker.Hex) < now)
+            .Where(n => s.Board.TryGetTile(n, out var t) && t.Feature == Feature.None && s.FigureAt(n) is null && n.DistanceTo(attacker.Hex) < now)
             .OrderBy(n => n.DistanceTo(attacker.Hex)).ThenBy(n => n.Q).ThenBy(n => n.R)
             .Cast<Hex?>()
             .FirstOrDefault();
         return best;
     }
 
-    /// <summary>Runs after an attack that wounded a target that survived.</summary>
+    /// <summary>Runs after an attack that wounded a target that survived. A pull onto lava burns the target.</summary>
     internal static GameState AfterWoundingAttack(GameState s, Figure attacker, Figure target, List<GameEvent> events)
     {
         if (DragDownDestination(s, attacker, target) is not { } to) return s;
         events.Add(new FigurePulled(target.Id, target.Hex, to));
-        return s with { Figures = s.Figures.SetItem(target.Id, target with { Hex = to }) };
+        s = s with { Figures = s.Figures.SetItem(target.Id, target with { Hex = to }) };
+        return GameRules.BurnIfOnLava(s, target.Id, events);
     }
 }

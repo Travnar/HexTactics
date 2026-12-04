@@ -24,7 +24,10 @@ public static class Combat
         return mods;
     }
 
-    /// <summary>Where each defense die comes from: base, then higher ground, then the defender's ability bonus.</summary>
+    /// <summary>
+    /// Where each defense die comes from: base, then higher ground, then the defender's ability bonus, then ice
+    /// underfoot (negative). <see cref="DefenseDice"/> is their sum, never below 0.
+    /// </summary>
     public static IReadOnlyList<DiceModifier> DefenseModifiers(GameState s, Figure attacker, Figure defender)
     {
         var card = s.CardOf(defender);
@@ -32,6 +35,8 @@ public static class Combat
         if (s.HeightAt(defender.Hex) > s.HeightAt(attacker.Hex)) mods.Add(new(ModifierKind.HigherGround, Constants.HeightBonusDice));
         int bonus = Abilities.DefenseBonus(s, attacker, defender);
         if (bonus > 0) mods.Add(new(ModifierKind.Ability, bonus, card.AbilityName));
+        if (s.Board.TryGetTile(defender.Hex, out var tile) && tile.Terrain == Terrain.Ice)
+            mods.Add(new(ModifierKind.Terrain, -Constants.IceDefensePenalty));
         return mods;
     }
 
@@ -39,7 +44,7 @@ public static class Combat
         AttackModifiers(s, attacker, target).Sum(m => m.Dice);
 
     public static int DefenseDice(GameState s, Figure attacker, Figure defender) =>
-        DefenseModifiers(s, attacker, defender).Sum(m => m.Dice);
+        Math.Max(0, DefenseModifiers(s, attacker, defender).Sum(m => m.Dice));
 
     public static int Wounds(int blades, int shields) => Math.Max(0, blades - shields);
 }

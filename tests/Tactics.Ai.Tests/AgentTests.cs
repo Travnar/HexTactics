@@ -86,6 +86,43 @@ public class AgentTests
         Assert.Fail("agent never attacked");
     }
 
+    /// <summary>A flat 14x10 ground map loaded from JSON, with lava on the listed hexes.</summary>
+    private static Board LavaMap(params Hex[] lava)
+    {
+        string Grid(Func<int, int, char> at) =>
+            "[" + string.Join(",", Enumerable.Range(0, 10).Select(r =>
+                "\"" + new string(Enumerable.Range(0, 14).Select(c => at(c, r)).ToArray()) + "\"")) + "]";
+        string Zone(int row) => "[" + string.Join(",", Enumerable.Range(0, 14).Select(c => $"[{c},{row}]")) + "]";
+        return BoardLoader.FromJson(
+            $$"""{ "name": "Lava", "heights": {{Grid((_, _) => '0')}}, "terrain": {{Grid((c, r) => lava.Contains(Hex.FromOffsetOddR(c, r)) ? 'L' : 'G')}}, "startZones": [{{Zone(0)}}, {{Zone(9)}}] }""");
+    }
+
+    [Fact]
+    public void Agent_AvoidsEndingOnLava_WhenEqualAlternative()
+    {
+        GameState Setup(Board board)
+        {
+            var s = TwoPlayer(1, board);
+            AllOrders(ref s, Three("warden_halveth"), Three("kesh_brokenchain"));
+            EndUntilActive(ref s, P(0));
+            return s.Only(1, 6).Place(1, 2, 5).Place(6, 5, 5);
+        }
+        var kesh = Hex.FromOffsetOddR(5, 5);
+
+        // on plain ground Halveth closes to a hex next to Kesh; several such hexes score the same
+        var plain = Setup(LavaMap());
+        var first = Assert.IsType<MoveFigure>(new GreedyAgent(1).Decide(PlayerView.For(plain, P(0)), P(0)));
+        Assert.Equal(1, first.Destination.DistanceTo(kesh));
+
+        // make exactly that hex lava: the agent picks an otherwise-equal ground hex instead
+        var lava = Setup(LavaMap(first.Destination));
+        var second = Assert.IsType<MoveFigure>(new GreedyAgent(1).Decide(PlayerView.For(lava, P(0)), P(0)));
+        Assert.NotEqual(first.Destination, second.Destination);
+        Assert.Equal(Terrain.Ground, lava.Board.Tiles[second.Destination].Terrain);
+        Assert.Equal(1, second.Destination.DistanceTo(kesh));
+        Assert.Equal(second.UseLeap, first.UseLeap);
+    }
+
     [Fact]
     public void Agent_AssignsOwnLivingUnits()
     {

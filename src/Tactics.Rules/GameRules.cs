@@ -210,7 +210,18 @@ public static class GameRules
             at = step;
         }
         if (segment.Count > 0) events.Add(new FigureMoved(fig.Id, segment));
-        return (s, null);
+        return (BurnIfOnLava(s, fig.Id, events), null);
+    }
+
+    /// <summary>
+    /// Wounds a living figure that stands on lava (after a move ends there, or after a pull). Emits
+    /// <see cref="TerrainWounded"/> and then the usual wound, destroyed, elimination and game-end events.
+    /// </summary>
+    internal static GameState BurnIfOnLava(GameState s, int figureId, List<GameEvent> events)
+    {
+        if (s.Phase == Phase.GameOver || !s.Figures.TryGetValue(figureId, out var f) || !Movement.IsLava(s, f.Hex)) return s;
+        events.Add(new TerrainWounded(figureId, Terrain.Lava));
+        return ApplyWounds(s, figureId, Constants.LavaWounds, events);
     }
 
     // ---------- attacks ----------

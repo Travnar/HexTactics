@@ -24,6 +24,9 @@ public sealed record FigureDestroyed(int FigureId) : GameEvent;
 
 public sealed record FigurePulled(int FigureId, Hex From, Hex To) : GameEvent;
 
+/// <summary>The figure was hurt by the ground it stands on (lava). The wound itself follows as <see cref="FigureWounded"/>.</summary>
+public sealed record TerrainWounded(int FigureId, Terrain Terrain) : GameEvent;
+
 public sealed record PlayerEliminated(PlayerId Player) : GameEvent;
 
 public sealed record RoundEnded(int Round) : GameEvent;

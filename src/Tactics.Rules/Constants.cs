@@ -7,6 +7,10 @@ public static class Constants
     public const int OrdersPerRound = 3;
     public const int HeightBonusDice = 1;
     public const int DisengageDice = 1;
+    /// <summary>Wounds a figure takes when it ends a move on lava or is pulled onto it.</summary>
+    public const int LavaWounds = 1;
+    /// <summary>Defense dice a figure standing on ice loses.</summary>
+    public const int IceDefensePenalty = 1;
     public const int InitiativeDieSides = 20;
     public const int MinPlayers = 2;
     public const int MaxPlayers = 8;

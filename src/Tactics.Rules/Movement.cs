@@ -4,11 +4,18 @@ public static class Movement
 {
     public static int StepCost(int fromHeight, int toHeight) => 1 + Math.Max(0, toHeight - fromHeight);
 
-    /// <summary>Whether a figure may take one step (ignoring move points). A leap step ignores the Climb limit.</summary>
+    /// <summary>Whether the hex is lava: a figure that ends a move there, or is pulled there, is wounded.</summary>
+    public static bool IsLava(GameState s, Hex h) => s.Board.TryGetTile(h, out var t) && t.Terrain == Terrain.Lava;
+
+    /// <summary>
+    /// Whether a figure may take one step (ignoring move points). A leap step ignores the Climb limit.
+    /// A hex holding a feature can never be entered.
+    /// </summary>
     public static bool CanStep(GameState s, Figure f, Hex from, Hex to, bool leapStep)
     {
         if (from.DistanceTo(to) != 1) return false;
         if (!s.Board.TryGetTile(to, out var tile)) return false;
+        if (tile.Feature != Feature.None) return false; // trees, boulders and mountain peaks fill their hex
         var occupant = s.FigureAt(to);
         if (occupant is not null && occupant.Id != f.Id && s.AreEnemies(s.OwnerOf(occupant), s.OwnerOf(f))) return false;
         int gain = tile.Height - s.HeightAt(from);
@@ -107,7 +114,7 @@ public static class Movement
             at = step;
         }
         if (useLeap) cost -= steepest; // the one leap step ignores climb cost; it is always the steepest
-        return new MovePreview(figureId, destination, useLeap, path, cost, strikers);
+        return new MovePreview(figureId, destination, useLeap, path, cost, strikers, IsLava(s, destination));
     }
 
     private static bool Better(Node a, int aStrikes, Node b, int bStrikes)
@@ -120,8 +127,11 @@ public static class Movement
     private readonly record struct Node(Hex Hex, bool LeapUsed, int Cost);
 }
 
-/// <summary>The outcome of a move before it is committed (see <see cref="Movement.Preview"/>).</summary>
-public sealed record MovePreview(int FigureId, Hex Destination, bool UseLeap, IReadOnlyList<Hex> Path, int Cost, IReadOnlyList<int> Strikers);
+/// <summary>
+/// The outcome of a move before it is committed (see <see cref="Movement.Preview"/>). <see cref="EndsOnLava"/> means
+/// the figure takes <see cref="Constants.LavaWounds"/> on arrival, if it survives any disengage strikes.
+/// </summary>
+public sealed record MovePreview(int FigureId, Hex Destination, bool UseLeap, IReadOnlyList<Hex> Path, int Cost, IReadOnlyList<int> Strikers, bool EndsOnLava);
 
 public static class Disengage
 {

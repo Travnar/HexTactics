@@ -16,6 +16,18 @@ internal static class Evaluation
         return e + KillBonus * kill;
     }
 
+    /// <summary>
+    /// What ending a move on <paramref name="dest"/> costs the figure through the ground itself: on lava, one certain
+    /// wound (capped at its remaining life), plus <see cref="KillBonus"/> when that wound destroys it, the same
+    /// weighting <see cref="AttackScore"/> gives a kill. Works for any path, with or without Leap.
+    /// </summary>
+    public static double TerrainLoss(GameState s, Figure f, Hex dest)
+    {
+        if (!Movement.IsLava(s, dest)) return 0;
+        int life = RemainingLife(s, f);
+        return Math.Min(Constants.LavaWounds, life) + (Constants.LavaWounds >= life ? KillBonus : 0);
+    }
+
     public static IEnumerable<Figure> Enemies(GameState s, PlayerId me) =>
         s.Figures.Values.Where(f => s.AreEnemies(s.OwnerOf(f), me));
 
@@ -38,7 +50,8 @@ internal static class Evaluation
             var ec = s.CardOf(e);
             if (e.Hex.DistanceTo(f.Hex) > ec.Move + ec.Range) continue;
             int atk = ec.Attack + (s.HeightAt(e.Hex) > s.HeightAt(f.Hex) ? Constants.HeightBonusDice : 0);
-            int def = card.Defense + (s.HeightAt(f.Hex) > s.HeightAt(e.Hex) ? Constants.HeightBonusDice : 0);
+            int def = card.Defense + (s.HeightAt(f.Hex) > s.HeightAt(e.Hex) ? Constants.HeightBonusDice : 0)
+                - (s.Board.TryGetTile(f.Hex, out var t) && t.Terrain == Terrain.Ice ? Constants.IceDefensePenalty : 0);
             threat += Odds.Against(atk, def, life).Expected;
         }
         return threat;
