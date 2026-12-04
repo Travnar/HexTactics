@@ -1,0 +1,80 @@
+using System;
+using System.Linq;
+using System.Text;
+using Tactics.Game.UI;
+using Tactics.Rules;
+
+namespace Tactics.Game;
+
+/// <summary>
+/// How players, units and figures are named in the log, on panels, on the turn strip and in turn banners. The human
+/// seat is "You" unless the computer plays every seat (--autoplay).
+/// </summary>
+public sealed class MatchNaming
+{
+    private readonly Func<GameState> _state;
+    private readonly PlayerId _human;
+    private readonly bool _autoplay;
+
+    public MatchNaming(Func<GameState> state, PlayerId human, bool autoplay)
+    {
+        _state = state;
+        _human = human;
+        _autoplay = autoplay;
+    }
+
+    private GameState State => _state();
+
+    public bool IsYou(PlayerId p) => p == _human && !_autoplay;
+
+    /// <summary>A figure's name in the log and on panels: its unit's name, with "your" on yours.</summary>
+    public string FigureName(int id)
+    {
+        foreach (var u in State.Units.Values)
+            if (u.FigureIds.Contains(id))
+                return IsYou(u.Owner) ? $"your {State.Cards[u.CardId].Name}" : UnitName(u.Id);
+        return $"#{id}";
+    }
+
+    /// <summary>
+    /// A unit's card name, with its owner in front ("Your Kesh Brokenchain", "P2 Kesh Brokenchain") when more than one
+    /// player fields that card, so "Kesh strikes Kesh" can't happen. Plain otherwise.
+    /// </summary>
+    public string UnitName(string unitId)
+    {
+        if (!State.Units.TryGetValue(unitId, out var unit)) return unitId;
+        string name = State.Cards[unit.CardId].Name;
+        if (State.Units.Values.Count(u => u.CardId == unit.CardId) < 2) return name;
+        return IsYou(unit.Owner) ? $"Your {name}" : $"{PlayerTag(unit.Owner)} {name}";
+    }
+
+    public string PlayerName(PlayerId p) => IsYou(p) ? "You" : $"Player {p.Index + 1} (AI)";
+
+    /// <summary>The short player name on the turn strip and in front of shared unit names: "You" or "P2".</summary>
+    public string PlayerTag(PlayerId p) => IsYou(p) ? "You" : $"P{p.Index + 1}";
+
+    public string WhoseTurn(PlayerId p) => IsYou(p) ? "Your turn" : $"{PlayerName(p)}'s turn";
+
+    public string TurnBannerText(TurnStarted t)
+    {
+        string who = IsYou(t.Player) ? "Your turn" : PlayerName(t.Player);
+        return $"{who} — Order {Hud.Numeral(t.OrderIndex)}: {UnitName(t.UnitId)}";
+    }
+
+    /// <summary>The result screen's title: "Draw", "Victory" or "Defeat" (or "Team N wins" under --autoplay).</summary>
+    public string ResultTitle()
+    {
+        if (State.IsDraw) return "Draw";
+        if (_autoplay) return $"Team {State.WinningTeam!.Value.Index + 1} wins";
+        return State.WinningTeam == State.TeamOf(_human) ? "Victory" : "Defeat";
+    }
+
+    /// <summary>The result screen's detail: the round the match ended in and each player's remaining life.</summary>
+    public string ResultDetail(int round)
+    {
+        var detail = new StringBuilder($"Ended in round {round} of {Constants.MaxRounds}.\n");
+        foreach (var slot in State.Players)
+            detail.Append($"[color=#{Ui.Hex(VisualCatalog.PlayerColor(slot.Id.Index))}]■[/color] {PlayerName(slot.Id)}: life {State.RemainingLife(slot.Id)}\n");
+        return detail.ToString().TrimEnd();
+    }
+}

@@ -23,6 +23,19 @@ public partial class ScreenshotCapture : Node
 
     public override void _Ready() => ProcessMode = ProcessModeEnum.Always;
 
+    /// <summary>Adds a capture for the --screenshot options to <paramref name="parent"/>, watching the events <paramref name="player"/> plays.</summary>
+    public static void Attach(Node parent, DevOptions dev, AppFlow flow, EventPlayer player)
+    {
+        var capture = new ScreenshotCapture
+        {
+            Name = "ScreenshotCapture", Path = dev.ScreenshotPath ?? "", Frames = dev.ScreenshotFrames, WaitFor = dev.ScreenshotScreen,
+            Flow = flow, WaitForEvent = dev.ScreenshotEvent,
+        };
+        parent.AddChild(capture);
+        var observed = player.Observed;
+        player.Observed = e => { observed?.Invoke(e); capture.OnEventPlayed(e); };
+    }
+
     public override void _Process(double delta)
     {
         if (Frames <= 0) return;
