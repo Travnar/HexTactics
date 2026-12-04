@@ -1,0 +1,188 @@
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Tactics.Rules;
+
+namespace Tactics.Game;
+
+/// <summary>
+/// SPIKE: figures and terrain pieces from free CC0 model packs (KayKit Adventurers, Kenney Nature Kit) under
+/// res://assets/free. Each builder returns the same record the primitive builders do, so the rest of the view is unchanged.
+/// Pass --models=primitive to see the primitive models instead. Returns null for anything without a model, which falls
+/// back to the primitive builder.
+/// </summary>
+public static class SceneModels
+{
+    private const string Kay = "res://assets/free/kaykit/";
+    private const string Ken = "res://assets/free/kenney/";
+    private const float BaseHeight = 0.065f;
+
+    public static readonly bool Enabled = !OS.GetCmdlineUserArgs().Contains("--models=primitive");
+
+    /// <summary>Character, right-hand item, left-hand item, and whether it is drawn as a hero (taller, wider base).</summary>
+    private static readonly Dictionary<string, (string Body, string? Right, string? Left)> Figures = new()
+    {
+        ["warden_halveth"] = ("Knight.glb", "sword_1handed.gltf", "shield_badge.gltf"),
+        ["chainspeaker_orra"] = ("Mage.glb", "staff.gltf", null),
+        ["gaol_sentinels"] = ("Knight.glb", "sword_1handed.gltf", "shield_round.gltf"),
+        ["kesh_brokenchain"] = ("Barbarian.glb", "axe_2handed.gltf", null),
+        ["vell_thornwise"] = ("Rogue_Hooded.glb", "dagger.gltf", "dagger.gltf"),
+        ["ashmark_skirmishers"] = ("Ranger.glb", null, "bow_withString.gltf"),
+    };
+
+    private static readonly Dictionary<string, PackedScene> Scenes = new();
+    private static AnimationLibrary? _animations;
+
+    private static PackedScene Scene(string path) =>
+        Scenes.TryGetValue(path, out var s) ? s : Scenes[path] = GD.Load<PackedScene>(path);
+
+    public static FigureModel? BuildFigure(string visualId, UnitKind kind, Color owner)
+    {
+        if (!Enabled || !Figures.TryGetValue(visualId, out var spec)) return null;
+        bool hero = kind == UnitKind.Hero;
+        float targetHeight = hero ? 1.15f : 0.85f, radius = hero ? 0.38f : 0.27f;
+
+        var root = new Node3D { Name = "Model" };
+        var body = new Node3D { Name = FigureModels.BodyName };
+        root.AddChild(body);
+        var character = Scene(Kay + spec.Body).Instantiate<Node3D>();
+        body.AddChild(character);
+
+        var skeleton = character.FindChildren("*", nameof(Skeleton3D)).OfType<Skeleton3D>().First();
+        Attach(skeleton, "handslot.r", spec.Right);
+        Attach(skeleton, "handslot.l", spec.Left);
+
+        // Idle pose from the shared animation rig (same bone names), so figures don't stand in a T-pose.
+        var player = new AnimationPlayer { Name = "Anim" };
+        character.AddChild(player);
+        player.RootNode = new NodePath("..");
+        player.AddAnimationLibrary("", _animations ??= LoadAnimations());
+        var idle = player.GetAnimation("Idle_A");
+        idle.LoopMode = Animation.LoopModeEnum.Linear;
+        float start = (float)(GD.Randf() * idle.Length);
+        player.Ready += () => { player.Play("Idle_A"); player.Seek(start, true); };
+
+        // KayKit characters are about 2.4 tall at rest; scale to the board's miniature size.
+        float scale = targetHeight / 2.4f;
+        character.Scale = Vector3.One * scale;
+        character.Position = new Vector3(0, BaseHeight, 0);
+
+        var materials = new List<StandardMaterial3D>();
+        OwnMaterials(character, materials);
+        AddBase(root, radius, owner, materials);
+        return new FigureModel(root, BaseHeight + targetHeight, radius, materials);
+    }
+
+    private static void Attach(Skeleton3D skeleton, string bone, string? item)
+    {
+        if (item is null) return;
+        var slot = new BoneAttachment3D { BoneName = bone };
+        skeleton.AddChild(slot);
+        slot.AddChild(Scene(Kay + item).Instantiate<Node3D>());
+    }
+
+    private static AnimationLibrary LoadAnimations()
+    {
+        var rig = Scene(Kay + "Rig_Medium_General.glb").Instantiate();
+        var source = rig.FindChildren("*", nameof(AnimationPlayer)).OfType<AnimationPlayer>().First();
+        var library = (AnimationLibrary)source.GetAnimationLibrary("").Duplicate(true);
+        rig.Free();
+        return library;
+    }
+
+    /// <summary>Gives each mesh surface its own copy of its material (so a flash tints this figure only) and collects them.</summary>
+    private static void OwnMaterials(Node node, List<StandardMaterial3D> materials)
+    {
+        foreach (var mesh in node.FindChildren("*", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>())
+        {
+            for (int s = 0; s < mesh.GetSurfaceOverrideMaterialCount(); s++)
+            {
+                if (mesh.GetActiveMaterial(s) is not StandardMaterial3D source) continue;
+                var copy = (StandardMaterial3D)source.Duplicate();
+                mesh.SetSurfaceOverrideMaterial(s, copy);
+                materials.Add(copy);
+            }
+        }
+    }
+
+    private static void AddBase(Node3D root, float radius, Color owner, List<StandardMaterial3D> materials)
+    {
+        var rim = new StandardMaterial3D { AlbedoColor = owner.Darkened(0.55f), Roughness = 0.8f };
+        var top = new StandardMaterial3D { AlbedoColor = owner, Roughness = 0.8f };
+        materials.Add(rim);
+        materials.Add(top);
+        root.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = radius, BottomRadius = radius + 0.02f, Height = BaseHeight, RadialSegments = 24, Rings = 1 },
+            MaterialOverride = rim, Position = new Vector3(0, BaseHeight / 2f, 0),
+        });
+        root.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = radius - 0.04f, BottomRadius = radius - 0.04f, Height = 0.01f, RadialSegments = 24, Rings = 1 },
+            MaterialOverride = top, Position = new Vector3(0, BaseHeight + 0.004f, 0),
+        });
+    }
+
+    // ---------- terrain pieces ----------
+
+    private static readonly string[] Trees = { "tree_pineTallA_detailed", "tree_pineTallB_detailed", "tree_pineDefaultA", "tree_pineRoundC" };
+    private static readonly string[] Rocks = { "rock_largeA", "rock_largeB", "rock_largeC", "stone_largeA" };
+    private static readonly string[] Spires = { "rock_tallA", "rock_tallB", "rock_tallC", "rock_tallE" };
+
+    public static FeatureModel? BuildFeature(Feature feature, uint hash)
+    {
+        if (!Enabled) return null;
+        return feature switch
+        {
+            Feature.Tree => Piece(Trees, hash, height: 1.7f, radius: 0.5f, Recolor(VisualCatalog.BoulderStone, VisualCatalog.TreeNeedles)),
+            Feature.Boulder => Piece(Rocks, hash, height: 0.6f, radius: 0.6f, Recolor(VisualCatalog.BoulderStone, VisualCatalog.TerrainTop(Terrain.Ground)), fitWidth: true),
+            Feature.Mountain => Piece(Spires, hash, height: 2.8f, radius: 0.7f, Recolor(VisualCatalog.MountainStone, VisualCatalog.MountainSnow), fitWidth: true),
+            _ => null,
+        };
+    }
+
+    /// <summary>One model picked by hash, turned by hash, scaled so its height (or, for squat pieces, its width) fits.</summary>
+    private static FeatureModel Piece(string[] names, uint hash, float height, float radius,
+        System.Func<string, Color> palette, bool fitWidth = false)
+    {
+        var model = Scene(Ken + names[hash % names.Length] + ".glb").Instantiate<Node3D>();
+        foreach (var mesh in model.FindChildren("*", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>())
+            for (int s = 0; s < mesh.GetSurfaceOverrideMaterialCount(); s++)
+                if (mesh.GetActiveMaterial(s) is StandardMaterial3D source)
+                    mesh.SetSurfaceOverrideMaterial(s, PieceMaterial(palette(source.ResourceName)));
+        var aabb = Bounds(model);
+        float byHeight = height / Mathf.Max(aabb.Size.Y, 0.01f);
+        float byWidth = 2f * radius / Mathf.Max(Mathf.Max(aabb.Size.X, aabb.Size.Z), 0.01f);
+        float scale = fitWidth ? Mathf.Min(byHeight, byWidth) : byHeight;
+        var root = new Node3D { Rotation = new Vector3(0, ((hash >> 8) & 0xFF) / 255f * Mathf.Tau, 0) };
+        model.Scale = Vector3.One * scale;
+        model.Position = new Vector3(-aabb.GetCenter().X * scale, -aabb.Position.Y * scale, -aabb.GetCenter().Z * scale);
+        root.AddChild(model);
+        return new FeatureModel(root, aabb.Size.Y * scale, radius);
+    }
+
+    /// <summary>
+    /// Kenney's own palette (teal leaves, sandy rock) clashes with the board, so pieces are recolored by material name:
+    /// bark → trunk, leaves and grass caps → the given cap color, every rock surface → the given stone color.
+    /// </summary>
+    private static System.Func<string, Color> Recolor(Color stone, Color cap) => name =>
+        name.StartsWith("wood") ? VisualCatalog.TreeTrunk
+        : name.StartsWith("leaf") || name == "grass" ? cap
+        : stone;
+
+    private static readonly Dictionary<Color, StandardMaterial3D> PieceMaterials = new();
+
+    private static StandardMaterial3D PieceMaterial(Color color) =>
+        PieceMaterials.TryGetValue(color, out var m) ? m : PieceMaterials[color] = new StandardMaterial3D { AlbedoColor = color, Roughness = 0.85f };
+
+    private static Aabb Bounds(Node3D model)
+    {
+        Aabb? box = null;
+        foreach (var mesh in model.FindChildren("*", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>())
+        {
+            var local = mesh.Transform * mesh.GetAabb();
+            box = box is { } b ? b.Merge(local) : local;
+        }
+        return box ?? new Aabb(Vector3.Zero, Vector3.One);
+    }
+}

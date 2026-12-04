@@ -20,7 +20,7 @@ public static class FeatureModels
     private static readonly Dictionary<(Color, float), StandardMaterial3D> MaterialCache = new();
 
     /// <summary>The piece for a hex's feature, or null for none. <paramref name="hash"/> picks its stable variation.</summary>
-    public static FeatureModel? Build(Feature feature, uint hash) => feature switch
+    public static FeatureModel? Build(Feature feature, uint hash) => SceneModels.BuildFeature(feature, hash) ?? feature switch
     {
         Feature.Tree => Tree(hash),
         Feature.Boulder => Boulders(hash),
