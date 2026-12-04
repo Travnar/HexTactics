@@ -42,9 +42,6 @@ public partial class FigureView : Node3D
     private Color _ownerColor;
     private Tween? _flash;
 
-    public bool Selected => _selectedRing.Visible;
-    public bool Active => _activeRing.Visible;
-
     public static FigureView Create(Figure figure, UnitCard card, int seat)
     {
         var view = new FigureView { FigureId = figure.Id, Name = $"Figure{figure.Id}" };

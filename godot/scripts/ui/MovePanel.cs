@@ -26,7 +26,7 @@ public partial class MovePanel : Control
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         row.AddThemeConstantOverride("separation", 12);
         _leap = new CheckButton { Text = "Use Leap" };
-        _leap.Toggled += on => LeapToggled?.Invoke(on);
+        _leap.Toggled += on => { SoundBank.Play(Sfx.Click); LeapToggled?.Invoke(on); };
         _move = Ui.Button("Move", () => { if (Visible && !_move.Disabled) MovePressed?.Invoke(); });
         row.AddChild(_leap);
         row.AddChild(_move);

@@ -99,4 +99,21 @@ public static class VisualCatalog
     public static readonly Color MarkerColor = new(1f, 0.82f, 0.25f);
     /// <summary>The ring at the base of the selected figure.</summary>
     public static readonly Color SelectedRing = new(1f, 0.84f, 0.3f);
+
+    /// <summary>A wounded figure's flash and its floating "-N".</summary>
+    public static readonly Color WoundColor = new(1f, 0.25f, 0.2f);
+    /// <summary>The floating "Blocked" over a figure that took no wounds.</summary>
+    public static readonly Color BlockedColor = new(0.45f, 0.7f, 1f);
+    /// <summary>The small bright orange shot of a ranged attack.</summary>
+    public static readonly Color ShotColor = new(1f, 0.6f, 0.2f);
+    /// <summary>The outline around floating text, so it reads over any terrain.</summary>
+    public static readonly Color FloatingTextOutline = new(0, 0, 0, 0.85f);
+
+    /// <summary>The procedural sky: a blue zenith, a pale horizon and a dark brown ground below it.</summary>
+    public static readonly Color SkyTop = new(0.30f, 0.45f, 0.70f);
+    public static readonly Color SkyHorizon = new(0.68f, 0.72f, 0.76f);
+    public static readonly Color GroundBottom = new(0.12f, 0.10f, 0.08f);
+    public static readonly Color GroundHorizon = new(0.45f, 0.42f, 0.38f);
+    /// <summary>The sun: a slightly warm white.</summary>
+    public static readonly Color SunColor = new(1f, 0.95f, 0.86f);
 }

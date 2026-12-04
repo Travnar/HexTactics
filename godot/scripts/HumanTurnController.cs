@@ -214,7 +214,7 @@ public sealed class HumanTurnController
     }
 
     /// <summary>
-    /// The hex under the cursor (a figure counts as its hex), or null when no match is being played, the attack panel is
+    /// The hex under the cursor (a figure counts as the hex it stands over, even mid-hop), or null when no match is being played, the attack panel is
     /// up, the cursor is over the HUD or outside the window, or it isn't over the board.
     /// </summary>
     public Hex? HoveredHex()
@@ -231,7 +231,9 @@ public sealed class HumanTurnController
             (_hoverMouse, _hoverView, _hoverState) = (mouse, view, State);
             var hit = Pick(mouse);
             _hoverHex = hit is null ? null
-                : FigureView.FigureOf(hit) is int id && State.Figures.TryGetValue(id, out var f) ? f.Hex : BoardView.HexOf(hit);
+                : FigureView.FigureOf(hit) is int id && State.Figures.ContainsKey(id) && _figures.TryGetValue(id, out var figure)
+                    ? BoardView.HexAt(figure.Position)
+                    : BoardView.HexOf(hit);
         }
         return _hoverHex;
     }

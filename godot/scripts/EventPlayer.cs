@@ -48,8 +48,6 @@ public partial class EventPlayer : Node
     /// <summary>Shots and floating text still on the board.</summary>
     private readonly List<Node> _effects = new();
 
-    private static readonly Color WoundColor = new(1f, 0.25f, 0.2f);
-    private static readonly Color BlockedColor = new(0.45f, 0.7f, 1f);
     /// <summary>How far a melee lunge reaches toward its target, at most, in world units (inside the attacker's own hex).</summary>
     private const float LungeReach = 0.4f;
     /// <summary>How far a destroyed figure sinks once it has toppled: enough to put it below its hex's top.</summary>
@@ -283,7 +281,7 @@ public partial class EventPlayer : Node
         _shotMesh ??= new SphereMesh { Radius = 0.14f, Height = 0.28f, RadialSegments = 12, Rings = 6 };
         _shotMaterial ??= new StandardMaterial3D
         {
-            AlbedoColor = new Color(1f, 0.6f, 0.2f),
+            AlbedoColor = VisualCatalog.ShotColor,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, // full-bright whatever the light
         };
         var shot = new MeshInstance3D
@@ -312,7 +310,7 @@ public partial class EventPlayer : Node
     {
         if (wounds > 0) { Next(); return; }
         SoundBank.Play(Sfx.Block);
-        if (target is not null) TrackEffect(FloatingText.Spawn(Effects, TextAbove(target), "Blocked", BlockedColor));
+        if (target is not null) TrackEffect(FloatingText.Spawn(Effects, TextAbove(target), "Blocked", VisualCatalog.BlockedColor));
         After(Pacing.WoundFlash);
     }
 
@@ -322,8 +320,8 @@ public partial class EventPlayer : Node
         SoundBank.Play(Sfx.Hit);
         if (FigureLookup(w.FigureId) is { } fig)
         {
-            fig.Flash(WoundColor);
-            TrackEffect(FloatingText.Spawn(Effects, TextAbove(fig), $"-{w.Wounds}", WoundColor));
+            fig.Flash(VisualCatalog.WoundColor);
+            TrackEffect(FloatingText.Spawn(Effects, TextAbove(fig), $"-{w.Wounds}", VisualCatalog.WoundColor));
         }
         After(Pacing.WoundFlash);
     }

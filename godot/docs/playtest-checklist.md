@@ -12,10 +12,12 @@ Tick each item as you play. Note anything that feels wrong, not only bugs.
 - [ ] Load **The Ironbound** and press **Start**: the game begins with exactly your drafted units.
 - [ ] The log names the computer's army ("Computer's army: ...").
 - [ ] **Main menu**, then **Play**, returns to the draft screen with your last army still selected.
+- [ ] **Esc** on the draft screen returns to the title screen.
 - [ ] While drafting, no computer figures or life total are shown; after **Start** they appear.
 - [ ] The Chainridge map shows stacked hex columns (a central ridge, two tall outcrops, a small pond), with your blue figures on the left and red on the right.
 - [ ] Terrain types are distinct (grass over earth, grey rock, translucent water sitting lower than the land), the hex under the cursor gets a thin gold outline, and sun shadows make each height level easy to read.
-- [ ] The camera works: right-drag orbits, middle-drag or WASD pans, and the wheel zooms.
+- [ ] The camera works: right-drag orbits, middle-drag or WASD pans, and the wheel zooms. On the title and draft screens it ignores all of these.
+- [ ] After panning away, **Restart match**, **Rematch** or a new match recenters the camera on the board.
 - [ ] Each unit is recognizable by its shape alone (Halveth's tall shield, Orra's robe and ringed staff, the Sentinels' spears and kite shields, Kesh's bulk and great axe, Vell's hood and two daggers, the Skirmishers' bows and quivers), and each figure's base is in its owner's color.
 - [ ] Figures bob gently while idle, and stop bobbing while the game is paused.
 
@@ -25,12 +27,13 @@ Tick each item as you play. Note anything that feels wrong, not only bugs.
 - [ ] Click a figure with no chip picked, and the lowest free order goes on it.
 - [ ] Pick up a placed chip and move it.
 - [ ] Two or three markers can go on one unit.
+- [ ] Clicking one of your units' rows in the roster while placing orders places the order on it, as clicking its figure does.
 - [ ] Confirm stays disabled until all three are placed.
 - [ ] Each marker disappears when its order is revealed, and a marker on a unit wiped out before its turn disappears when that turn is skipped.
 
 ## Initiative and turns
 - [ ] After confirming orders, the initiative panel waits for **Roll for initiative**, shows each player's d20, then the turn order and **Begin**.
-- [ ] The roster on the left lists every unit with its life as pips per figure (hollow for wounds, struck through once destroyed) and shows your orders as soon as you place them.
+- [ ] The roster on the left lists every unit with its life as pips per figure (hollow for wounds, a dim ✕ once the figure is destroyed) and shows your orders as soon as you place them.
 - [ ] The computer's orders stay hidden in the roster until each is revealed; then the numeral appears on its unit.
 - [ ] The turn strip under the round shows this round's turns in initiative order ("You · I", "P2 · I", ...), outlines the turn being played and fades finished ones. It is hidden while orders are being assigned.
 - [ ] On your turn, clicking one of your units in the roster selects its first figure that can act; clicking any other unit shows its card.
@@ -70,6 +73,7 @@ Tick each item as you play. Note anything that feels wrong, not only bugs.
 ## Computer opponent and the end
 - [ ] The computer never stalls for more than about 1 second per action.
 - [ ] Destroyed figures topple over, sink below their hex and disappear, and can't be clicked or hovered afterwards. The game ends with Victory, Defeat or Draw (after round 12, the side with more life left wins).
+- [ ] The result screen says the round the game ended in and lists each player's remaining life.
 - [ ] The result screen's **Rematch** starts a new game with the same armies, and **Main menu** returns to the title screen.
 
 ## Pacing and rolls
@@ -88,6 +92,7 @@ Tick each item as you play. Note anything that feels wrong, not only bugs.
 
 ## Menus
 - [ ] Title buttons work: **Play**, **How to play**, **Settings** and **Quit**.
+- [ ] **Esc** closes How to play.
 - [ ] **Esc** pauses and resumes a match (it first cancels an open attack panel or unpins a move, and closes Settings before the pause menu).
 - [ ] **Restart match** mid-attack (while dice are revealing or the computer is mid-turn) starts a clean game with the same armies.
 - [ ] **Main menu** returns to the title screen.
@@ -97,8 +102,9 @@ Tick each item as you play. Note anything that feels wrong, not only bugs.
 ## Sound
 - [ ] Buttons click, in menus too (title, draft, pause menu, settings, result screen), including while paused.
 - [ ] Dice rattle: one rattle per die as the dice tray (and the initiative roll) reveals them.
-- [ ] Each hop of a move makes a soft step; hits thump with the red "-N", "Blocked" makes a light tink, and a destroyed figure's topple rumbles.
-- [ ] Each turn's banner opens with a soft two-note chime; the result screen plays a rising phrase for Victory (or a win in a computer-only game) and a falling one for Defeat.
+- [ ] Each hop of a move makes a soft step; hits thump with the red "-N", "Blocked" makes a light tink, and a destroyed figure's topple rumbles. Steps, hits and topples are still audible on laptop speakers.
+- [ ] Turning **Use Leap** on or off clicks.
+- [ ] Each turn's banner opens with a soft two-note chime; the result screen plays a rising phrase for Victory (or a win in a computer-only game), a falling one for Defeat, and nothing for a Draw.
 - [ ] Nothing but button clicks plays while the game is paused.
 - [ ] The volume slider works: moving it changes the volume at once (a click plays when you let go), and the level is kept after a relaunch.
 - [ ] Mute silences everything, at once, and stays muted after a relaunch.

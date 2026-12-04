@@ -11,13 +11,14 @@ namespace Tactics.Game;
 /// --screenshot=path.png --frames=N (save a screenshot after N frames and quit; with --frames=0, F12 saves one),
 /// --screenshot-screen=title|draft|match|paused|result (count the screenshot frames only once that screen is up),
 /// --screenshot-event=AttackResolved|FigureMoved|FigureDestroyed|... (count them only once a rules event of that type plays),
-/// --open=settings|howto|draft (open that panel over the title screen, or go on to the draft screen), --pause-at-frame=N (open the pause menu at frame N of a
-/// match), --restart-at-frame=N (choose Restart match at frame N of a match) and --start-at-frame=N (start the match
+/// --open=settings|howto|draft (open that panel over the title screen, or go on to the draft screen), --pause-at-frame=N
+/// (open the pause menu at frame N, counted from app start, if a match is up; ignored under --autoplay),
+/// --restart-at-frame=N (choose Restart match at frame N, counted from app start, once a match is up) and --start-at-frame=N (start the match
 /// with the drafted army after N frames on the title screen), --camera-focus=<figureId> (start a match with the camera
 /// close on that figure) and --camera-distance=N (how close, default 7), --players=N (with --autoplay: an N-seat
 /// free-for-all on the map's start zones, 2 to Constants.MaxPlayers), --dump-sfx=<dir> (write every sound effect to
 /// that directory as a .wav file and quit).
-/// Both --autoplay and --start skip the title screen.
+/// Both --autoplay and --start skip the title screen; --start is ignored under --autoplay, which drafts every army.
 /// </summary>
 public sealed record DevOptions
 {
@@ -81,6 +82,14 @@ public sealed record DevOptions
             else if (arg.StartsWith("--dump-sfx=")) options = options with { DumpSfx = arg["--dump-sfx=".Length..] };
             else if (arg.StartsWith("--restart-at-frame=")) options = options with { RestartAtFrame = int.Parse(arg["--restart-at-frame=".Length..]) };
         }
+        if (options.Autoplay && options.PauseAtFrame > 0)
+        {
+            // Under --autoplay nobody could resume, so the run would stay paused forever.
+            Godot.GD.PrintErr("--pause-at-frame can't be used with --autoplay (nobody could resume); ignored.");
+            options = options with { PauseAtFrame = 0 };
+        }
+        if (options.Autoplay && options.StartArmy is not null)
+            Godot.GD.PrintErr($"Warning: --start={options.StartArmy} is ignored under --autoplay: the computer drafts every army.");
         return options;
     }
 }

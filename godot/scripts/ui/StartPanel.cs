@@ -24,14 +24,13 @@ public partial class StartPanel : Control
         Draft.StartRequested += ids => StartRequested?.Invoke(ids);
         box.AddChild(Draft);
         var footer = new HBoxContainer();
-        var hint = Ui.Label("Right-drag: orbit   Middle-drag or WASD: pan   Wheel: zoom", 13);
+        var hint = Ui.Label("In a match, right-drag orbits the camera, middle-drag or WASD pans and the wheel zooms.", 13);
         hint.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         hint.VerticalAlignment = VerticalAlignment.Center;
         footer.AddChild(hint);
         footer.AddChild(Ui.Button("Back", () => BackPressed?.Invoke()));
         box.AddChild(footer);
         // Centered on whatever size the screen is; the panel is tall, so it isn't placed by a fixed offset.
-        // Only the panel itself takes the mouse, so the camera still works around it.
         MouseFilter = MouseFilterEnum.Ignore;
         var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
         center.SetAnchorsPreset(LayoutPreset.FullRect);

@@ -87,6 +87,7 @@ public partial class GameController : Node
         _flow.Changed += screen =>
         {
             _camera.TitleView = screen == Screen.Title;
+            _camera.InputEnabled = screen is not (Screen.Title or Screen.Draft);
             if (screen != Screen.Match) _board.SetHover(null); // _Process stops while paused, so clear it here
             _figuresRoot.Visible = screen != Screen.Title; // an empty board behind the title menu
         };
@@ -247,7 +248,7 @@ public partial class GameController : Node
             WorldDressing.Build(world, _board.BoardCenter, _board.BoardRadius);
             _dressed = true;
         }
-        _camera.Position = _board.BoardCenter;
+        _camera.SetHome(_board.BoardCenter);
         if (screen == Screen.Match) _camera.ResetView(); // a new match (Start, Restart, Rematch) starts from the default view
         _preview = screen is Screen.Title or Screen.Draft;
         SpawnFigures();
@@ -305,7 +306,7 @@ public partial class GameController : Node
                 ShowActiveRings(t.UnitId);
                 _hud.Turns.ShowTurn(t.Player, t.OrderIndex);
                 _hud.Roster.ShowTurn(t.Player, t.OrderIndex, t.UnitId, playing: true);
-                _hud.ShowTurnStatus(State.Round, $"{_naming.WhoseTurn(t.Player)}: Order {Hud.Numeral(t.OrderIndex)}, {_naming.UnitName(t.UnitId)}");
+                _hud.ShowTurnStatus(State.Round, $"{_naming.WhoseTurn(t.Player)}: Order {Hud.Numeral(t.OrderIndex)}, {_naming.CardName(t.UnitId)}");
                 break;
             case TurnSkipped t:
                 _hud.Turns.ShowTurn(t.Player, t.OrderIndex);
@@ -320,7 +321,7 @@ public partial class GameController : Node
     /// </summary>
     private void RefreshPanels()
     {
-        _hud.UpdateStatus(State, _naming.WhoseTurn, _naming.UnitName);
+        _hud.UpdateStatus(State, _naming.WhoseTurn, _naming.CardName);
         _hud.Turns.Refresh(State, _naming.PlayerTag);
         if (_preview) _hud.Roster.Clear();
         else RefreshRoster();
@@ -427,7 +428,7 @@ public partial class GameController : Node
     {
         if (_flow.Current == Screen.Result) return;
         string title = _naming.ResultTitle();
-        SoundBank.Play(title == "Defeat" ? Sfx.Defeat : Sfx.Victory);
+        if (!State.IsDraw) SoundBank.Play(title == "Defeat" ? Sfx.Defeat : Sfx.Victory);
         int round = Math.Min(State.Round, Constants.MaxRounds);
         _hud.SetMessage("");
         _hud.GameOver.SetResult(title, _naming.ResultDetail(round));

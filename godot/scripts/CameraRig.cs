@@ -22,6 +22,12 @@ public partial class CameraRig : Node3D
     }
     private bool _titleView;
 
+    /// <summary>Whether the player can orbit, pan and zoom. Off on the title and draft screens.</summary>
+    public bool InputEnabled { get; set; } = true;
+
+    /// <summary>Where <see cref="ResetView"/> centers the view: the board's center.</summary>
+    private Vector3 _home;
+
     private const float DefaultYaw = 0f, DefaultPitch = -50f, DefaultDistance = 22f;
     private const float TitleDistance = 36f, TitleHOffset = -9f;
     /// <summary>In a match the board sits a little right of center, clear of the status and roster column on the left.</summary>
@@ -46,6 +52,7 @@ public partial class CameraRig : Node3D
             _yaw += Pacing.TitleOrbitDegreesPerSecond * (float)delta;
             Apply();
         }
+        if (!InputEnabled) return;
         var move = Vector3.Zero;
         if (Input.IsKeyPressed(Key.W)) move.Z -= 1;
         if (Input.IsKeyPressed(Key.S)) move.Z += 1;
@@ -56,6 +63,7 @@ public partial class CameraRig : Node3D
 
     public override void _UnhandledInput(InputEvent e)
     {
+        if (!InputEnabled) return;
         switch (e)
         {
             case InputEventMouseMotion m when (m.ButtonMask & MouseButtonMask.Right) != 0:
@@ -77,9 +85,17 @@ public partial class CameraRig : Node3D
         }
     }
 
-    /// <summary>Back to the starting yaw, pitch and distance (or the title view's, while it's on).</summary>
+    /// <summary>Sets the point <see cref="ResetView"/> returns to, and moves there now.</summary>
+    public void SetHome(Vector3 center)
+    {
+        _home = center;
+        Position = center;
+    }
+
+    /// <summary>Back to the board's center and the starting yaw, pitch and distance (or the title view's, while it's on).</summary>
     public void ResetView()
     {
+        Position = _home;
         _yaw = DefaultYaw;
         _pitch = DefaultPitch;
         _distance = _titleView ? TitleDistance : DefaultDistance;

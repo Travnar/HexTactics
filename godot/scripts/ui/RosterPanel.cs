@@ -9,7 +9,7 @@ namespace Tactics.Game.UI;
 
 /// <summary>
 /// Every player's units, one section per player in seat order: each unit's life as pips per figure (filled for life
-/// left, hollow for wounds, struck through once the figure is destroyed) and its orders. Your own orders all show
+/// left, hollow for wounds, a dim ✕ once the figure is destroyed) and its orders. Your own orders all show
 /// (gold until played); other players' orders show only once revealed, read through <see cref="PlayerView.For"/>.
 /// The order being played is bold and underlined, played orders are faded. Scrolls when taller than the room left above
 /// the unit card. Clicking a unit raises <see cref="UnitClicked"/>; GameController decides what that does.
@@ -212,13 +212,13 @@ public partial class RosterPanel : PanelContainer
         return r;
     }
 
-    /// <summary>One group of pips per figure: filled for life left, hollow for wounds, all struck through if destroyed.</summary>
+    /// <summary>One group of pips per figure: filled for life left, hollow for wounds, a single dim ✕ if destroyed.</summary>
     private static string Pips(GameState s, Unit unit, UnitCard card)
     {
         string full = Ui.Hex(UiTheme.TextColor), lost = Ui.Hex(UiTheme.DisabledTextColor);
         var groups = unit.FigureIds.Select(id => s.Figures.TryGetValue(id, out var f)
             ? $"[color=#{full}]{new string('●', card.Life - f.Wounds)}[/color][color=#{lost}]{new string('○', f.Wounds)}[/color]"
-            : $"[s][color=#{lost}]{new string('○', card.Life)}[/color][/s]");
+            : $"[color=#{lost}]✕[/color]");
         return string.Join(" ", groups);
     }
 

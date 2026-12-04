@@ -28,7 +28,7 @@ public static class SoundBank
     private static readonly List<AudioStreamPlayer> Pool = new();
     private static int _next;
     /// <summary>
-    /// Headless runs (the smoke test) have only Godot's dummy audio driver: nothing can be heard, and a sound still
+    /// Headless runs (the smoke test), and any run on Godot's dummy audio driver, can't be heard, and a sound still
     /// playing when the run quits is reported as leaked at exit. So they play nothing.
     /// </summary>
     private static bool _silent;
@@ -41,7 +41,7 @@ public static class SoundBank
                 Streams[s] = ToStream(Synthesize(s));
         Pool.Clear();
         _next = 0;
-        _silent = DisplayServer.GetName() == "headless";
+        _silent = DisplayServer.GetName() == "headless" || AudioServer.GetDriverName() == "Dummy";
         var host = new Node { Name = "SoundBank", ProcessMode = Node.ProcessModeEnum.Always };
         // Static references would outlive the engine and be reported as leaks at exit, so let go of everything here.
         host.TreeExiting += Release;
@@ -143,7 +143,7 @@ public static class SoundBank
         return b;
     }
 
-    /// <summary>A soft footfall: a low sine thud and a little muffled noise.</summary>
+    /// <summary>A soft footfall: a low sine thud and a little muffled noise, with a light tap on top.</summary>
     private static float[] Step()
     {
         var rng = new Random(101);
@@ -157,6 +157,7 @@ public static class SoundBank
             lp += 0.12f * ((float)(rng.NextDouble() * 2 - 1) - lp);
             b[i] = (float)Math.Sin(phase) * MathF.Exp(-t * 45) + 0.8f * lp * MathF.Exp(-t * 60);
         }
+        AddTransient(b, 1200f, 0.35f);
         return b;
     }
 
@@ -186,7 +187,7 @@ public static class SoundBank
         return b;
     }
 
-    /// <summary>A low thump: a falling sine with a burst of muffled noise.</summary>
+    /// <summary>A low thump: a falling sine with a burst of muffled noise, with a sharp knock on top.</summary>
     private static float[] Hit()
     {
         var rng = new Random(303);
@@ -200,6 +201,7 @@ public static class SoundBank
             lp += 0.2f * ((float)(rng.NextDouble() * 2 - 1) - lp);
             b[i] = (float)Math.Sin(phase) * MathF.Exp(-t * 14) + 0.9f * lp * MathF.Exp(-t * 35);
         }
+        AddTransient(b, 1000f, 0.5f);
         return b;
     }
 
@@ -217,7 +219,7 @@ public static class SoundBank
         return b;
     }
 
-    /// <summary>A collapse: a falling low tone under a rumble of muffled noise.</summary>
+    /// <summary>A collapse: a falling low tone under a rumble of muffled noise, with a crack at the start.</summary>
     private static float[] Destroy()
     {
         var rng = new Random(404);
@@ -232,7 +234,22 @@ public static class SoundBank
             float swell = MathF.Min(1, t / 0.03f) * MathF.Exp(-t * 8);
             b[i] = swell * (0.8f * (float)Math.Sin(phase) + 2.2f * lp);
         }
+        AddTransient(b, 900f, 0.5f);
         return b;
+    }
+
+    /// <summary>
+    /// A short click at <paramref name="freq"/> over the first ~20 ms. The low sounds (Step, Hit, Destroy) sit at about
+    /// 45 to 175 Hz, which laptop speakers barely reproduce; this upper transient lets them still be heard there.
+    /// </summary>
+    private static void AddTransient(float[] b, float freq, float gain)
+    {
+        int n = Math.Min(Samples(0.02f), b.Length);
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)MixRate;
+            b[i] += gain * MathF.Sin(2 * MathF.PI * freq * t) * MathF.Exp(-t * 250);
+        }
     }
 
     /// <summary>A soft two-note chime, rising a fifth.</summary>

@@ -29,7 +29,7 @@ public static class FloatingText
             FontSize = 72,
             PixelSize = 0.006f,
             OutlineSize = 14,
-            OutlineModulate = new Color(0, 0, 0, 0.85f),
+            OutlineModulate = VisualCatalog.FloatingTextOutline,
             Modulate = color,
             Position = at,
         };

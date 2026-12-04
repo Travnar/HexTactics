@@ -13,10 +13,10 @@ public static class WorldDressing
     {
         var sky = new ProceduralSkyMaterial
         {
-            SkyTopColor = new Color(0.30f, 0.45f, 0.70f),
-            SkyHorizonColor = new Color(0.68f, 0.72f, 0.76f),
-            GroundBottomColor = new Color(0.12f, 0.10f, 0.08f),
-            GroundHorizonColor = new Color(0.45f, 0.42f, 0.38f),
+            SkyTopColor = VisualCatalog.SkyTop,
+            SkyHorizonColor = VisualCatalog.SkyHorizon,
+            GroundBottomColor = VisualCatalog.GroundBottom,
+            GroundHorizonColor = VisualCatalog.GroundHorizon,
             SunAngleMax = 20f,
         };
         var env = new Environment
@@ -40,7 +40,7 @@ public static class WorldDressing
         {
             Name = "Sun",
             RotationDegrees = new Vector3(-48f, -40f, 0f),
-            LightColor = new Color(1f, 0.95f, 0.86f),
+            LightColor = VisualCatalog.SunColor,
             LightEnergy = 1.25f,
             ShadowEnabled = true,
             ShadowBias = 0.03f,

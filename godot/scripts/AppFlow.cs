@@ -30,9 +30,9 @@ public partial class AppFlow : Node
     /// <summary>Esc during a match, before it pauses: returns true if it backed out of something (an attack preview, a pinned move).</summary>
     public Func<bool> MatchEscape { get; set; } = () => false;
 
-    /// <summary>Dev option --pause-at-frame: opens the pause menu at this frame of a match (0 = never).</summary>
+    /// <summary>Dev option --pause-at-frame: opens the pause menu at this frame, counted from app start, if a match is up then (0 = never).</summary>
     public int PauseAtFrame { get; init; }
-    /// <summary>Dev option --restart-at-frame: chooses Restart match at this frame of a match (0 = never).</summary>
+    /// <summary>Dev option --restart-at-frame: chooses Restart match at this frame, counted from app start, once a match is up (0 = never).</summary>
     public int RestartAtFrame { get; init; }
 
     private Control? _overlay; // Settings or How to play, over the title screen or the pause menu

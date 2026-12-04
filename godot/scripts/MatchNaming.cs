@@ -44,9 +44,12 @@ public sealed class MatchNaming
     {
         if (!State.Units.TryGetValue(unitId, out var unit)) return unitId;
         string name = State.Cards[unit.CardId].Name;
-        if (State.Units.Values.Count(u => u.CardId == unit.CardId) < 2) return name;
+        if (State.Units.Values.Where(u => u.CardId == unit.CardId).Select(u => u.Owner).Distinct().Count() < 2) return name;
         return IsYou(unit.Owner) ? $"Your {name}" : $"{PlayerTag(unit.Owner)} {name}";
     }
+
+    /// <summary>A unit's card name alone, for lines that already say whose it is (the status line, turn banners).</summary>
+    public string CardName(string unitId) => State.Units.TryGetValue(unitId, out var unit) ? State.Cards[unit.CardId].Name : unitId;
 
     public string PlayerName(PlayerId p) => IsYou(p) ? "You" : $"Player {p.Index + 1} (AI)";
 
@@ -58,7 +61,7 @@ public sealed class MatchNaming
     public string TurnBannerText(TurnStarted t)
     {
         string who = IsYou(t.Player) ? "Your turn" : PlayerName(t.Player);
-        return $"{who} — Order {Hud.Numeral(t.OrderIndex)}: {UnitName(t.UnitId)}";
+        return $"{who} — Order {Hud.Numeral(t.OrderIndex)}: {CardName(t.UnitId)}";
     }
 
     /// <summary>The result screen's title: "Draw", "Victory" or "Defeat" (or "Team N wins" under --autoplay).</summary>
