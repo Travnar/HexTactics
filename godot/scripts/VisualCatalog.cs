@@ -9,12 +9,32 @@ namespace Tactics.Game;
 /// </summary>
 public static class VisualCatalog
 {
-    public static Color TerrainColor(Terrain terrain) => terrain switch
+    /// <summary>The color of a column's top cap: green grass, grey rock, translucent blue water (alpha is its opacity).</summary>
+    public static Color TerrainTop(Terrain terrain) => terrain switch
     {
-        Terrain.Rock => new Color(0.42f, 0.40f, 0.38f),
-        Terrain.Water => new Color(0.25f, 0.45f, 0.75f),
-        _ => new Color(0.30f, 0.48f, 0.24f),
+        Terrain.Rock => new Color(0.50f, 0.49f, 0.47f),
+        Terrain.Water => new Color(0.18f, 0.42f, 0.66f, 0.75f),
+        _ => new Color(0.33f, 0.52f, 0.24f),
     };
+
+    /// <summary>The color of a column's sides: earth under grass and water, darker stone under rock.</summary>
+    public static Color TerrainSide(Terrain terrain) => terrain switch
+    {
+        Terrain.Rock => new Color(0.30f, 0.29f, 0.28f),
+        Terrain.Water => new Color(0.30f, 0.23f, 0.16f),
+        _ => new Color(0.40f, 0.29f, 0.19f),
+    };
+
+    /// <summary>The muddy bed seen through a water hex's surface.</summary>
+    public static readonly Color WaterBed = new(0.12f, 0.16f, 0.17f);
+    /// <summary>Water roughness: low, so the sky glints off it, but not a mirror.</summary>
+    public const float WaterRoughness = 0.12f;
+    /// <summary>How far a water hex's surface sits below a land column of the same height.</summary>
+    public const float WaterDrop = 0.15f;
+    /// <summary>The dark wood of the table under the board.</summary>
+    public static readonly Color TableWood = new(0.17f, 0.10f, 0.06f);
+    /// <summary>The thin ring around the hex under the cursor.</summary>
+    public static readonly Color HoverOutline = new(1f, 0.80f, 0.30f);
 
     /// <summary>Distinct color for any player seat (golden-ratio hue steps, so no fixed-size list).</summary>
     public static Color PlayerColor(int seat)

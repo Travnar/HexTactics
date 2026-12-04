@@ -14,6 +14,7 @@ Tick each item as you play. Note anything that feels wrong, not only bugs.
 - [ ] **Main menu**, then **Play**, returns to the draft screen with your last army still selected.
 - [ ] While drafting, no computer figures or life total are shown; after **Start** they appear.
 - [ ] The Chainridge map shows stacked hex columns (a central ridge, two tall outcrops, a small pond), with your blue figures on the left and red on the right.
+- [ ] Terrain types are distinct (grass over earth, grey rock, translucent water sitting lower than the land), the hex under the cursor gets a thin gold outline, and sun shadows make each height level easy to read.
 - [ ] The camera works: right-drag orbits, middle-drag or WASD pans, and the wheel zooms.
 - [ ] Each unit is recognizable by its shape alone (Halveth's tall shield, Orra's robe and ringed staff, the Sentinels' spears and kite shields, Kesh's bulk and great axe, Vell's hood and two daggers, the Skirmishers' bows and quivers), and each figure's base is in its owner's color.
 - [ ] Figures bob gently while idle, and stop bobbing while the game is paused.

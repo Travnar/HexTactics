@@ -35,6 +35,8 @@ public partial class GameController : Node
     private bool _aiThinking;
     private bool _preview; // the game behind the title and draft screens: the computer's army stays hidden until Start
     private int _gameId;
+    private bool _dressed; // the sky, sun and table exist
+    private bool _mouseInWindow = true;
     // The last match's armies (for Restart and Rematch) and the human's last draft (for Main menu).
     private Dictionary<string, Army>? _armies;
     private IReadOnlyList<string> _humanCards = Array.Empty<string>();
@@ -45,6 +47,7 @@ public partial class GameController : Node
 
     public override void _Process(double delta)
     {
+        _board.SetHover(HoveredHex());
         // --start-at-frame: press Play and Start with the drafted army, once, after N frames on the title screen.
         if (_dev.StartAtFrame > 0 && _flow.Current == Screen.Title && (int)Engine.GetProcessFrames() >= _dev.StartAtFrame)
         {
@@ -57,6 +60,8 @@ public partial class GameController : Node
     public override void _Ready()
     {
         GetWindow().Title = GameInfo.Title;
+        GetWindow().MouseEntered += () => _mouseInWindow = true;
+        GetWindow().MouseExited += () => _mouseInWindow = false;
         _dev = DevOptions.Parse(OS.GetCmdlineUserArgs());
         Settings.Load();
         if (_dev.Speed is double speed) Settings.OverrideSpeed((float)speed);
@@ -66,6 +71,7 @@ public partial class GameController : Node
         _flow.Changed += screen =>
         {
             _camera.TitleView = screen == Screen.Title;
+            if (screen != Screen.Match) _board.SetHover(null); // _Process stops while paused, so clear it here
             _figuresRoot.Visible = screen != Screen.Title; // an empty board behind the title menu
         };
         _flow.RestartRequested += RestartMatch;
@@ -109,16 +115,6 @@ public partial class GameController : Node
 
     private void BuildWorld()
     {
-        var env = new Godot.Environment
-        {
-            BackgroundMode = Godot.Environment.BGMode.Color,
-            BackgroundColor = new Color(0.12f, 0.13f, 0.16f),
-            AmbientLightSource = Godot.Environment.AmbientSource.Color,
-            AmbientLightColor = new Color(0.6f, 0.6f, 0.65f),
-            AmbientLightEnergy = 0.6f,
-        };
-        AddChild(new WorldEnvironment { Environment = env });
-        AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-55, -30, 0), ShadowEnabled = true });
         _board = new BoardView { Name = "Board" };
         AddChild(_board);
         _figuresRoot = new Node3D { Name = "Figures" };
@@ -220,6 +216,14 @@ public partial class GameController : Node
         _move.ClearMovePreview();
         _aiThinking = false;
         _board.Build(board);
+        if (!_dressed)
+        {
+            // The sky, sun and table are built once, around the first board.
+            var world = new Node3D { Name = "World" };
+            AddChild(world);
+            WorldDressing.Build(world, _board.BoardCenter, _board.BoardRadius);
+            _dressed = true;
+        }
         _camera.Position = _board.BoardCenter;
         if (screen == Screen.Match) _camera.ResetView(); // a new match (Start, Restart, Rematch) starts from the default view
         _preview = screen is Screen.Title or Screen.Draft;
@@ -513,6 +517,21 @@ public partial class GameController : Node
         }
 
         if (hex is Hex target && _selected is int selected && CanHumanAct()) _move.ClickDestination(selected, target);
+    }
+
+    /// <summary>
+    /// The hex under the cursor (a figure counts as its hex), or null when no match is being played, the attack panel is
+    /// up, the cursor is over the HUD or outside the window, or it isn't over the board.
+    /// </summary>
+    private Hex? HoveredHex()
+    {
+        if (!_mouseInWindow || State is null || _flow.Current != Screen.Match || _hud.Attack.IsOpen) return null;
+        var viewport = GetViewport();
+        if (viewport.GuiGetHoveredControl() is not null) return null;
+        var mouse = viewport.GetMousePosition();
+        if (!viewport.GetVisibleRect().HasPoint(mouse)) return null;
+        if (Pick(mouse) is not { } hit) return null;
+        return FigureView.FigureOf(hit) is int id && State.Figures.TryGetValue(id, out var f) ? f.Hex : BoardView.HexOf(hit);
     }
 
     private Node? Pick(Vector2 screen)
