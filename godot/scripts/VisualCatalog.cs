@@ -34,8 +34,23 @@ public static class VisualCatalog
         return Color.FromHsv((hash & 0xFFFF) / 65536f, 0.5f, 0.95f);
     }
 
-    /// <summary>A model for a unit's figures, by the card's visual id. Null means use the placeholder capsule.</summary>
+    /// <summary>A model scene for a unit's figures, by the card's visual id. Null (always, for now) means build the primitive model.</summary>
     public static PackedScene? FigureScene(string visualId) => null;
+
+    /// <summary>
+    /// The primitive miniature for a unit's figures (see <see cref="FigureModels"/>): a base in the owner's seat color and a
+    /// body in the faction's color. An unknown visual id gets the generic hero or squad figure.
+    /// </summary>
+    public static FigureModel BuildFigure(UnitCard card, int seat) =>
+        FigureModels.Build(card.VisualId, card.Kind, PlayerColor(seat), FactionColor(card.Faction));
+
+    /// <summary>How far a figure turns from facing the camera, in degrees: each seat's figures face across the board.</summary>
+    public static float FigureFacing(int seat) => seat % 2 == 0 ? 35f : -35f;
+
+    /// <summary>Shared model colors: armour and blades, hafts and bows, bare skin.</summary>
+    public static readonly Color ModelMetal = new(0.66f, 0.68f, 0.72f);
+    public static readonly Color ModelWood = new(0.46f, 0.31f, 0.18f);
+    public static readonly Color ModelSkin = new(0.86f, 0.68f, 0.54f);
 
     public static readonly Color MoveHighlight = new(0.3f, 0.6f, 1f, 0.55f);
     /// <summary>The path of the previewed move: a brighter blue than <see cref="MoveHighlight"/>.</summary>
@@ -44,4 +59,6 @@ public static class VisualCatalog
     public static readonly Color SelectHighlight = new(1f, 0.9f, 0.3f, 0.6f);
     /// <summary>Gold, for the order markers floating over your figures and the picked order chip.</summary>
     public static readonly Color MarkerColor = new(1f, 0.82f, 0.25f);
+    /// <summary>The ring at the base of the selected figure.</summary>
+    public static readonly Color SelectedRing = new(1f, 0.84f, 0.3f);
 }

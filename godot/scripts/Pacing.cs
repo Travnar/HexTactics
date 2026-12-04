@@ -31,4 +31,8 @@ public static class Pacing
 
     /// <summary>How fast the camera circles the board behind the title screen, in degrees per second (not scaled).</summary>
     public const float TitleOrbitDegreesPerSecond = 4f;
+    /// <summary>One full idle bob of a figure, up and down, in seconds (not scaled).</summary>
+    public const float IdleBobPeriod = 2f;
+    /// <summary>One pulse of the ring under the active unit's figures, in seconds (not scaled).</summary>
+    public const float ActiveRingPulse = 1.2f;
 }

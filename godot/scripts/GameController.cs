@@ -136,7 +136,11 @@ public partial class GameController : Node
             FigureName = FigureName,
             TurnBannerText = TurnBannerText,
             PlayerName = PlayerName,
-            Observed = e => _markers.OnEventPlayed(e),
+            Observed = e =>
+            {
+                _markers.OnEventPlayed(e);
+                if (e is TurnStarted t) ShowActiveRings(t.UnitId); // the ring moves with the turn banner
+            },
         };
         AddChild(_player);
     }
@@ -220,6 +224,8 @@ public partial class GameController : Node
         if (screen == Screen.Match) _camera.ResetView(); // a new match (Start, Restart, Rematch) starts from the default view
         _preview = screen is Screen.Title or Screen.Draft;
         SpawnFigures();
+        if (screen == Screen.Match && _dev.CameraFocus is int focus && _figures.TryGetValue(focus, out var focused))
+            _camera.Focus(focused.Position, _dev.CameraFocusDistance);
         _hud.ClearLog();
         _hud.SetMessage("");
         _hud.Card.Visible = false;
@@ -309,6 +315,7 @@ public partial class GameController : Node
     {
         _hud.UpdateStatus(State, _human, _preview);
         _hud.EndButton.Disabled = !CanHumanAct();
+        ShowActiveRings(!_preview && State.Phase == Phase.Turns ? State.Current?.UnitId : null);
         if (_preview) return;
 
         switch (State.Phase)
@@ -409,9 +416,22 @@ public partial class GameController : Node
         _board.Highlight(ready.Select(f => f.Hex), VisualCatalog.SelectHighlight);
     }
 
+    /// <summary>Rings the figures of the unit taking its turn (any player's), or none.</summary>
+    private void ShowActiveRings(string? unitId)
+    {
+        var ids = unitId is not null && State.Units.TryGetValue(unitId, out var unit) ? unit.FigureIds : System.Collections.Immutable.ImmutableArray<int>.Empty;
+        foreach (var (id, view) in _figures) view.SetActive(ids.Contains(id));
+    }
+
+    private void ShowSelectedRing()
+    {
+        foreach (var (id, view) in _figures) view.SetSelected(id == _selected);
+    }
+
     private void ClearSelection()
     {
         _selected = null;
+        ShowSelectedRing();
         _move.ClearMovePreview();
         _board.ClearHighlights();
     }
@@ -419,6 +439,7 @@ public partial class GameController : Node
     private void Select(int figureId)
     {
         _selected = figureId;
+        ShowSelectedRing();
         _move.ClearMovePreview();
         _hud.Card.ShowFigure(State, State.Figures[figureId]);
         ShowSelection(figureId);

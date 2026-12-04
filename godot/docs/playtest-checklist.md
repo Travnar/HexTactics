@@ -15,6 +15,8 @@ Tick each item as you play. Note anything that feels wrong, not only bugs.
 - [ ] While drafting, no computer figures or life total are shown; after **Start** they appear.
 - [ ] The Chainridge map shows stacked hex columns (a central ridge, two tall outcrops, a small pond), with your blue figures on the left and red on the right.
 - [ ] The camera works: right-drag orbits, middle-drag or WASD pans, and the wheel zooms.
+- [ ] Each unit is recognizable by its shape alone (Halveth's tall shield, Orra's robe and ringed staff, the Sentinels' spears and kite shields, Kesh's bulk and great axe, Vell's hood and two daggers, the Skirmishers' bows and quivers), and each figure's base is in its owner's color.
+- [ ] Figures bob gently while idle, and stop bobbing while the game is paused.
 
 ## Orders
 - [ ] Nothing is pre-filled.
@@ -32,7 +34,8 @@ Tick each item as you play. Note anything that feels wrong, not only bugs.
 - [ ] A unit holding two markers activates twice, and it can move again on its second activation.
 
 ## Moving
-- [ ] Your turn starts with no unit card shown. The active unit's figures are outlined in yellow, and the card appears only when you click one.
+- [ ] Your turn starts with no unit card shown. The active unit's figures have a pulsing ring in your color, the ones that can act stand on yellow hexes, and the card appears only when you click one.
+- [ ] The computer's active unit also has a pulsing ring (in its color), and a clicked figure gets a gold ring at its base.
 - [ ] Clicking an outlined figure shows blue hexes (moves) and red hexes (attack targets).
 - [ ] Walking uphill costs more: a hex 1 level up costs 2, and a climb larger than the figure's Climb is never offered.
 - [ ] Squads (Sentinels or Skirmishers) can move each figure once, then attack with each figure once. No moves are allowed after any attack.

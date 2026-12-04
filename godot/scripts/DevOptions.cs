@@ -11,7 +11,8 @@ namespace Tactics.Game;
 /// --screenshot-screen=title|draft|match|paused|result (count the screenshot frames only once that screen is up),
 /// --open=settings|howto|draft (open that panel over the title screen, or go on to the draft screen), --pause-at-frame=N (open the pause menu at frame N of a
 /// match), --restart-at-frame=N (choose Restart match at frame N of a match) and --start-at-frame=N (start the match
-/// with the drafted army after N frames on the title screen).
+/// with the drafted army after N frames on the title screen), --camera-focus=<figureId> (start a match with the camera
+/// close on that figure) and --camera-distance=N (how close, default 7).
 /// Both --autoplay and --start skip the title screen.
 /// </summary>
 public sealed record DevOptions
@@ -28,6 +29,9 @@ public sealed record DevOptions
     public int PauseAtFrame { get; init; }
     public int RestartAtFrame { get; init; }
     public int StartAtFrame { get; init; }
+    /// <summary>A figure id to center the camera on when a match starts, for close-up screenshots, or null.</summary>
+    public int? CameraFocus { get; init; }
+    public float CameraFocusDistance { get; init; } = 7f;
 
     public static DevOptions Parse(IEnumerable<string> args)
     {
@@ -44,6 +48,8 @@ public sealed record DevOptions
             else if (arg.StartsWith("--open=")) options = options with { Open = arg["--open=".Length..] };
             else if (arg.StartsWith("--pause-at-frame=")) options = options with { PauseAtFrame = int.Parse(arg["--pause-at-frame=".Length..]) };
             else if (arg.StartsWith("--start-at-frame=")) options = options with { StartAtFrame = int.Parse(arg["--start-at-frame=".Length..]) };
+            else if (arg.StartsWith("--camera-focus=")) options = options with { CameraFocus = int.Parse(arg["--camera-focus=".Length..]) };
+            else if (arg.StartsWith("--camera-distance=")) options = options with { CameraFocusDistance = float.Parse(arg["--camera-distance=".Length..], CultureInfo.InvariantCulture) };
             else if (arg.StartsWith("--restart-at-frame=")) options = options with { RestartAtFrame = int.Parse(arg["--restart-at-frame=".Length..]) };
         }
         return options;

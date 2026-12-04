@@ -85,6 +85,14 @@ public partial class CameraRig : Node3D
         Apply();
     }
 
+    /// <summary>Centers the view on a point from the given distance (for --camera-focus close-ups).</summary>
+    public void Focus(Vector3 target, float distance)
+    {
+        Position = target;
+        _distance = Mathf.Clamp(distance, MinDistance, MaxDistance);
+        Apply();
+    }
+
     private void Pan(Vector3 local)
     {
         var basis = new Basis(Vector3.Up, Mathf.DegToRad(_yaw));
