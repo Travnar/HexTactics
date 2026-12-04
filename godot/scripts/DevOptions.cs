@@ -11,8 +11,10 @@ namespace Tactics.Game;
 /// --screenshot=path.png --frames=N (save a screenshot after N frames and quit; with --frames=0, F12 saves one),
 /// --screenshot-screen=title|draft|match|paused|result (count the screenshot frames only once that screen is up),
 /// --screenshot-event=AttackResolved|FigureMoved|FigureDestroyed|... (count them only once a rules event of that type plays),
-/// --open=settings|howto|draft|draft-maps (open that panel over the title screen, or go on to the draft screen, with
-/// draft-maps also opening its map list), --pause-at-frame=N
+/// --open=settings|howto|draft|draft-maps|builder (open that panel over the title screen, or go on to the draft screen, with
+/// draft-maps also opening its map list, or to the map builder), --builder-map=<id> (with --open=builder: load that map into
+/// the builder, a built-in one as a copy), --builder-script=<file> (with --open=builder: replay the builder commands in that
+/// file, one per line; see <see cref="BuilderScript"/>), --pause-at-frame=N
 /// (open the pause menu at frame N, counted from app start, if a match is up; ignored under --autoplay),
 /// --restart-at-frame=N (choose Restart match at frame N, counted from app start, once a match is up) and --start-at-frame=N (start the match
 /// with the drafted army after N frames on the title or draft screen), --camera-focus=<figureId> or --camera-focus=<col>,<row>
@@ -35,13 +37,17 @@ public sealed record DevOptions
     public Screen? ScreenshotScreen { get; init; }
     /// <summary>A rules event type name; the screenshot frames are counted only once one of these starts playing.</summary>
     public string? ScreenshotEvent { get; init; }
-    /// <summary>"settings", "howto", "draft" or "draft-maps": a panel to open over the title screen at start, or the draft screen (with its map list open).</summary>
+    /// <summary>"settings", "howto", "draft", "draft-maps" or "builder": a panel to open over the title screen at start, or the draft screen (with its map list open), or the map builder.</summary>
     public string? Open { get; init; }
     public int PauseAtFrame { get; init; }
     public int RestartAtFrame { get; init; }
     public int StartAtFrame { get; init; }
     /// <summary>A map id to pick from the draft screen's list after --open=draft, as a player would, or null.</summary>
     public string? PickMap { get; init; }
+    /// <summary>A map id to load into the builder after --open=builder, or null.</summary>
+    public string? BuilderMap { get; init; }
+    /// <summary>A file of map builder commands to replay after --open=builder (see <see cref="BuilderScript"/>), or null.</summary>
+    public string? BuilderScript { get; init; }
     /// <summary>A figure id to center the camera on when a match starts, for close-up screenshots, or null.</summary>
     public int? CameraFocus { get; init; }
     /// <summary>A hex (map column and row) to center the camera on when a match starts, for close-ups of the terrain, or null.</summary>
@@ -103,6 +109,8 @@ public sealed record DevOptions
                 else Godot.GD.PrintErr($"--map takes a map id (a file name in data/maps or user://maps without \".json\"); '{arg}' ignored.");
             }
             else if (arg.StartsWith("--pick-map=")) options = options with { PickMap = arg["--pick-map=".Length..] };
+            else if (arg.StartsWith("--builder-map=")) options = options with { BuilderMap = arg["--builder-map=".Length..] };
+            else if (arg.StartsWith("--builder-script=")) options = options with { BuilderScript = arg["--builder-script=".Length..] };
             else if (arg.StartsWith("--dump-sfx=")) options = options with { DumpSfx = arg["--dump-sfx=".Length..] };
             else if (arg.StartsWith("--restart-at-frame=")) options = options with { RestartAtFrame = int.Parse(arg["--restart-at-frame=".Length..]) };
         }

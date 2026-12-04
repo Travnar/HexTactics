@@ -65,6 +65,9 @@ public static class VisualCatalog
     public static readonly Color TableWood = new(0.17f, 0.10f, 0.06f);
     /// <summary>The thin ring around the hex under the cursor.</summary>
     public static readonly Color HoverOutline = new(1f, 0.80f, 0.30f);
+    /// <summary>The map builder's faint flat hexes around the map, where the Add hex brush can add one, and their outline.</summary>
+    public static readonly Color GhostHex = new(0.85f, 0.9f, 1f, 0.12f);
+    public static readonly Color GhostHexRim = new(0.85f, 0.9f, 1f, 0.45f);
 
     /// <summary>
     /// Hand-picked seat colors, far apart in hue so up to 8 players stay distinct (blue, red, green, purple, orange, cyan,

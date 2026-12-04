@@ -24,6 +24,7 @@ public partial class Hud : CanvasLayer
     public MovePanel Move { get; private set; } = null!;
     public OrderTray Orders { get; private set; } = null!;
     public StartPanel Start { get; private set; } = null!;
+    public MapBuilderPanel Builder { get; private set; } = null!;
     public GameOverPanel GameOver { get; private set; } = null!;
     /// <summary>Every player's units, life and visible orders, on the left under the status panel.</summary>
     public RosterPanel Roster { get; private set; } = null!;
@@ -55,6 +56,8 @@ public partial class Hud : CanvasLayer
         Start = new StartPanel { Visible = false };
         Start.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         menus.AddChild(Start);
+        Builder = new MapBuilderPanel { Visible = false };
+        menus.AddChild(Builder);
         Title = new TitleScreen { Visible = false };
         menus.AddChild(Title);
         Pause = new PauseMenu { Visible = false };

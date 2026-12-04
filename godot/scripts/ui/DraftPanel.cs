@@ -40,7 +40,7 @@ public partial class DraftPanel : VBoxContainer
     /// <summary>The most broken maps listed by name under the map row; the rest are counted in a "+N more" line.</summary>
     private const int MaxBrokenLines = 4;
     private static readonly Color HintColor = new(0.75f, 0.75f, 0.78f);
-    private static readonly Color ProblemColor = new(1f, 0.55f, 0.45f);
+    private static readonly Color ProblemColor = UiTheme.Problem;
     private readonly List<string> _mapIds = new();
 
     /// <summary>The map dropdown (for the --open=draft-maps screenshot option).</summary>
@@ -142,7 +142,7 @@ public partial class DraftPanel : VBoxContainer
         foreach (var map in maps)
         {
             int index = _mapIds.Count;
-            string saved = map.BuiltIn ? "" : " · saved";
+            string saved = map.BuiltIn || map.Id == MapCatalog.UnsavedId ? "" : " · saved";
             string text = map.Playable ? map.Name + saved : $"{map.Name}{saved} (can't be played)";
             _maps.AddItem(text, index);
             _mapIds.Add(map.Id);
@@ -152,6 +152,7 @@ public partial class DraftPanel : VBoxContainer
                 _maps.SetItemDisabled(index, true);
                 _maps.SetItemTooltip(index, map.Problem ?? "");
             }
+            else if (map.Id == MapCatalog.UnsavedId) _maps.SetItemTooltip(index, "Not saved: the map from the map builder.");
             else if (!map.BuiltIn) _maps.SetItemTooltip(index, $"Saved map: {map.Id}.json");
         }
         int picked = _mapIds.IndexOf(pickedId);

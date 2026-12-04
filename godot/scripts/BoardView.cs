@@ -9,7 +9,9 @@ namespace Tactics.Game;
 /// pieces (<see cref="FeatureModels"/>) standing on them, and handles hex highlights and the hover outline. Meshes are
 /// shared by height and terrain shape, materials by terrain, height and tint bucket, so a board costs a handful of each
 /// however many hexes it has. Every lava top shares one glowing material whose glow pulses (see
-/// <see cref="Pacing.LavaPulsePeriod"/>), and stops with the game when it is paused.
+/// <see cref="Pacing.LavaPulsePeriod"/>), and stops with the game when it is paused. Each hex is one cell node, so the
+/// map builder can rebuild just the hexes an edit changed (<see cref="Refresh"/>); the builder also shows start zones as
+/// rings (<see cref="ZoneRing"/>) and the hexes that can be added around the map (<see cref="ShowGhosts"/>).
 /// </summary>
 public partial class BoardView : Node3D
 {
@@ -17,15 +19,23 @@ public partial class BoardView : Node3D
     public const float LevelHeight = 0.5f; // one height level
     public const string HexQMeta = "hex_q";
     public const string HexRMeta = "hex_r";
+    /// <summary>
+    /// The physics layer bit every hex pick body (and ghost hex) is on besides the default layer, so the builder can pick
+    /// hexes alone, never a figure left on the board.
+    /// </summary>
+    public const uint PickLayer = 1u << 1;
 
     private const float ColumnRadius = HexSize * 0.97f;
     private const float WaterBedDepth = 0.12f; // how far below the water surface its bed is drawn
     private const int TintBuckets = 4;
     private const float HighlightLift = 0.03f; // the highlight disk's center above the hex top
     private const float HoverLift = 0.065f;    // the hover ring above the hex top (over the highlight disk)
+    private const float ZoneLift = 0.05f;      // a start zone ring above the hex top (under the hover ring)
 
     private Board? _board;
     private readonly Dictionary<Hex, MeshInstance3D> _highlights = new();
+    private readonly Dictionary<Hex, Node3D> _cells = new();
+    private readonly List<Node3D> _ghosts = new();
     private MeshInstance3D? _hover;
 
     // Shared across rebuilds: a new game reuses the same meshes and materials.
@@ -41,6 +51,12 @@ public partial class BoardView : Node3D
     private Mesh? _hoverMesh;
     private StandardMaterial3D? _hoverMaterial;
     private readonly Dictionary<Color, StandardMaterial3D> _rimMaterials = new();
+    private readonly Dictionary<Color, StandardMaterial3D> _zoneMaterials = new();
+    private Mesh? _zoneMesh;
+    private StandardMaterial3D? _ghostMaterial, _ghostRimMaterial;
+
+    /// <summary>The map builder's start zone ring color for a hex (its zone's player color), or null for none; null in a match.</summary>
+    public System.Func<Hex, Color?>? ZoneRing { get; set; }
 
     public static Vector3 Center(Hex h) =>
         new(HexSize * Mathf.Sqrt(3f) * (h.Q + h.R / 2f), 0f, HexSize * 1.5f * h.R);
@@ -98,6 +114,8 @@ public partial class BoardView : Node3D
         _board = board;
         foreach (var child in GetChildren()) child.QueueFree();
         _highlights.Clear();
+        _cells.Clear();
+        _ghosts.Clear();
         _highlightMesh ??= new CylinderMesh { TopRadius = HexSize * 0.8f, BottomRadius = HexSize * 0.8f, Height = 0.04f, RadialSegments = 6, Rings = 1 };
         _rimMesh ??= HexRing(HexSize * 0.70f, HexSize * 0.80f);
         _hoverMesh ??= HexRing(HexSize * 0.84f, HexSize * 0.95f);
@@ -109,48 +127,7 @@ public partial class BoardView : Node3D
             RenderPriority = 2,
         };
 
-        foreach (var tile in board.Tiles.Values)
-        {
-            bool water = tile.Terrain == Terrain.Water;
-            var column = new MeshInstance3D
-            {
-                Mesh = ColumnMesh(tile.Height, water),
-                Position = Center(tile.Hex),
-            };
-            column.SetSurfaceOverrideMaterial(0, SideMaterial(tile.Terrain));
-            column.SetSurfaceOverrideMaterial(1, TopMaterial(tile.Terrain, tile.Height, TintBucket(tile.Hex)));
-            if (water) column.SetSurfaceOverrideMaterial(2, WaterBedMaterial());
-            AddChild(column);
-
-            float solid = TopY(tile);
-            column.AddChild(PickBody(tile.Hex, solid / 2f, HexSize * 0.9f, solid));
-
-            // A tree, boulders or a mountain peak stands on the top, and picks as its hex like the column does.
-            if (FeatureModels.Build(tile.Feature, StableHash(tile.Hex)) is { } piece)
-            {
-                piece.Root.Position = new Vector3(0, solid, 0);
-                column.AddChild(piece.Root);
-                column.AddChild(PickBody(tile.Hex, solid + piece.Height / 2f, piece.Radius, piece.Height));
-            }
-
-            var highlight = new MeshInstance3D
-            {
-                Mesh = _highlightMesh,
-                Position = TopCenter(tile.Hex) + new Vector3(0, HighlightLift, 0),
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                Visible = false,
-            };
-            // A darker rim around the disk, so a highlight reads on any terrain color.
-            highlight.AddChild(new MeshInstance3D
-            {
-                Name = "Rim",
-                Mesh = _rimMesh,
-                Position = new Vector3(0, 0.021f, 0),
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            });
-            AddChild(highlight);
-            _highlights[tile.Hex] = highlight;
-        }
+        foreach (var tile in board.Tiles.Values) AddCell(tile);
 
         _hover = new MeshInstance3D
         {
@@ -161,6 +138,137 @@ public partial class BoardView : Node3D
             Visible = false,
         };
         AddChild(_hover);
+    }
+
+    /// <summary>
+    /// Shows <paramref name="board"/> after an edit to <paramref name="hexes"/>: only their cells are rebuilt (a removed
+    /// hex's cell is dropped, an added one's made). The rest of the board must be unchanged since the last build.
+    /// </summary>
+    public void Refresh(Board board, IEnumerable<Hex> hexes)
+    {
+        if (_board is null) { Build(board); return; }
+        _board = board;
+        foreach (var hex in new HashSet<Hex>(hexes))
+        {
+            if (_cells.Remove(hex, out var old))
+            {
+                RemoveChild(old);
+                old.QueueFree();
+            }
+            _highlights.Remove(hex);
+            if (board.TryGetTile(hex, out var tile)) AddCell(tile);
+        }
+    }
+
+    /// <summary>One hex: its column, terrain piece, pick bodies, (hidden) highlight disk and, in the builder, its zone ring.</summary>
+    private void AddCell(Tile tile)
+    {
+        var cell = new Node3D { Name = $"Hex_{tile.Hex.Q}_{tile.Hex.R}" };
+        AddChild(cell);
+        _cells[tile.Hex] = cell;
+
+        bool water = tile.Terrain == Terrain.Water;
+        var column = new MeshInstance3D
+        {
+            Mesh = ColumnMesh(tile.Height, water),
+            Position = Center(tile.Hex),
+        };
+        column.SetSurfaceOverrideMaterial(0, SideMaterial(tile.Terrain));
+        column.SetSurfaceOverrideMaterial(1, TopMaterial(tile.Terrain, tile.Height, TintBucket(tile.Hex)));
+        if (water) column.SetSurfaceOverrideMaterial(2, WaterBedMaterial());
+        cell.AddChild(column);
+
+        float solid = TopY(tile);
+        column.AddChild(PickBody(tile.Hex, solid / 2f, HexSize * 0.9f, solid));
+
+        // A tree, boulders or a mountain peak stands on the top, and picks as its hex like the column does.
+        if (FeatureModels.Build(tile.Feature, StableHash(tile.Hex)) is { } piece)
+        {
+            piece.Root.Position = new Vector3(0, solid, 0);
+            column.AddChild(piece.Root);
+            column.AddChild(PickBody(tile.Hex, solid + piece.Height / 2f, piece.Radius, piece.Height));
+        }
+
+        var highlight = new MeshInstance3D
+        {
+            Mesh = _highlightMesh,
+            Position = TopCenter(tile.Hex) + new Vector3(0, HighlightLift, 0),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Visible = false,
+        };
+        // A darker rim around the disk, so a highlight reads on any terrain color.
+        highlight.AddChild(new MeshInstance3D
+        {
+            Name = "Rim",
+            Mesh = _rimMesh,
+            Position = new Vector3(0, 0.021f, 0),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
+        cell.AddChild(highlight);
+        _highlights[tile.Hex] = highlight;
+
+        if (ZoneRing?.Invoke(tile.Hex) is { } zoneColor)
+        {
+            _zoneMesh ??= HexRing(HexSize * 0.56f, HexSize * 0.80f);
+            cell.AddChild(new MeshInstance3D
+            {
+                Name = "ZoneRing",
+                Mesh = _zoneMesh,
+                MaterialOverride = ZoneMaterial(zoneColor),
+                Position = TopCenter(tile.Hex) + new Vector3(0, ZoneLift, 0),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
+        }
+    }
+
+    /// <summary>
+    /// Shows faint flat hexes where a hex can be added (the builder's Add hex brush), each picking as its hex; none
+    /// replaces the last set. They sit at ground level, off the board's tiles.
+    /// </summary>
+    public void ShowGhosts(IEnumerable<Hex> hexes)
+    {
+        foreach (var ghost in _ghosts)
+        {
+            RemoveChild(ghost);
+            ghost.QueueFree();
+        }
+        _ghosts.Clear();
+        _ghostMaterial ??= new StandardMaterial3D
+        {
+            AlbedoColor = VisualCatalog.GhostHex,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        };
+        _ghostRimMaterial ??= new StandardMaterial3D
+        {
+            AlbedoColor = VisualCatalog.GhostHexRim,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+        };
+        _highlightMesh ??= new CylinderMesh { TopRadius = HexSize * 0.8f, BottomRadius = HexSize * 0.8f, Height = 0.04f, RadialSegments = 6, Rings = 1 };
+        _hoverMesh ??= HexRing(HexSize * 0.84f, HexSize * 0.95f);
+        foreach (var hex in hexes)
+        {
+            var ghost = new Node3D { Name = $"Ghost_{hex.Q}_{hex.R}", Position = Center(hex) };
+            ghost.AddChild(new MeshInstance3D
+            {
+                Mesh = _highlightMesh,
+                MaterialOverride = _ghostMaterial,
+                Position = new Vector3(0, 0.03f, 0),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
+            ghost.AddChild(new MeshInstance3D
+            {
+                Mesh = _hoverMesh,
+                MaterialOverride = _ghostRimMaterial,
+                Position = new Vector3(0, 0.06f, 0),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
+            ghost.AddChild(PickBody(hex, 0.05f, HexSize * 0.9f, 0.1f));
+            AddChild(ghost);
+            _ghosts.Add(ghost);
+        }
     }
 
     public override void _Process(double delta)
@@ -175,7 +283,7 @@ public partial class BoardView : Node3D
     /// <summary>An invisible body a ray pick reports as the hex: a cylinder of the given size centered <paramref name="y"/> up.</summary>
     private static StaticBody3D PickBody(Hex hex, float y, float radius, float height)
     {
-        var body = new StaticBody3D { Position = new Vector3(0, y, 0) };
+        var body = new StaticBody3D { Position = new Vector3(0, y, 0), CollisionLayer = 1u | PickLayer };
         body.SetMeta(HexQMeta, hex.Q);
         body.SetMeta(HexRMeta, hex.R);
         body.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = radius, Height = height } });
@@ -340,6 +448,21 @@ void fragment() {
             RenderPriority = 1,
         };
         _rimMaterials[color] = m;
+        return m;
+    }
+
+    /// <summary>A start zone ring in a player's color, unshaded so it reads on any terrain.</summary>
+    private StandardMaterial3D ZoneMaterial(Color color)
+    {
+        if (_zoneMaterials.TryGetValue(color, out var m)) return m;
+        m = new StandardMaterial3D
+        {
+            AlbedoColor = color,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            RenderPriority = 1,
+        };
+        _zoneMaterials[color] = m;
         return m;
     }
 

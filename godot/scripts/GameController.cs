@@ -43,6 +43,9 @@ public partial class GameController : Node
     // screen. Kept for the session, so Restart, Rematch and Main menu then Play stay on it.
     private IReadOnlyList<MapEntry> _maps = Array.Empty<MapEntry>();
     private MapEntry _map = null!;
+    // The map last handed from the builder to the draft screen without saving, listed with the catalog's maps; or null.
+    private MapEntry? _unsaved;
+    private MapBuilder _builder = null!;
     private bool _mouseInWindow = true;
     // The last match's armies (for Restart and Rematch) and the human's last draft (for Main menu).
     private Dictionary<string, Army>? _armies;
@@ -54,7 +57,7 @@ public partial class GameController : Node
 
     public override void _Process(double delta)
     {
-        _board.SetHover(_turn.HoveredHex());
+        if (_flow.Current != Screen.MapBuilder) _board.SetHover(_turn.HoveredHex()); // the builder shows its own hover
         // --start-at-frame: press Start with the drafted army, once, after N frames on the title or draft screen.
         if (_dev.StartAtFrame > 0 && _flow.Current is Screen.Title or Screen.Draft && (int)Engine.GetProcessFrames() >= _dev.StartAtFrame)
         {
@@ -107,11 +110,33 @@ public partial class GameController : Node
             _camera.TitleView = screen == Screen.Title;
             _camera.InputEnabled = screen is not (Screen.Title or Screen.Draft);
             if (screen != Screen.Match) _board.SetHover(null); // _Process stops while paused, so clear it here
-            _figuresRoot.Visible = screen != Screen.Title; // an empty board behind the title menu
+            // An empty board behind the title menu; in the builder the board is the map being built.
+            _figuresRoot.Visible = screen is not (Screen.Title or Screen.MapBuilder);
+            if (screen == Screen.MapBuilder) _builder.Enter();
         };
         _flow.RestartRequested += RestartMatch;
         _flow.MainMenuRequested += () => NewGame(_humanCards, Screen.Title);
         _flow.MatchEscape = () => _turn.BackOut();
+        _builder = new MapBuilder
+        {
+            Name = "MapBuilder", Board = _board, Camera = _camera, Panel = _hud.Builder, MouseInWindow = () => _mouseInWindow,
+            BoardReplaced = resetView =>
+            {
+                DressWorld();
+                var keep = _camera.Position;
+                _camera.SetHome(_board.BoardCenter, _board.BoardRadius);
+                if (resetView) _camera.ResetView();
+                else _camera.Position = keep;
+            },
+        };
+        AddChild(_builder);
+        _builder.LeaveRequested += () =>
+        {
+            _builder.Exit();
+            NewGame(_humanCards, Screen.Title); // the preview game on the picked map, behind the title again
+        };
+        _builder.TestPlayRequested += TestPlay;
+        _flow.BuilderEscape = _builder.Escape;
         if (_dev.ScreenshotPath is not null) ScreenshotCapture.Attach(this, _dev, _flow, _player);
         _markers = new OrderMarkers(_figures, _hud, _human, () => State, Submit);
         _move = new MovePreviewController(_board, _hud, _human, () => State, () => _turn.Selected, () => _turn.CanAct(),
@@ -143,6 +168,16 @@ public partial class GameController : Node
             if (open == "settings") _flow.OpenOverlay(_hud.SettingsPanel);
             else if (open == "howto") _flow.OpenOverlay(_hud.HowToPlay);
             else if (open == "draft") _flow.Show(Screen.Draft);
+            else if (open == "builder")
+            {
+                _flow.Show(Screen.MapBuilder);
+                if (_dev.BuilderMap is { } load)
+                {
+                    if (_maps.FirstOrDefault(m => m.Id == load) is { } entry) _builder.Load(entry);
+                    else GD.PrintErr($"--builder-map={load}: no such map in data/maps or {MapCatalog.UserFolder}.");
+                }
+                if (_dev.BuilderScript is { } script) BuilderScript.Attach(this, script, _builder, _hud, _flow);
+            }
             else if (open == "draft-maps")
             {
                 // The draft screen with the map list open, to see broken maps greyed out.
@@ -263,6 +298,7 @@ public partial class GameController : Node
     private void RefreshMaps()
     {
         _maps = MapCatalog.List();
+        if (_unsaved is not null) _maps = _maps.Append(_unsaved).ToList();
         if (_maps.FirstOrDefault(m => m.Id == _map.Id) is { Playable: true } fresh)
         {
             _map = fresh;
@@ -295,6 +331,28 @@ public partial class GameController : Node
             return;
         }
         GD.Print($"Map picked: {_map.Name} ({_map.Id})");
+    }
+
+    /// <summary>
+    /// Test play from the map builder: the draft screen with the builder's map picked. A saved map with no changes since
+    /// is picked from the catalog by <paramref name="savedId"/>; otherwise the board is handed over unsaved, listed on
+    /// the draft screen as "&lt;name&gt; (unsaved)" for the rest of the session (until the next test play). If no game can
+    /// start on it, the builder stays up and says why.
+    /// </summary>
+    private void TestPlay(Board board, string? savedId)
+    {
+        var (previousMap, previousUnsaved) = (_map, _unsaved);
+        if (savedId is null) _unsaved = new MapEntry(MapCatalog.UnsavedId, $"{board.Name} (unsaved)", false, "", board, null);
+        _builder.Exit();
+        if (NewGame(_humanCards, Screen.Draft, savedId ?? MapCatalog.UnsavedId) is { } error)
+        {
+            (_map, _unsaved) = (previousMap, previousUnsaved);
+            _builder.Enter();
+            _hud.Builder.SetMessage($"Can't test play: {error}", error: true);
+            GD.PrintErr($"Test play refused: {error}");
+            return;
+        }
+        GD.Print($"Test play: {_map.Name} ({_map.Id}) picked on the draft screen");
     }
 
     /// <summary>
@@ -574,5 +632,9 @@ public partial class GameController : Node
         foreach (var (id, view) in _figures) view.SetActive(ids.Contains(id));
     }
 
-    public override void _UnhandledInput(InputEvent e) => _turn.OnUnhandledInput(e);
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (_flow.Current == Screen.MapBuilder) return; // the builder takes the board's clicks (MapBuilder._UnhandledInput)
+        _turn.OnUnhandledInput(e);
+    }
 }

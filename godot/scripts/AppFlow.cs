@@ -5,11 +5,11 @@ using Tactics.Game.UI;
 namespace Tactics.Game;
 
 /// <summary>The top-level screens. Paused is a match with the pause menu over it.</summary>
-public enum Screen { Title, Draft, Match, Paused, Result }
+public enum Screen { Title, Draft, Match, Paused, Result, MapBuilder }
 
 /// <summary>
 /// Owns which screen is up, and is the only code that shows or hides the top-level panels (title, draft, match HUD,
-/// pause menu, result, and the Settings and How to play panels over the title or pause menu). Pausing sets
+/// pause menu, result, map builder, and the Settings and How to play panels over the title or pause menu). Pausing sets
 /// <see cref="SceneTree.Paused"/>, which freezes the match, its playback and its timers; this node and the menu layer
 /// keep running. Esc backs out one step at a time. Choices that change the game (Restart, Rematch, Main menu) are
 /// raised as events for GameController.
@@ -29,6 +29,8 @@ public partial class AppFlow : Node
 
     /// <summary>Esc during a match, before it pauses: returns true if it backed out of something (an attack preview, a pinned move).</summary>
     public Func<bool> MatchEscape { get; set; } = () => false;
+    /// <summary>Esc in the map builder: closes its open prompt, or asks to leave (the builder decides; see MapBuilder.Escape).</summary>
+    public Action BuilderEscape { get; set; } = () => { };
 
     /// <summary>Dev option --pause-at-frame: opens the pause menu at this frame, counted from app start, if a match is up then (0 = never).</summary>
     public int PauseAtFrame { get; init; }
@@ -44,6 +46,7 @@ public partial class AppFlow : Node
         ProcessMode = ProcessModeEnum.Always;
 
         Hud.Title.PlayPressed += () => Show(Screen.Draft);
+        Hud.Title.MapBuilderPressed += () => Show(Screen.MapBuilder);
         Hud.Title.HowToPlayPressed += () => OpenOverlay(Hud.HowToPlay);
         Hud.Title.SettingsPressed += () => OpenOverlay(Hud.SettingsPanel);
         Hud.Title.QuitPressed += Quit;
@@ -91,6 +94,7 @@ public partial class AppFlow : Node
         Hud.MatchLayer.Visible = Current is Screen.Match or Screen.Paused or Screen.Result;
         Hud.Title.Visible = Current == Screen.Title && _overlay is null;
         Hud.Start.Visible = Current == Screen.Draft;
+        Hud.Builder.Visible = Current == Screen.MapBuilder;
         Hud.Pause.Visible = Current == Screen.Paused && _overlay is null;
         Hud.GameOver.Visible = Current == Screen.Result;
         Hud.SettingsPanel.Visible = _overlay == Hud.SettingsPanel;
@@ -114,6 +118,9 @@ public partial class AppFlow : Node
                 break;
             case Screen.Draft:
                 Show(Screen.Title);
+                break;
+            case Screen.MapBuilder:
+                BuilderEscape();
                 break;
         }
     }

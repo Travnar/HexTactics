@@ -3,10 +3,11 @@ using Godot;
 
 namespace Tactics.Game.UI;
 
-/// <summary>The first screen: the game's name over the board, with Play, How to play, Settings and Quit.</summary>
+/// <summary>The first screen: the game's name over the board, with Play, Map builder, How to play, Settings and Quit.</summary>
 public partial class TitleScreen : Control
 {
     public event Action? PlayPressed;
+    public event Action? MapBuilderPressed;
     public event Action? HowToPlayPressed;
     public event Action? SettingsPressed;
     public event Action? QuitPressed;
@@ -25,6 +26,7 @@ public partial class TitleScreen : Control
         box.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
         var play = Ui.MenuButton("Play", () => PlayPressed?.Invoke());
         box.AddChild(play);
+        box.AddChild(Ui.MenuButton("Map builder", () => MapBuilderPressed?.Invoke()));
         box.AddChild(Ui.MenuButton("How to play", () => HowToPlayPressed?.Invoke()));
         box.AddChild(Ui.MenuButton("Settings", () => SettingsPressed?.Invoke()));
         box.AddChild(Ui.MenuButton("Quit", () => QuitPressed?.Invoke()));

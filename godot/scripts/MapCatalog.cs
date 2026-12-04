@@ -27,6 +27,11 @@ public static class MapCatalog
 {
     public const string DefaultId = "ridge";
     public const string UserFolder = "user://maps";
+    /// <summary>
+    /// The id of a map handed from the builder to the draft screen without being saved. It holds a '*', which no slug or
+    /// file name can, so it never matches a map on disk.
+    /// </summary>
+    public const string UnsavedId = "*builder*";
 
     /// <summary>The user maps folder as an absolute path.</summary>
     public static string UserDir => ProjectSettings.GlobalizePath(UserFolder);
@@ -45,6 +50,27 @@ public static class MapCatalog
 
     /// <summary>The map with this id, or null if there is none (it may still be broken: check <see cref="MapEntry.Playable"/>).</summary>
     public static MapEntry? Find(string id) => List().FirstOrDefault(e => e.Id == id);
+
+    /// <summary>The id <see cref="Save"/> would save a map called <paramref name="name"/> under (see <see cref="MapNames.Slug"/>).</summary>
+    /// <exception cref="ArgumentException">The name has no letters or digits.</exception>
+    public static string SlugFor(string name) => MapNames.Slug((name ?? "").Trim(), BuiltInIds());
+
+    /// <summary>Whether user://maps already holds a map file with this id, which a save under it would overwrite.</summary>
+    public static bool UserMapExists(string id) => File.Exists(System.IO.Path.Combine(UserDir, id + ".json"));
+
+    private static List<string> BuiltInIds()
+    {
+        try
+        {
+            return Directory.Exists(BuiltInDir)
+                ? Directory.GetFiles(BuiltInDir, "*.json").Select(f => System.IO.Path.GetFileNameWithoutExtension(f)).ToList()
+                : new List<string>();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            throw new ArgumentException($"The built-in maps folder can't be read: {e.Message}", e);
+        }
+    }
 
     private static List<MapEntry> LoadFolder(string dir, bool builtIn, IReadOnlyDictionary<string, string> taken)
     {
@@ -101,10 +127,7 @@ public static class MapCatalog
         if (problems.Count > 0) throw new ArgumentException(problems[0], nameof(board));
         try
         {
-            var builtInIds = Directory.Exists(BuiltInDir)
-                ? Directory.GetFiles(BuiltInDir, "*.json").Select(f => System.IO.Path.GetFileNameWithoutExtension(f)).ToList()
-                : new List<string>();
-            string slug = MapNames.Slug(name, builtInIds);
+            string slug = MapNames.Slug(name, BuiltInIds());
 
             string dir = System.IO.Path.GetFullPath(UserDir).TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar);
             string path = System.IO.Path.GetFullPath(System.IO.Path.Combine(dir, slug + ".json"));

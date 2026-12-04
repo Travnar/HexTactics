@@ -57,6 +57,7 @@ public partial class CameraRig : Node3D
             Apply();
         }
         if (!InputEnabled) return;
+        if (GetViewport().GuiGetFocusOwner() is LineEdit) return; // typing a map name, not panning
         var move = Vector3.Zero;
         if (Input.IsKeyPressed(Key.W)) move.Z -= 1;
         if (Input.IsKeyPressed(Key.S)) move.Z += 1;

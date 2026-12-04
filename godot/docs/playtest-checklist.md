@@ -118,6 +118,16 @@ Play on Emberfrost Pass: pick it on the draft screen, or start the game with `--
 - [ ] Tall rock columns block sight: a column taller than both figures hides one from the other.
 - [ ] The lava glows and pulses slowly, and its pulse stops while the game is paused.
 
+## Map builder
+Open it from the title screen (**Map builder**), or start the game with `-- --open=builder` (add `--builder-map=emberfrost` to start from a copy of Emberfrost Pass).
+- [ ] Every tool edits the map: raise and lower (left and right click), the five terrains, Tree, Boulder, Mountain and Clear feature, Add hex (on the faint hexes around the edge) and Remove hex, Zone 1–4 and Erase zone. Clicking a tree, boulder or mountain picks its hex, so it can be cleared.
+- [ ] Undo works: Ctrl+Z steps back one click or one whole drag at a time.
+- [ ] Problems update live and block saving: the list on the right changes as you edit, and Save and Test play stay disabled until it says "None".
+- [ ] Saving appears in the draft picker: a saved map is listed on the draft screen (tagged "· saved") and can be played.
+- [ ] Test play starts the draft on that map, even unsaved (listed as "<name> (unsaved)").
+- [ ] Built-in maps are never overwritten: loading Chainridge or Emberfrost Pass makes "<name> copy", and saving under a built-in name saves as a new file ("ridge-1"), never over `data/maps`.
+- [ ] Saving over another saved map asks first; Back with unsaved changes asks first; Esc closes an open prompt.
+
 ## Feel (write a sentence each)
 - Does height matter enough?
 - Are the Ironbound and the Unfettered close to even? (Computer-vs-computer testing favored the Unfettered heavily.)
