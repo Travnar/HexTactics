@@ -138,6 +138,27 @@ public class AgentTests
         }
     }
 
+    [Fact]
+    [Trait("Category", "Slow")]
+    public void Smoke_DraftedArmies_AllTerminate()
+    {
+        var ridge = Ridge;
+        var cards = Cards;
+        for (ulong seed = 1; seed <= 60; seed++)
+        {
+            var armies = new Dictionary<string, Army>(Armies);
+            for (int i = 0; i < 2; i++)
+            {
+                int zone = ridge.StartZones[i].Count;
+                var ids = ArmyDrafter.Choose(cards, Constants.ArmyPointBudget, zone, seed + (ulong)(i * 1000));
+                Assert.NotEmpty(ids);
+                armies[$"draft-{i}"] = new Army($"draft-{i}", $"Draft {i}", ids);
+            }
+            var start = GameSetup.Create(ridge, cards, armies, Slots("draft-0", "draft-1"), seed);
+            Assert.Equal(Phase.GameOver, MatchRunner.Run(start, Agents(2, i => new GreedyAgent(seed * 10 + (ulong)i))).Final.Phase);
+        }
+    }
+
     /// <summary>24×24 board with 8 start zones around the edge.</summary>
     private static Board EightZoneBoard()
     {
