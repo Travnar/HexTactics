@@ -10,10 +10,15 @@ namespace Tactics.Game.UI;
 /// Builds the human's army: one row per card with an Add/Remove toggle, the preset armies, the point total and
 /// figure count, and the reason the army isn't legal yet. <b>Start</b> is enabled only for a legal army and raises
 /// <see cref="StartRequested"/> with the chosen card ids, in card-list order. The rules (<see cref="Draft"/>) decide legality.
+/// Above the army, a dropdown picks the map (<see cref="SetMaps"/>); maps that can't be played are greyed out, with the
+/// reason as a tooltip. Picking one raises <see cref="MapPicked"/>, and GameController calls <see cref="Setup"/> again
+/// with that map's start zone size.
 /// </summary>
 public partial class DraftPanel : VBoxContainer
 {
     public event Action<IReadOnlyList<string>>? StartRequested;
+    /// <summary>Raised with a map id when the player picks a playable map other than the current one.</summary>
+    public event Action<string>? MapPicked;
 
     private static readonly Color RowColor = new(0.14f, 0.15f, 0.18f, 0.9f);
     private static readonly Color PickedRowColor = new(0.18f, 0.27f, 0.20f, 0.95f);
@@ -28,10 +33,40 @@ public partial class DraftPanel : VBoxContainer
     private Label _totals = null!;
     private Label _reason = null!;
     private Button _start = null!;
+    private OptionButton _maps = null!;
+    private Label _mapHint = null!;
+    private readonly List<string> _mapIds = new();
+
+    /// <summary>The map dropdown (for the --open=draft-maps screenshot option).</summary>
+    public OptionButton MapPicker => _maps;
 
     public override void _Ready()
     {
         AddThemeConstantOverride("separation", 8);
+
+        var mapRow = new HBoxContainer();
+        mapRow.AddThemeConstantOverride("separation", 12);
+        var mapLabel = Ui.Label("Map:", 15);
+        mapLabel.AutowrapMode = TextServer.AutowrapMode.Off;
+        mapLabel.VerticalAlignment = VerticalAlignment.Center;
+        mapRow.AddChild(mapLabel);
+        _maps = new OptionButton { CustomMinimumSize = new Vector2(280, 0), FitToLongestItem = true };
+        _maps.AddThemeFontSizeOverride("font_size", 15);
+        _maps.GetPopup().AddThemeFontSizeOverride("font_size", 15);
+        _maps.ItemSelected += index =>
+        {
+            if (index < 0 || index >= _mapIds.Count || _maps.IsItemDisabled((int)index)) return;
+            // Deferred: the handler rebuilds this dropdown, which shouldn't happen inside its own signal.
+            string id = _mapIds[(int)index];
+            Callable.From(() => MapPicked?.Invoke(id)).CallDeferred();
+        };
+        mapRow.AddChild(_maps);
+        _mapHint = Ui.Label("", 13);
+        _mapHint.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _mapHint.VerticalAlignment = VerticalAlignment.Center;
+        _mapHint.AddThemeColorOverride("font_color", new Color(0.75f, 0.75f, 0.78f));
+        mapRow.AddChild(_mapHint);
+        AddChild(mapRow);
 
         _presets = new HBoxContainer();
         _presets.AddThemeConstantOverride("separation", 12);
@@ -78,6 +113,53 @@ public partial class DraftPanel : VBoxContainer
         _rows.Clear();
         foreach (var card in cards.Values) _list.AddChild(Row(card));
         Refresh();
+    }
+
+    /// <summary>
+    /// Fills the map dropdown: playable maps by name, broken ones greyed out as "Name (can't be played)" with the reason
+    /// as their tooltip. <paramref name="pickedId"/> is shown as selected.
+    /// </summary>
+    public void SetMaps(IReadOnlyList<MapEntry> maps, string pickedId)
+    {
+        _maps.Clear();
+        _mapIds.Clear();
+        int broken = 0;
+        foreach (var map in maps)
+        {
+            int index = _mapIds.Count;
+            string text = map.Playable ? map.Name : $"{map.Name} (can't be played)";
+            if (!map.BuiltIn) text += map.Playable ? "  · saved" : "";
+            _maps.AddItem(text, index);
+            _mapIds.Add(map.Id);
+            if (!map.Playable)
+            {
+                broken++;
+                _maps.SetItemDisabled(index, true);
+                _maps.SetItemTooltip(index, map.Problem ?? "");
+            }
+            else if (!map.BuiltIn) _maps.SetItemTooltip(index, $"Saved map: {map.Id}.json");
+        }
+        int picked = _mapIds.IndexOf(pickedId);
+        if (picked >= 0) _maps.Select(picked);
+        _mapHint.Text = broken switch
+        {
+            0 => "",
+            1 => "1 map can't be played; hover it to see why.",
+            _ => $"{broken} maps can't be played; hover one to see why.",
+        };
+    }
+
+    /// <summary>Picks the map <paramref name="id"/> in the dropdown as a player would (for --pick-map); a broken or unknown map is refused.</summary>
+    public void PickMap(string id)
+    {
+        int index = _mapIds.IndexOf(id);
+        if (index < 0 || _maps.IsItemDisabled(index))
+        {
+            GD.PrintErr($"--pick-map={id}: no playable map with that id on the draft screen.");
+            return;
+        }
+        _maps.Select(index);
+        _maps.EmitSignal(OptionButton.SignalName.ItemSelected, (long)index);
     }
 
     private Control Row(UnitCard card)

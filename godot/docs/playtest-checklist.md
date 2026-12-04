@@ -13,6 +13,7 @@ Tick each item as you play. Note anything that feels wrong, not only bugs.
 - [ ] The log names the computer's army ("Computer's army: ...").
 - [ ] **Main menu**, then **Play**, returns to the draft screen with your last army still selected.
 - [ ] **Esc** on the draft screen returns to the title screen.
+- [ ] The draft screen's **Map** list shows Chainridge, Emberfrost Pass and your saved maps; broken maps are greyed out with the reason as a tooltip and can't be picked. Picking a map rebuilds the board behind the draft screen, rechecks your army against that map's start zone, and the match (and **Restart match**, **Rematch**, **Main menu** then **Play**) is played on the picked map.
 - [ ] While drafting, no computer figures or life total are shown; after **Start** they appear.
 - [ ] The Chainridge map shows stacked hex columns (a central ridge, two tall outcrops, a small pond), with your blue figures on the left and red on the right.
 - [ ] Terrain types are distinct (grass over earth, grey rock, translucent water sitting lower than the land), the hex under the cursor gets a thin gold outline, and sun shadows make each height level easy to read.
@@ -110,7 +111,7 @@ Tick each item as you play. Note anything that feels wrong, not only bugs.
 - [ ] Mute silences everything, at once, and stays muted after a relaunch.
 
 ## Terrain
-Play on Emberfrost Pass: start the game with `-- --map=emberfrost`.
+Play on Emberfrost Pass: pick it on the draft screen, or start the game with `-- --map=emberfrost`.
 - [ ] Lava burns at the end of a move: the move panel warns "Ends on lava: 1 wound" before you move there; ending there logs "... is burned by lava", flashes the figure orange and takes 1 wound. Passing over lava without stopping does nothing.
 - [ ] The ice die shows in the attack panel: attacking a figure on ice lists "On ice -1" under its defense dice. A Skirmisher (1 defense) on ice rolls no defense: the dice tray shows "No defense roll".
 - [ ] Trees, boulders and mountain peaks can't be entered and block sight: no move or attack highlight crosses them, and hovering or clicking one picks its hex.

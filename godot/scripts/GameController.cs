@@ -36,7 +36,13 @@ public partial class GameController : Node
     private bool _aiThinking;
     private bool _preview; // the game behind the title and draft screens: the computer's army stays hidden until Start
     private int _gameId;
-    private bool _dressed; // the sky, sun and table exist
+    // The sky, sun and table, sized to the board they were built around; rebuilt when a map of another size is picked.
+    private Node3D? _world;
+    private (Vector3 Center, float Radius) _worldFits;
+    // Every map the catalog lists, and the one being played: --map, or Chainridge, or the last one picked on the draft
+    // screen. Kept for the session, so Restart, Rematch and Main menu then Play stay on it.
+    private IReadOnlyList<MapEntry> _maps = Array.Empty<MapEntry>();
+    private MapEntry _map = null!;
     private bool _mouseInWindow = true;
     // The last match's armies (for Restart and Rematch) and the human's last draft (for Main menu).
     private Dictionary<string, Army>? _armies;
@@ -49,10 +55,10 @@ public partial class GameController : Node
     public override void _Process(double delta)
     {
         _board.SetHover(_turn.HoveredHex());
-        // --start-at-frame: press Play and Start with the drafted army, once, after N frames on the title screen.
-        if (_dev.StartAtFrame > 0 && _flow.Current == Screen.Title && (int)Engine.GetProcessFrames() >= _dev.StartAtFrame)
+        // --start-at-frame: press Start with the drafted army, once, after N frames on the title or draft screen.
+        if (_dev.StartAtFrame > 0 && _flow.Current is Screen.Title or Screen.Draft && (int)Engine.GetProcessFrames() >= _dev.StartAtFrame)
         {
-            GD.Print($"Starting the match from the title screen at frame {Engine.GetProcessFrames()} (--start-at-frame)");
+            GD.Print($"Starting the match from the {_flow.Current} screen at frame {Engine.GetProcessFrames()} (--start-at-frame)");
             _dev = _dev with { StartAtFrame = 0 };
             NewGame(_humanCards, Screen.Match);
         }
@@ -80,11 +86,18 @@ public partial class GameController : Node
             GD.PrintErr("--players needs --autoplay; playing with 2.");
             _dev = _dev with { Players = null };
         }
-        if (!System.IO.File.Exists(MapPath(_dev.Map)))
+        _maps = MapCatalog.List();
+        foreach (var broken in _maps.Where(m => !m.Playable))
+            GD.Print($"Map '{broken.Id}' can't be played: {broken.Problem}");
+        if (PickStartMap() is not { } startMap)
         {
-            GD.PrintErr($"--map={_dev.Map}: no such map in data/maps. Playing {DevOptions.DefaultMap}.");
-            _dev = _dev with { Map = DevOptions.DefaultMap };
+            GD.PrintErr("No playable map: data/maps has none that loads and passes the map checks.");
+            SetProcess(false);
+            SetProcessUnhandledInput(false);
+            GetTree().Quit(1);
+            return;
         }
+        _map = startMap;
         _naming = new MatchNaming(() => State, _human, _dev.Autoplay);
         BuildWorld();
         _flow = new AppFlow { Name = "AppFlow", Hud = _hud, PauseAtFrame = _dev.PauseAtFrame, RestartAtFrame = _dev.RestartAtFrame };
@@ -109,6 +122,7 @@ public partial class GameController : Node
             () => !_dev.Autoplay && !_player.Busy && !_aiThinking && _flow.Current == Screen.Match, () => _preview,
             () => !_dev.Autoplay && _mouseInWindow && State is not null && _flow.Current == Screen.Match, GetViewport, Submit);
         _hud.Start.StartRequested += ids => NewGame(ids, Screen.Match);
+        _hud.Start.Draft.MapPicked += PickMap;
         _markers.DraftChanged = RefreshRoster;
         _hud.Orders.UnitName = id => Hud.ShortName(State, id);
         _player.Drained += AfterEvents;
@@ -129,6 +143,20 @@ public partial class GameController : Node
             if (open == "settings") _flow.OpenOverlay(_hud.SettingsPanel);
             else if (open == "howto") _flow.OpenOverlay(_hud.HowToPlay);
             else if (open == "draft") _flow.Show(Screen.Draft);
+            else if (open == "draft-maps")
+            {
+                // The draft screen with the map list open, to see broken maps greyed out.
+                _flow.Show(Screen.Draft);
+                // After the panel has laid out, so the list opens under the dropdown.
+                GetTree().CreateTimer(Pacing.DevPopupDelay).Timeout += () =>
+                {
+                    _hud.Start.Draft.MapPicker.ShowPopup();
+                    GD.Print($"Map list open: {_hud.Start.Draft.MapPicker.GetPopup().Visible}");
+                };
+            }
+            // --pick-map: choose a map from the draft screen's list, as a player would.
+            if (_flow.Current == Screen.Draft && _dev.PickMap is { } pick)
+                GetTree().CreateTimer(Pacing.DevPopupDelay).Timeout += () => _hud.Start.Draft.PickMap(pick);
         }
     }
 
@@ -176,6 +204,7 @@ public partial class GameController : Node
     /// </summary>
     public void NewGame(IReadOnlyList<string> humanCards, Screen screen)
     {
+        RefreshMaps();
         var board = LoadBoard();
         var cards = CardLoader.FromJson(DataPaths.Read("cards.json"));
         int seats = _dev.Players ?? 2;
@@ -192,7 +221,7 @@ public partial class GameController : Node
             bool drafted = slot.Id != _human || _dev.Autoplay;
             var ids = drafted
                 ? ArmyDrafter.Choose(cards, Constants.ArmyPointBudget, zoneSize, (ulong)Random.Shared.NextInt64())
-                : humanCards;
+                : screen == Screen.Match ? humanCards : PreviewArmy(cards, humanCards, zoneSize);
             if (Draft.Validate(cards, ids, Constants.ArmyPointBudget, zoneSize) is { } reason)
             {
                 GD.PrintErr(drafted ? $"The computer could not draft an army for seat {slot.Id.Index}: {reason}" : $"Your army is not valid: {reason}");
@@ -205,10 +234,52 @@ public partial class GameController : Node
         StartGame(armies, screen);
     }
 
-    /// <summary>The map every match is played on: --map, or Chainridge. The one place a match's board is chosen.</summary>
-    private Board LoadBoard() => BoardLoader.FromJson(DataPaths.Read("maps", $"{_dev.Map}.json"));
+    /// <summary>The map every match is played on: the picked map. The one place a match's board is chosen.</summary>
+    private Board LoadBoard() => _map.Board!;
 
-    private static string MapPath(string id) => System.IO.Path.Combine(DataPaths.Root, "maps", $"{id}.json");
+    /// <summary>--map (a built-in or saved map id), else Chainridge, else the first playable map; null if none can be played.</summary>
+    private MapEntry? PickStartMap()
+    {
+        var wanted = _maps.FirstOrDefault(m => m.Id == _dev.Map);
+        if (wanted is { Playable: true }) return wanted;
+        if (wanted is null) GD.PrintErr($"--map={_dev.Map}: no such map in data/maps or {MapCatalog.UserFolder}. Playing {MapCatalog.DefaultId}.");
+        else GD.PrintErr($"--map={_dev.Map}: this map can't be played ({wanted.Problem}). Playing {MapCatalog.DefaultId}.");
+        return _maps.FirstOrDefault(m => m.Id == MapCatalog.DefaultId && m.Playable) ?? _maps.FirstOrDefault(m => m.Playable);
+    }
+
+    /// <summary>
+    /// Lists the maps again (a map saved or broken since is shown as it is now) and keeps the picked one, freshly loaded.
+    /// If the picked map is gone or now broken, the copy already loaded keeps being played; it just isn't in the list.
+    /// </summary>
+    private void RefreshMaps()
+    {
+        _maps = MapCatalog.List();
+        if (_maps.FirstOrDefault(m => m.Id == _map.Id) is { Playable: true } fresh) _map = fresh;
+        else GD.PrintErr($"Map '{_map.Id}' is no longer in the catalog or can't be played now; playing the copy loaded earlier.");
+    }
+
+    /// <summary>Picked on the draft screen: the preview board, the zone size the draft is checked against, and every later match switch to that map.</summary>
+    private void PickMap(string id)
+    {
+        if (_maps.FirstOrDefault(m => m.Id == id) is not { Playable: true } entry || entry.Id == _map.Id) return;
+        _map = entry;
+        GD.Print($"Map picked: {entry.Name} ({entry.Id})");
+        NewGame(_humanCards, Screen.Draft);
+    }
+
+    /// <summary>
+    /// The human's figures shown behind the title and draft screens: their army, or, if it doesn't fit this map's
+    /// start zone, its longest legal first part (the draft screen itself shows why the full army can't start).
+    /// </summary>
+    private static IReadOnlyList<string> PreviewArmy(IReadOnlyDictionary<string, UnitCard> cards, IReadOnlyList<string> ids, int zoneSize)
+    {
+        for (int n = ids.Count; n > 0; n--)
+        {
+            var part = ids.Take(n).ToList();
+            if (Draft.Validate(cards, part, Constants.ArmyPointBudget, zoneSize) is null) return part;
+        }
+        return ids;
+    }
 
     /// <summary>Restart match and Rematch: the same armies with a new seed.</summary>
     private void RestartMatch()
@@ -250,16 +321,10 @@ public partial class GameController : Node
         _move.ClearMovePreview();
         _aiThinking = false;
         _board.Build(board);
-        if (!_dressed)
-        {
-            // The sky, sun and table are built once, around the first board.
-            var world = new Node3D { Name = "World" };
-            AddChild(world);
-            WorldDressing.Build(world, _board.BoardCenter, _board.BoardRadius);
-            _dressed = true;
-        }
+        DressWorld();
         _camera.SetHome(_board.BoardCenter, _board.BoardRadius);
-        if (screen == Screen.Match) _camera.ResetView(); // a new match (Start, Restart, Rematch) starts from the default view
+        // A new match (Start, Restart, Rematch) starts from the default view; behind the menus, the view of this board.
+        _camera.ResetView();
         _preview = screen is Screen.Title or Screen.Draft;
         SpawnFigures();
         if (screen == Screen.Match && _dev.CameraFocus is int focus && _figures.TryGetValue(focus, out var focused))
@@ -271,6 +336,7 @@ public partial class GameController : Node
         _hud.Card.Visible = false;
         // Keeps the human's last picks, so the draft screen reopens with them.
         _hud.Start.Draft.Setup(cards, presets, board.StartZones[_slots.First(s => s.Id == _human).StartZone].Count, _humanCards);
+        _hud.Start.Draft.SetMaps(_maps, _map.Id);
         _flow.Show(screen);
         if (_preview)
         {
@@ -278,6 +344,7 @@ public partial class GameController : Node
             return;
         }
         _hud.Log($"New game on {board.Name}.");
+        GD.Print($"New game on {board.Name}.");
         foreach (var slot in _slots)
         {
             if (slot.Id == _human && !_dev.Autoplay) continue;
@@ -287,6 +354,25 @@ public partial class GameController : Node
             GD.Print(line);
         }
         AfterEvents();
+    }
+
+    /// <summary>
+    /// The sky, sun and table around the board just built: made once, and made again only when a board of another
+    /// center or size is up. The old set leaves the tree before the new one enters, so only one environment ever exists.
+    /// </summary>
+    private void DressWorld()
+    {
+        var fits = (_board.BoardCenter, _board.BoardRadius);
+        if (_world is not null && _worldFits == fits) return;
+        if (_world is not null)
+        {
+            RemoveChild(_world);
+            _world.QueueFree();
+        }
+        _world = new Node3D { Name = "World" };
+        AddChild(_world);
+        WorldDressing.Build(_world, fits.BoardCenter, fits.BoardRadius);
+        _worldFits = fits;
     }
 
     private void SpawnFigures()

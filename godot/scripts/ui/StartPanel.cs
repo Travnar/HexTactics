@@ -5,7 +5,7 @@ using Tactics.Rules;
 
 namespace Tactics.Game.UI;
 
-/// <summary>The draft screen: build your army and start, or go back to the title screen.</summary>
+/// <summary>The draft screen: pick a map, build your army and start, or go back to the title screen.</summary>
 public partial class StartPanel : Control
 {
     /// <summary>Raised with the human's card ids. The panel stays up; GameController hides it once the army is accepted.</summary>
@@ -19,7 +19,7 @@ public partial class StartPanel : Control
         var box = new VBoxContainer { CustomMinimumSize = new Vector2(760, 0) };
         box.AddThemeConstantOverride("separation", 6);
         box.AddChild(Ui.Heading("Draft your army"));
-        box.AddChild(Ui.Label($"You against the computer on Chainridge. Draft an army of up to {Constants.ArmyPointBudget} points.", 15));
+        box.AddChild(Ui.Label($"You against the computer. Pick a map and draft an army of up to {Constants.ArmyPointBudget} points.", 15));
         Draft = new DraftPanel();
         Draft.StartRequested += ids => StartRequested?.Invoke(ids);
         box.AddChild(Draft);

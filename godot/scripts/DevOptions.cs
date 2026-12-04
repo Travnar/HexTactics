@@ -11,13 +11,16 @@ namespace Tactics.Game;
 /// --screenshot=path.png --frames=N (save a screenshot after N frames and quit; with --frames=0, F12 saves one),
 /// --screenshot-screen=title|draft|match|paused|result (count the screenshot frames only once that screen is up),
 /// --screenshot-event=AttackResolved|FigureMoved|FigureDestroyed|... (count them only once a rules event of that type plays),
-/// --open=settings|howto|draft (open that panel over the title screen, or go on to the draft screen), --pause-at-frame=N
+/// --open=settings|howto|draft|draft-maps (open that panel over the title screen, or go on to the draft screen, with
+/// draft-maps also opening its map list), --pause-at-frame=N
 /// (open the pause menu at frame N, counted from app start, if a match is up; ignored under --autoplay),
 /// --restart-at-frame=N (choose Restart match at frame N, counted from app start, once a match is up) and --start-at-frame=N (start the match
-/// with the drafted army after N frames on the title screen), --camera-focus=<figureId> or --camera-focus=<col>,<row>
+/// with the drafted army after N frames on the title or draft screen), --camera-focus=<figureId> or --camera-focus=<col>,<row>
 /// (start a match with the camera close on that figure, or on that hex in the map's rows and columns) and --camera-distance=N (how close, default 7), --players=N (with --autoplay: an N-seat
-/// free-for-all on the map's start zones 1 to N, 2 to Constants.MaxPlayers), --map=<id> (play data/maps/<id>.json, default
-/// ridge, for every match: autoplay, --start and screenshots), --dump-sfx=<dir> (write every sound effect to
+/// free-for-all on the map's start zones 1 to N, 2 to Constants.MaxPlayers), --map=<id> (the map to play and to show picked on the
+/// draft screen: a built-in id from data/maps or a saved map id from user://maps, file name without ".json"; default
+/// ridge, for every match: autoplay, --start and screenshots; an unknown or broken map falls back to ridge), --pick-map=<id> (with --open=draft: pick that map from the draft screen's list, as
+/// a player would), --dump-sfx=<dir> (write every sound effect to
 /// that directory as a .wav file and quit).
 /// Both --autoplay and --start skip the title screen; --start is ignored under --autoplay, which drafts every army.
 /// </summary>
@@ -32,11 +35,13 @@ public sealed record DevOptions
     public Screen? ScreenshotScreen { get; init; }
     /// <summary>A rules event type name; the screenshot frames are counted only once one of these starts playing.</summary>
     public string? ScreenshotEvent { get; init; }
-    /// <summary>"settings", "howto" or "draft": a panel to open over the title screen at start, or the draft screen.</summary>
+    /// <summary>"settings", "howto", "draft" or "draft-maps": a panel to open over the title screen at start, or the draft screen (with its map list open).</summary>
     public string? Open { get; init; }
     public int PauseAtFrame { get; init; }
     public int RestartAtFrame { get; init; }
     public int StartAtFrame { get; init; }
+    /// <summary>A map id to pick from the draft screen's list after --open=draft, as a player would, or null.</summary>
+    public string? PickMap { get; init; }
     /// <summary>A figure id to center the camera on when a match starts, for close-up screenshots, or null.</summary>
     public int? CameraFocus { get; init; }
     /// <summary>A hex (map column and row) to center the camera on when a match starts, for close-ups of the terrain, or null.</summary>
@@ -44,9 +49,8 @@ public sealed record DevOptions
     public float CameraFocusDistance { get; init; } = 7f;
     /// <summary>Seats in an --autoplay match (each its own team), or null for the usual two.</summary>
     public int? Players { get; init; }
-    /// <summary>The map to play: a file name in data/maps without ".json".</summary>
-    public string Map { get; init; } = DefaultMap;
-    public const string DefaultMap = "ridge";
+    /// <summary>The map to play: a <see cref="MapCatalog"/> id (a file name in data/maps or user://maps without ".json").</summary>
+    public string Map { get; init; } = MapCatalog.DefaultId;
     /// <summary>A directory to write the synthesized sound effects to (as .wav files) before quitting, or null.</summary>
     public string? DumpSfx { get; init; }
 
@@ -94,10 +98,11 @@ public sealed record DevOptions
             else if (arg.StartsWith("--map="))
             {
                 string id = arg["--map=".Length..];
-                // A bare file name only, so the option can't reach outside data/maps.
+                // A bare file name only, so the option can't reach outside the map folders.
                 if (id.Length > 0 && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-')) options = options with { Map = id };
-                else Godot.GD.PrintErr($"--map takes a map file name from data/maps without \".json\"; '{arg}' ignored.");
+                else Godot.GD.PrintErr($"--map takes a map id (a file name in data/maps or user://maps without \".json\"); '{arg}' ignored.");
             }
+            else if (arg.StartsWith("--pick-map=")) options = options with { PickMap = arg["--pick-map=".Length..] };
             else if (arg.StartsWith("--dump-sfx=")) options = options with { DumpSfx = arg["--dump-sfx=".Length..] };
             else if (arg.StartsWith("--restart-at-frame=")) options = options with { RestartAtFrame = int.Parse(arg["--restart-at-frame=".Length..]) };
         }
