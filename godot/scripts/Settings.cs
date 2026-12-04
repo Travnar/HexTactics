@@ -80,7 +80,10 @@ public static class Settings
         if (err != Error.Ok) GD.PrintErr($"Could not save settings: {err}");
     }
 
-    /// <summary>Sets the master bus from the volume and mute settings, so every sound follows them.</summary>
+    /// <summary>
+    /// Sets the master bus from the volume and mute settings, so every sound follows them at once. This is the only
+    /// volume control: <see cref="SoundBank"/> plays everything on Master at 0 dB.
+    /// </summary>
     private static void ApplyAudio()
     {
         int master = AudioServer.GetBusIndex("Master");

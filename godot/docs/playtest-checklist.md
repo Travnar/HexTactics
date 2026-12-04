@@ -93,7 +93,15 @@ Tick each item as you play. Note anything that feels wrong, not only bugs.
 - [ ] **Main menu** returns to the title screen.
 - [ ] Settings persist across launches.
 - [ ] Game speed changes pacing (dice, moves and banners play faster or slower).
-- [ ] Mute silences sound.
+
+## Sound
+- [ ] Buttons click, in menus too (title, draft, pause menu, settings, result screen), including while paused.
+- [ ] Dice rattle: one rattle per die as the dice tray (and the initiative roll) reveals them.
+- [ ] Each hop of a move makes a soft step; hits thump with the red "-N", "Blocked" makes a light tink, and a destroyed figure's topple rumbles.
+- [ ] Each turn's banner opens with a soft two-note chime; the result screen plays a rising phrase for Victory (or a win in a computer-only game) and a falling one for Defeat.
+- [ ] Nothing but button clicks plays while the game is paused.
+- [ ] The volume slider works: moving it changes the volume at once (a click plays when you let go), and the level is kept after a relaunch.
+- [ ] Mute silences everything, at once, and stays muted after a relaunch.
 
 ## Feel (write a sentence each)
 - Does height matter enough?

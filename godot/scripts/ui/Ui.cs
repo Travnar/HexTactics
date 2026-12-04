@@ -35,6 +35,8 @@ internal static class Ui
     public static Button Button(string text, System.Action onPressed)
     {
         var b = new Button { Text = text, CustomMinimumSize = new Vector2(140, 36) };
+        // Every UI button is made here, so every press clicks (before its action, which may change the screen).
+        b.Pressed += () => SoundBank.Play(Sfx.Click);
         b.Pressed += onPressed;
         return b;
     }

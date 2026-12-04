@@ -15,7 +15,8 @@ namespace Tactics.Game;
 /// match), --restart-at-frame=N (choose Restart match at frame N of a match) and --start-at-frame=N (start the match
 /// with the drafted army after N frames on the title screen), --camera-focus=<figureId> (start a match with the camera
 /// close on that figure) and --camera-distance=N (how close, default 7), --players=N (with --autoplay: an N-seat
-/// free-for-all on the map's start zones, 2 to Constants.MaxPlayers).
+/// free-for-all on the map's start zones, 2 to Constants.MaxPlayers), --dump-sfx=<dir> (write every sound effect to
+/// that directory as a .wav file and quit).
 /// Both --autoplay and --start skip the title screen.
 /// </summary>
 public sealed record DevOptions
@@ -39,6 +40,8 @@ public sealed record DevOptions
     public float CameraFocusDistance { get; init; } = 7f;
     /// <summary>Seats in an --autoplay match (each its own team), or null for the usual two.</summary>
     public int? Players { get; init; }
+    /// <summary>A directory to write the synthesized sound effects to (as .wav files) before quitting, or null.</summary>
+    public string? DumpSfx { get; init; }
 
     /// <summary>The rules event type names --screenshot-event accepts.</summary>
     private static readonly HashSet<string> EventNames = typeof(Tactics.Rules.GameEvent).Assembly.GetTypes()
@@ -75,6 +78,7 @@ public sealed record DevOptions
                     options = options with { Players = n };
                 else Godot.GD.PrintErr($"--players must be {Tactics.Rules.Constants.MinPlayers} to {Tactics.Rules.Constants.MaxPlayers}; '{arg}' ignored.");
             }
+            else if (arg.StartsWith("--dump-sfx=")) options = options with { DumpSfx = arg["--dump-sfx=".Length..] };
             else if (arg.StartsWith("--restart-at-frame=")) options = options with { RestartAtFrame = int.Parse(arg["--restart-at-frame=".Length..]) };
         }
         return options;

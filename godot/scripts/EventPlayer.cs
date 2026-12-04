@@ -11,7 +11,7 @@ namespace Tactics.Game;
 /// Plays rules events (and banner steps) back one at a time as animations, then raises <see cref="Drained"/>.
 /// A step can wait on the player (Roll defense); <see cref="Drained"/> is raised only when the queue is empty and no step is open.
 /// Figures hop along their path, melee attackers lunge and ranged ones shoot, the dice tray rolls, the hit figure shows
-/// "-N" or "Blocked", and destroyed figures topple and sink. Every wait and tween is guarded by the generation counter,
+/// "-N" or "Blocked", and destroyed figures topple and sink, each with its sound (<see cref="SoundBank"/>). Every wait and tween is guarded by the generation counter,
 /// so <see cref="Reset"/> stops all of it.
 /// </summary>
 public partial class EventPlayer : Node
@@ -172,6 +172,7 @@ public partial class EventPlayer : Node
                     float arc = Pacing.HopHeight + Mathf.Abs(b.Y - a.Y);
                     tween.TweenCallback(Callable.From(() => fig.FaceToward(b, leanToCamera: false)));
                     tween.TweenMethod(Callable.From<float>(t => fig.Position = Arc(a, b, arc, t)), 0f, 1f, Pacing.HopPerHex);
+                    tween.TweenCallback(Callable.From(() => SoundBank.Play(Sfx.Step))); // as it lands
                     from = b;
                 }
                 return;
@@ -230,6 +231,7 @@ public partial class EventPlayer : Node
                 return;
             case TurnStarted t:
                 Hud.Log($"P{t.Player.Index + 1} reveals Order {Hud.Numeral(t.OrderIndex)}.");
+                SoundBank.Play(Sfx.TurnStart);
                 ShowBanner(TurnBannerText(t));
                 return;
             case TurnSkipped t:
@@ -309,6 +311,7 @@ public partial class EventPlayer : Node
     private void ShowHit(FigureView? target, int wounds)
     {
         if (wounds > 0) { Next(); return; }
+        SoundBank.Play(Sfx.Block);
         if (target is not null) TrackEffect(FloatingText.Spawn(Effects, TextAbove(target), "Blocked", BlockedColor));
         After(Pacing.WoundFlash);
     }
@@ -316,6 +319,7 @@ public partial class EventPlayer : Node
     /// <summary>The wounded figure flashes red and "-N" (the wounds dealt, capped at its remaining life) rises from it.</summary>
     private void ShowWound(FigureWounded w)
     {
+        SoundBank.Play(Sfx.Hit);
         if (FigureLookup(w.FigureId) is { } fig)
         {
             fig.Flash(WoundColor);
@@ -330,6 +334,7 @@ public partial class EventPlayer : Node
     private void Topple(FigureView fig)
     {
         fig.BeginDestroyed();
+        SoundBank.Play(Sfx.Destroy);
         // Turn to the one who struck it, so it falls backward, away from them.
         if (_lastHit is { } hit && hit.FigureId == fig.FigureId) fig.FaceToward(hit.From, leanToCamera: false);
         var tween = NewTween(() => { fig.Visible = false; Next(); });

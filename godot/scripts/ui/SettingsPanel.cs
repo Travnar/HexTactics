@@ -31,6 +31,8 @@ public partial class SettingsPanel : Control
 
         _volume = Slider(0, 1, 0.05);
         _volume.ValueChanged += v => { Settings.MasterVolume = (float)v; Refresh(); };
+        // A click when the slider is let go, so you hear the new level.
+        _volume.DragEnded += _ => SoundBank.Play(Sfx.Click);
         _volumeValue = Value();
         grid.AddChild(Caption("Master volume"));
         grid.AddChild(_volume);

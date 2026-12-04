@@ -69,6 +69,15 @@ public partial class GameController : Node
         GetWindow().MouseExited += () => _mouseInWindow = false;
         _dev = DevOptions.Parse(OS.GetCmdlineUserArgs());
         Settings.Load();
+        SoundBank.Init(this);
+        if (_dev.DumpSfx is { } dumpDir)
+        {
+            SoundBank.Dump(dumpDir);
+            SetProcess(false);
+            SetProcessUnhandledInput(false);
+            GetTree().Quit();
+            return;
+        }
         if (_dev.Speed is double speed) Settings.OverrideSpeed((float)speed);
         if (_dev.Players is not null && !_dev.Autoplay)
         {
@@ -493,6 +502,7 @@ public partial class GameController : Node
         if (State.IsDraw) title = "Draw";
         else if (_dev.Autoplay) title = $"Team {State.WinningTeam!.Value.Index + 1} wins";
         else title = State.WinningTeam == State.TeamOf(_human) ? "Victory" : "Defeat";
+        SoundBank.Play(title == "Defeat" ? Sfx.Defeat : Sfx.Victory);
         int round = Math.Min(State.Round, Constants.MaxRounds);
         _hud.SetMessage("");
         var detail = new System.Text.StringBuilder($"Ended in round {round} of {Constants.MaxRounds}.\n");

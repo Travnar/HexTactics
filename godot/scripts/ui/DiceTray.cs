@@ -119,6 +119,7 @@ public partial class DiceTray : Control
         if (gen != _generation) return;
         if (index >= faces.Count) { then(); return; }
         row.AddChild(Die(faces[index], attack));
+        SoundBank.Play(Sfx.Dice);
         Wait(gen, Pacing.DieReveal, () => Reveal(gen, row, faces, attack, then, index + 1));
     }
 

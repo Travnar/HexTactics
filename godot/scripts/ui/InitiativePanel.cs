@@ -108,6 +108,7 @@ public partial class InitiativePanel : Control
         }
         var (die, roll) = _dice[index];
         die.Text = roll.ToString();
+        SoundBank.Play(Sfx.Dice);
         GetTree().CreateTimer(Pacing.DieReveal, processAlways: false).Timeout += () => Reveal(gen, index + 1);
     }
 
