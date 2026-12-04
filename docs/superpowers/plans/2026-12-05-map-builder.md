@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Add lava, ice, trees, boulders and taller mountains with real rules, a new premade map "Emberfrost Pass", a map picker, and an in-game map builder that saves maps you can play.
+**Goal:** Add lava, ice, trees, boulders, mountain peaks and taller rock columns with real rules, a new premade map "Emberfrost Pass", a map picker, and an in-game map builder that saves maps you can play.
 
 **Architecture:** Terrain and feature data, saving and validation, and all rule effects live in `Tactics.Rules`. The AI picks the effects up through the same queries. Godot adds terrain visuals, rule feedback, a `MapCatalog`, a draft-screen picker and a `MapBuilder` screen. All of them load and validate maps through Rules.
 
@@ -48,9 +48,9 @@
 **Interfaces:**
 - **Terrain and features:**
   - `enum Terrain { Ground, Rock, Water, Lava, Ice }`. The map letters are G, R, W, L and I.
-  - `enum Feature { None, Tree, Boulder }`.
+  - `enum Feature { None, Tree, Boulder, Mountain }`. A mountain is a peak piece that stands on a hex and fills it, like a tree (Travis).
   - `Tile` becomes `Tile(Hex Hex, int Height, Terrain Terrain, Feature Feature = Feature.None)`.
-- **Map JSON:** an optional `features` block of rows, the same shape as `terrain`, using `.`, `T` and `B`. If it's missing, every hex has no feature.
+- **Map JSON:** an optional `features` block of rows, the same shape as `terrain`, using `.`, `T`, `B` and `M`. If it's missing, every hex has no feature.
 - `BoardLoader.MaxHeight = 6`.
 - **`BoardWriter.ToJson(Board board) : string`**
   - Writes the smallest offset rectangle that covers every tile, using `.` for holes.
@@ -111,7 +111,7 @@
 - **AI:** where `GreedyAgent` scores a destination, ending on lava costs the expected value of 1 wound. A destroyed figure is valued by the existing figure-loss weighting. Its damage math uses `Combat.DefenseDice`, so ice is counted automatically. Confirm this.
 
 - [ ] **Step 1: Write the failing tests:**
-  - `Feature_BlocksMovementThrough`
+  - `Feature_BlocksMovementThrough` (each of Tree, Boulder and Mountain)
   - `Feature_HexNotReachable`
   - `Feature_BlocksLineOfSight`
   - `Height6Column_BlocksLineOfSight`
@@ -145,7 +145,7 @@
   - an ice shelf
   - 3 or more tree stands
   - boulder fields
-  - a mountain spine reaching heights 5 to 6
+  - a mountain spine reaching heights 5 to 6, topped or flanked by several mountain peaks
   - some water
   - 4 start zones of 12 hexes, one near each corner
 
@@ -155,6 +155,7 @@
   - Ice: a pale blue-white glossy top.
   - Trees: a trunk with 2 or 3 stacked cones, scale varied per hex but stable.
   - Boulders: 2 or 3 squashed rocks.
+  - Mountain peaks: a tall jagged spire (about 2.5–3 tall), optionally snow-capped.
   - Features stand on the hex top and cast shadows. Hovering a feature hex outlines it.
 - **Feedback:**
   - The move panel shows "Ends on lava: 1 wound" when `EndsOnLava` is set.
@@ -170,8 +171,8 @@
 - [ ] **Step 4:** Add a checklist section "## Terrain" with these lines:
   - lava burns at the end of a move
   - the ice die shows in the attack panel
-  - trees and boulders can't be entered and block sight
-  - mountains block sight
+  - trees, boulders and mountain peaks can't be entered and block sight
+  - tall rock columns block sight
 - [ ] **Step 5: Commit** `feat(godot): Emberfrost Pass with lava, ice, trees and boulders`.
 
 ### Task 4: Map catalog and draft-screen map picker
@@ -220,7 +221,7 @@
   - **Left palette:**
     - Height: left click raises, right click lowers.
     - Terrain brushes: Grass, Rock, Water, Lava, Ice.
-    - Tree, Boulder, Clear feature.
+    - Tree, Boulder, Mountain, Clear feature.
     - Add hex and Remove hex. Add hex shows ghost hexes around the map's edge so new hexes can be clicked.
     - Zone 1, 2, 3, 4 and Erase zone.
   - **Top bar:**

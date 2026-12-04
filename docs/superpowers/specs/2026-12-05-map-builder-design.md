@@ -24,8 +24,8 @@ Maps are the next most important part of the game (Travis). Players should be ab
 - **New terrain with real rules (Travis):**
   - **Lava:** a figure that ends a move on lava, or is pulled onto it, takes 1 wound.
   - **Ice:** a figure standing on ice rolls 1 fewer defense die.
-  - **Trees and boulders** fill a hex. They can't be entered or passed through, and they block line of sight.
-  - **Mountains** are tall rock columns. The maximum height goes from 4 to 6, and taller columns already block sight.
+  - **Trees, boulders and mountain peaks** fill a hex. They can't be entered or passed through, and they block line of sight. Mountain peaks are terrain pieces that take up a hex (Travis, 2026-12-05).
+  - **Tall rock columns** also exist. The maximum height goes from 4 to 6, and taller columns already block sight.
 - **One new premade map, "Emberfrost Pass".** It is larger and more intricate than Chainridge: a lava channel, an ice shelf, stands of trees, boulder fields and a mountain spine, with 4 start zones of 12 hexes.
 - **The computer plays the new terrain properly.** It avoids ending a move on lava, values ice, and respects the new sight and movement blockers. The move preview and attack panel show the terrain effects.
 
@@ -60,7 +60,7 @@ For terrain, "Real rules" was chosen by Travis over cosmetic-only and over decid
 
 ### Rules (`Tactics.Rules`)
 - **Terrain** becomes `Terrain { Ground, Rock, Water, Lava, Ice }`, with map letters G, R, W, L and I.
-- **Features:** `Feature { None, Tree, Boulder }`. `Tile` gains a `Feature`, which defaults to None. Maps get an optional `features` row block: `.` for none, `T` for a tree, `B` for a boulder.
+- **Features:** `Feature { None, Tree, Boulder, Mountain }`. `Tile` gains a `Feature`, which defaults to None. Maps get an optional `features` row block: `.` for none, `T` for a tree, `B` for a boulder, `M` for a mountain. A mountain is a peak that stands on a hex like a tree does (Travis, 2026-12-05). It is separate from tall rock columns, and both exist.
 - `BoardLoader.MaxHeight` goes from 4 to 6.
 - **Movement:** a hex with a feature can't be entered or passed through. Water keeps its current rule: entering it ends movement.
 - **Line of sight:** a hex with a feature blocks sight, whatever its height.
@@ -82,6 +82,7 @@ For terrain, "Real rules" was chosen by Travis over cosmetic-only and over decid
   - Ice: pale and glossy.
   - Trees: trunk plus stacked cones, built from primitives.
   - Boulders: a clustered rock mound.
+  - Mountain peaks: a tall jagged rock spire, maybe snow-capped, clearly taller than a tree.
   - The feature models and colors live in the catalogs.
 - **Rule feedback:**
   - The move preview warns "Ends on lava: 1 wound".
@@ -93,7 +94,7 @@ For terrain, "Real rules" was chosen by Travis over cosmetic-only and over decid
   - Left: tool palette.
     - Raise or lower: left click raises, right click lowers.
     - Terrain brushes.
-    - Tree, Boulder, Clear feature.
+    - Tree, Boulder, Mountain, Clear feature.
     - Add or remove hex.
     - Start zone 1–4, and erase zone.
   - Top: New (width × height), Load, Save (name), Test play, Back.
