@@ -108,8 +108,7 @@ public partial class Hud : CanvasLayer
         AddChild(GameOver);
 
         Start = new StartPanel();
-        Start.SetAnchorsPreset(Control.LayoutPreset.Center);
-        Start.Position = new Vector2(-200, -120);
+        Start.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(Start);
     }
 

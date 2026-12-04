@@ -24,6 +24,16 @@ public static class VisualCatalog
         return Color.FromHsv((0.12f + seat * 0.618034f) % 1f, 0.7f, 0.9f);
     }
 
+    /// <summary>The color a faction's card names are written in. Unknown factions get a stable hue from their name.</summary>
+    public static Color FactionColor(string faction)
+    {
+        if (faction == "Ironbound") return new Color(0.62f, 0.74f, 0.88f);
+        if (faction == "Unfettered") return new Color(0.96f, 0.66f, 0.32f);
+        int hash = 0;
+        foreach (char c in faction) hash = hash * 31 + c;
+        return Color.FromHsv((hash & 0xFFFF) / 65536f, 0.5f, 0.95f);
+    }
+
     /// <summary>A model for a unit's figures, by the card's visual id. Null means use the placeholder capsule.</summary>
     public static PackedScene? FigureScene(string visualId) => null;
 

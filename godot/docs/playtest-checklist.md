@@ -5,7 +5,13 @@ Setup: install the .NET 8 SDK and Godot 4.7 **.NET** edition. Open `godot/projec
 Tick each item as you play. Note anything that feels wrong, not only bugs.
 
 ## Start
-- [ ] The title screen shows "Champions of Shackle" with two buttons. Start as **the Ironbound**.
+- [ ] The title screen shows "Champions of Shackle" and the draft screen, which lists all six cards with their costs.
+- [ ] Adding and removing units updates "Points X / 300 · N figures".
+- [ ] Going over the budget shows the reason and disables **Start**.
+- [ ] Both presets, **The Ironbound** and **The Unfettered**, load their armies.
+- [ ] Load **The Ironbound** and press **Start**: the game begins with exactly your drafted units.
+- [ ] The log names the computer's army ("Computer's army: ...").
+- [ ] **Play again** returns to the draft screen with your last army still selected.
 - [ ] The Chainridge map shows stacked hex columns (a central ridge, two tall outcrops, a small pond), with your blue figures on the left and red on the right.
 - [ ] The camera works: right-drag orbits, middle-drag or WASD pans, and the wheel zooms.
 
@@ -55,7 +61,7 @@ Tick each item as you play. Note anything that feels wrong, not only bugs.
 ## Computer opponent and the end
 - [ ] The computer never stalls for more than about 1 second per action.
 - [ ] Destroyed figures disappear. The game ends with Victory, Defeat or Draw (after round 12, the side with more life left wins).
-- [ ] "Play again" returns to the title screen and a new game starts cleanly.
+- [ ] "Play again" returns to the draft screen and a new game starts cleanly.
 
 ## Pacing and rolls
 - [ ] Dice appear one at a time in the dice tray.

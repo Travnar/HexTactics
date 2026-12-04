@@ -12,7 +12,9 @@ namespace Tactics.Game;
 /// <summary>
 /// Owns the game state. Every change goes through <see cref="Submit"/>, which calls the rules and hands
 /// the resulting events to the <see cref="EventPlayer"/>. AI seats decide on a background thread.
-/// Dev options (after "--" on the command line): --autoplay (AI plays every seat), --start=ironbound|unfettered (skip the title screen), --speed=N,
+/// Each seat drafts its own army before the match: the human on the draft screen, the computer with <see cref="ArmyDrafter"/>.
+/// Dev options (after "--" on the command line): --autoplay (AI drafts and plays every seat), --start=ironbound|unfettered
+/// (skip the draft screen with that preset army; the computer still drafts), --speed=N,
 /// --screenshot=path.png --frames=N (save a screenshot after N frames and quit; with --frames=0, F12 saves one).
 /// </summary>
 public partial class GameController : Node
@@ -48,7 +50,7 @@ public partial class GameController : Node
         GetWindow().Title = GameInfo.Title;
         ParseArgs();
         BuildWorld();
-        _hud.Start.StartRequested += (human, ai) => NewGame(human, ai);
+        _hud.Start.StartRequested += ids => NewGame(ids);
         _hud.GameOver.PlayAgain += () => _hud.Start.Visible = true;
         _hud.Orders.ChipPressed += OnChipPressed;
         _hud.Orders.Confirmed += OnOrdersConfirmed;
@@ -60,9 +62,14 @@ public partial class GameController : Node
         _hud.Move.LeapToggled += OnLeapToggled;
         _player.Drained += AfterEvents;
 
-        // Show the board behind the start screen.
-        if (_startArmy is not null) NewGame(_startArmy, _startArmy == "ironbound" ? "unfettered" : "ironbound");
-        else NewGame("ironbound", "unfettered", showStart: !_autoplay);
+        // Show the board behind the draft screen, with the first preset army picked to start from.
+        var armies = ArmyLoader.FromJson(DataPaths.Read("armies.json"));
+        if (_startArmy is not null)
+        {
+            if (armies.TryGetValue(_startArmy, out var preset)) NewGame(preset.CardIds);
+            else GD.PrintErr($"Unknown --start army '{_startArmy}'. Choose one of: {string.Join(", ", armies.Keys)}.");
+        }
+        else NewGame(armies.Values.First().CardIds, showStart: !_autoplay);
     }
 
     private void ParseArgs()
@@ -121,22 +128,44 @@ public partial class GameController : Node
         AddChild(_player);
     }
 
-    public void NewGame(string humanArmy, string aiArmy, bool showStart = false)
+    /// <summary>
+    /// Starts a game with the human playing <paramref name="humanCards"/> (ignored with --autoplay) and every computer
+    /// seat drafting its own army, without seeing anyone else's. With <paramref name="showStart"/> the draft screen
+    /// opens over the new board.
+    /// </summary>
+    public void NewGame(IReadOnlyList<string> humanCards, bool showStart = false)
     {
+        var board = BoardLoader.FromJson(DataPaths.Read("maps", "ridge.json"));
+        var cards = CardLoader.FromJson(DataPaths.Read("cards.json"));
+        var presets = ArmyLoader.FromJson(DataPaths.Read("armies.json"));
+        var slots = new List<PlayerSlot>
+        {
+            new(new PlayerId(0), new TeamId(0), "draft-0", 0),
+            new(new PlayerId(1), new TeamId(1), "draft-1", 1),
+        };
+        // The view layer is the only place allowed to pick a random seed.
+        ulong seed = (ulong)Random.Shared.NextInt64();
+        var armies = new Dictionary<string, Army>();
+        foreach (var slot in slots)
+        {
+            int zoneSize = board.StartZones[slot.StartZone].Count;
+            bool drafted = slot.Id != _human || _autoplay;
+            var ids = drafted
+                ? ArmyDrafter.Choose(cards, Constants.ArmyPointBudget, zoneSize, (ulong)Random.Shared.NextInt64())
+                : humanCards;
+            if (Draft.Validate(cards, ids, Constants.ArmyPointBudget, zoneSize) is { } reason)
+            {
+                GD.PrintErr(drafted ? $"The computer could not draft an army for seat {slot.Id.Index}: {reason}" : $"Your army is not valid: {reason}");
+                return;
+            }
+            string name = slot.Id == _human ? "Your army" : "Computer's army";
+            armies[slot.ArmyId] = new Army(slot.ArmyId, name, ids);
+        }
+
         _player.Reset();
         _player.Interactive = !_autoplay;
         _player.IsHumanFigure = id => State.Units.Values.Any(u => u.Owner == _human && u.FigureIds.Contains(id));
         _gameId++;
-        var board = BoardLoader.FromJson(DataPaths.Read("maps", "ridge.json"));
-        var cards = CardLoader.FromJson(DataPaths.Read("cards.json"));
-        var armies = ArmyLoader.FromJson(DataPaths.Read("armies.json"));
-        var slots = new List<PlayerSlot>
-        {
-            new(new PlayerId(0), new TeamId(0), humanArmy, 0),
-            new(new PlayerId(1), new TeamId(1), aiArmy, 1),
-        };
-        // The view layer is the only place allowed to pick a random seed.
-        ulong seed = (ulong)Random.Shared.NextInt64();
         State = GameSetup.Create(board, cards, armies, slots, seed);
 
         _aiSeats.Clear();
@@ -157,6 +186,8 @@ public partial class GameController : Node
         _hud.ClearLog();
         _hud.Card.Visible = false;
         _hud.GameOver.Visible = false;
+        // Keeps the human's last picks, so Play again reopens the draft screen with them.
+        _hud.Start.Draft.Setup(cards, presets, board.StartZones[slots[0].StartZone].Count, humanCards);
         _hud.Start.Visible = showStart;
         if (showStart)
         {
@@ -164,6 +195,14 @@ public partial class GameController : Node
             return;
         }
         _hud.Log($"New game on {board.Name}.");
+        foreach (var slot in slots)
+        {
+            if (slot.Id == _human && !_autoplay) continue;
+            string who = _autoplay ? $"{PlayerName(slot.Id)}'s army" : "Computer's army";
+            string line = $"{who}: {string.Join(", ", armies[slot.ArmyId].CardIds.Select(id => cards[id].Name))}";
+            _hud.Log(line);
+            GD.Print(line);
+        }
         AfterEvents();
     }
 
