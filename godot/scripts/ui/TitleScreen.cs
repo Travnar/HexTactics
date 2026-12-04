@@ -28,7 +28,9 @@ public partial class TitleScreen : Control
         box.AddChild(Ui.MenuButton("How to play", () => HowToPlayPressed?.Invoke()));
         box.AddChild(Ui.MenuButton("Settings", () => SettingsPressed?.Invoke()));
         box.AddChild(Ui.MenuButton("Quit", () => QuitPressed?.Invoke()));
-        var panel = Ui.Panel(box);
+        var opaque = UiTheme.PanelColor;
+        opaque.A = 1f;
+        var panel = Ui.Panel(box, opaque); // opaque, so nothing on the board shows through the title
         panel.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
 
         // A column down the left side, so the board stays in view while the camera circles it.

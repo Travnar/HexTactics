@@ -43,6 +43,17 @@ public partial class GameController : Node
 
     public GameState State { get; private set; } = null!;
 
+    public override void _Process(double delta)
+    {
+        // --start-at-frame: press Play and Start with the drafted army, once, after N frames on the title screen.
+        if (_dev.StartAtFrame > 0 && _flow.Current == Screen.Title && (int)Engine.GetProcessFrames() >= _dev.StartAtFrame)
+        {
+            GD.Print($"Starting the match from the title screen at frame {Engine.GetProcessFrames()} (--start-at-frame)");
+            _dev = _dev with { StartAtFrame = 0 };
+            NewGame(_humanCards, Screen.Match);
+        }
+    }
+
     public override void _Ready()
     {
         GetWindow().Title = GameInfo.Title;
@@ -52,7 +63,11 @@ public partial class GameController : Node
         BuildWorld();
         _flow = new AppFlow { Name = "AppFlow", Hud = _hud, PauseAtFrame = _dev.PauseAtFrame, RestartAtFrame = _dev.RestartAtFrame };
         AddChild(_flow);
-        _flow.Changed += screen => _camera.AutoOrbit = screen == Screen.Title;
+        _flow.Changed += screen =>
+        {
+            _camera.TitleView = screen == Screen.Title;
+            _figuresRoot.Visible = screen != Screen.Title; // an empty board behind the title menu
+        };
         _flow.RestartRequested += RestartMatch;
         _flow.MainMenuRequested += () => NewGame(_humanCards, Screen.Title);
         _flow.MatchEscape = BackOut;
@@ -202,6 +217,7 @@ public partial class GameController : Node
         _aiThinking = false;
         _board.Build(board);
         _camera.Position = _board.BoardCenter;
+        if (screen == Screen.Match) _camera.ResetView(); // a new match (Start, Restart, Rematch) starts from the default view
         _preview = screen is Screen.Title or Screen.Draft;
         SpawnFigures();
         _hud.ClearLog();

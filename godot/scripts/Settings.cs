@@ -14,8 +14,9 @@ public static class Settings
 
     public const float MinSpeed = 0.5f, MaxSpeed = 3f;
 
-    private static float _volume = 0.8f;
-    private static float _speed = 1f;
+    private const float DefaultVolume = 0.8f, DefaultSpeed = 1f;
+    private static float _volume = DefaultVolume;
+    private static float _speed = DefaultSpeed;
     private static float? _speedOverride;
 
     /// <summary>Master volume, 0 to 1.</summary>
@@ -53,11 +54,20 @@ public static class Settings
         var file = new ConfigFile();
         if (file.Load(FilePath) == Error.Ok)
         {
-            _volume = Mathf.Clamp((float)file.GetValue(Section, "master_volume", _volume).AsDouble(), 0f, 1f);
-            _muted = file.GetValue(Section, "muted", _muted).AsBool();
-            _speed = Mathf.Clamp((float)file.GetValue(Section, "game_speed", _speed).AsDouble(), MinSpeed, MaxSpeed);
+            _volume = Mathf.Clamp(Number(file.GetValue(Section, "master_volume", DefaultVolume), DefaultVolume), 0f, 1f);
+            var muted = file.GetValue(Section, "muted", false);
+            _muted = muted.VariantType == Variant.Type.Bool && muted.AsBool();
+            _speed = Mathf.Clamp(Number(file.GetValue(Section, "game_speed", DefaultSpeed), DefaultSpeed), MinSpeed, MaxSpeed);
         }
         ApplyAudio();
+    }
+
+    /// <summary>A saved number, or <paramref name="fallback"/> if it isn't a finite number (hand-edited or damaged file).</summary>
+    private static float Number(Variant v, float fallback)
+    {
+        if (v.VariantType is not (Variant.Type.Float or Variant.Type.Int)) return fallback;
+        float f = (float)v.AsDouble();
+        return float.IsFinite(f) ? f : fallback;
     }
 
     public static void Save()

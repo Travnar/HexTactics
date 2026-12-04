@@ -87,7 +87,8 @@ public partial class AppFlow : Node
 
     private void Apply()
     {
-        Hud.MatchLayer.Visible = Current != Screen.Title;
+        // The match HUD (status, log, End activation) belongs to a match; the draft screen and title show none of it.
+        Hud.MatchLayer.Visible = Current is Screen.Match or Screen.Paused or Screen.Result;
         Hud.Title.Visible = Current == Screen.Title && _overlay is null;
         Hud.Start.Visible = Current == Screen.Draft;
         Hud.Pause.Visible = Current == Screen.Paused && _overlay is null;
@@ -132,6 +133,11 @@ public partial class AppFlow : Node
             GD.Print($"Restart match at frame {_frame} (--restart-at-frame)");
             RestartRequested?.Invoke();
         }
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationWMCloseRequest) Settings.Save(); // closing the window keeps the settings too
     }
 
     private void Quit()

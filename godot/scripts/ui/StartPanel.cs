@@ -35,7 +35,6 @@ public partial class StartPanel : Control
         MouseFilter = MouseFilterEnum.Ignore;
         var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
         center.SetAnchorsPreset(LayoutPreset.FullRect);
-        center.OffsetTop = 80; // clear of the status panel in the top-left corner
         center.AddChild(Ui.Panel(box));
         AddChild(center);
     }

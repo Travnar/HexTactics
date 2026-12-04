@@ -6,12 +6,27 @@ namespace Tactics.Game;
 public partial class CameraRig : Node3D
 {
     public Camera3D Camera { get; private set; } = null!;
-    /// <summary>Slowly circles the board (behind the title screen).</summary>
-    public bool AutoOrbit { get; set; }
+    /// <summary>
+    /// The title-screen view: the camera slowly circles the board, pulled back and shifted so the board sits in the
+    /// right two-thirds of the screen (clear of the title menu). Turning it off restores the normal view.
+    /// </summary>
+    public bool TitleView
+    {
+        get => _titleView;
+        set
+        {
+            if (_titleView == value) return;
+            _titleView = value;
+            ResetView();
+        }
+    }
+    private bool _titleView;
 
-    private float _yaw = 0f;
-    private float _pitch = -50f;
-    private float _distance = 22f;
+    private const float DefaultYaw = 0f, DefaultPitch = -50f, DefaultDistance = 22f;
+    private const float TitleDistance = 36f, TitleHOffset = -4f;
+    private float _yaw = DefaultYaw;
+    private float _pitch = DefaultPitch;
+    private float _distance = DefaultDistance;
     private const float MinDistance = 6f, MaxDistance = 45f, MinPitch = -85f, MaxPitch = -15f;
     private const float PanSpeed = 12f;
 
@@ -24,7 +39,7 @@ public partial class CameraRig : Node3D
 
     public override void _Process(double delta)
     {
-        if (AutoOrbit)
+        if (_titleView)
         {
             _yaw += Pacing.TitleOrbitDegreesPerSecond * (float)delta;
             Apply();
@@ -58,6 +73,16 @@ public partial class CameraRig : Node3D
                 Apply();
                 break;
         }
+    }
+
+    /// <summary>Back to the starting yaw, pitch and distance (or the title view's, while it's on).</summary>
+    public void ResetView()
+    {
+        _yaw = DefaultYaw;
+        _pitch = DefaultPitch;
+        _distance = _titleView ? TitleDistance : DefaultDistance;
+        if (Camera != null) Camera.HOffset = _titleView ? TitleHOffset : 0f;
+        Apply();
     }
 
     private void Pan(Vector3 local)
