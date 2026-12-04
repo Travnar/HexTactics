@@ -44,8 +44,11 @@ public static class VisualCatalog
     public static FigureModel BuildFigure(UnitCard card, int seat) =>
         FigureModels.Build(card.VisualId, card.Kind, PlayerColor(seat), FactionColor(card.Faction));
 
-    /// <summary>How far a figure turns from facing the camera, in degrees: each seat's figures face across the board.</summary>
-    public static float FigureFacing(int seat) => seat % 2 == 0 ? 35f : -35f;
+    /// <summary>
+    /// Added to a figure's (unit) direction to the board center to choose its facing: a lean toward the default camera
+    /// (which looks from +Z), so figures on either side show more of their front.
+    /// </summary>
+    public static readonly Vector3 FigureCameraLean = new(0, 0, 1.4f);
 
     /// <summary>Shared model colors: armour and blades, hafts and bows, bare skin.</summary>
     public static readonly Color ModelMetal = new(0.66f, 0.68f, 0.72f);

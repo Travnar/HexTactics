@@ -16,11 +16,17 @@ public partial class FigureView : Node3D
     public const string FigureMeta = "figure_id";
     /// <summary>How far a figure bobs, from its lowest to its highest point.</summary>
     private const float BobAmplitude = 0.03f;
+    /// <summary>
+    /// The tallest a figure's pick capsule gets, by kind: about the body, so a staff or axe raised above it doesn't
+    /// take clicks meant for the hex behind. The label still sits over the model's true top.
+    /// </summary>
+    private const float HeroPickHeight = 1.2f, SquadPickHeight = 0.85f;
     public int FigureId { get; private set; }
 
     private IReadOnlyList<StandardMaterial3D> _materials = Array.Empty<StandardMaterial3D>();
     private Color[] _baseColors = Array.Empty<Color>();
     private Node3D? _bob;
+    private Node3D? _model;
     private float _phase;
     private float _time;
     private Label3D _markers = null!;
@@ -46,15 +52,15 @@ public partial class FigureView : Node3D
         {
             radius = card.Kind == UnitKind.Squad ? 0.25f : 0.35f;
             height = card.Kind == UnitKind.Squad ? 0.8f : 1.1f;
-            var model = scene.Instantiate<Node3D>();
+            var model = scene.Instantiate();
             view.AddChild(model);
-            view._bob = model;
+            if (model is Node3D model3D) view._bob = view._model = model3D;
         }
         else
         {
             var model = VisualCatalog.BuildFigure(card, seat);
-            model.Root.RotationDegrees = new Vector3(0, VisualCatalog.FigureFacing(seat), 0);
             view.AddChild(model.Root);
+            view._model = model.Root;
             radius = model.Radius;
             height = model.Height;
             view._materials = model.Materials;
@@ -64,25 +70,29 @@ public partial class FigureView : Node3D
 
         var pick = new StaticBody3D();
         pick.SetMeta(FigureMeta, figure.Id);
+        float pickRadius = radius + 0.05f;
+        float pickHeight = Math.Max(Math.Min(height, card.Kind == UnitKind.Hero ? HeroPickHeight : SquadPickHeight), 2f * pickRadius);
         pick.AddChild(new CollisionShape3D
         {
-            Shape = new CapsuleShape3D { Radius = radius + 0.05f, Height = Math.Max(height, 2f * (radius + 0.05f)) },
-            Position = new Vector3(0, height / 2f, 0),
+            Shape = new CapsuleShape3D { Radius = pickRadius, Height = pickHeight },
+            Position = new Vector3(0, pickHeight / 2f, 0),
         });
         view.AddChild(pick);
 
-        view._selectedRing = Ring(radius + 0.14f, radius + 0.21f, new StandardMaterial3D
+        view._selectedRing = Ring(radius + 0.19f, radius + 0.26f, new StandardMaterial3D
         {
             AlbedoColor = VisualCatalog.SelectedRing,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
         });
+        // Near-white with a tint of the owner's color, unshaded so it's full-bright whatever the light, and clear of the base
+        // by a band of board so it doesn't merge into the base's own color.
         view._activeMaterial = new StandardMaterial3D
         {
-            AlbedoColor = view._ownerColor.Lightened(0.25f),
+            AlbedoColor = view._ownerColor.Lightened(0.6f),
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
         };
-        view._activeRing = Ring(radius + 0.03f, radius + 0.12f, view._activeMaterial);
+        view._activeRing = Ring(radius + 0.07f, radius + 0.16f, view._activeMaterial);
         view.AddChild(view._selectedRing);
         view.AddChild(view._activeRing);
 
@@ -90,16 +100,16 @@ public partial class FigureView : Node3D
         {
             Text = card.Name.Split(' ')[^1],
             Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
-            Position = new Vector3(0, height + 0.25f, 0),
+            Position = new Vector3(0, height + 0.2f, 0),
             FontSize = 48,
-            PixelSize = 0.006f,
-            OutlineSize = 12,
+            PixelSize = 0.0045f,
+            OutlineSize = 10,
             Modulate = Colors.White,
         });
         view._markers = new Label3D
         {
             Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
-            Position = new Vector3(0, height + 0.7f, 0),
+            Position = new Vector3(0, height + 0.6f, 0),
             FontSize = 64,
             PixelSize = 0.009f,
             OutlineSize = 16,
@@ -130,7 +140,7 @@ public partial class FigureView : Node3D
             float pulse = 0.5f + 0.5f * Mathf.Sin(_time * Mathf.Tau / Pacing.ActiveRingPulse);
             float s = 1f + 0.08f * pulse;
             _activeRing.Scale = new Vector3(s, 0.35f, s);
-            _activeMaterial.AlbedoColor = _activeMaterial.AlbedoColor with { A = 0.45f + 0.55f * pulse };
+            _activeMaterial.AlbedoColor = _activeMaterial.AlbedoColor with { A = 0.6f + 0.4f * pulse };
         }
     }
 
@@ -139,6 +149,20 @@ public partial class FigureView : Node3D
         if (_bob is null) return;
         float wave = Mathf.Sin(_time * Mathf.Tau / Pacing.IdleBobPeriod + _phase);
         _bob.Position = new Vector3(0, BobAmplitude * 0.5f * (1f + wave), 0);
+    }
+
+    /// <summary>
+    /// Turns the model to face a point on the board (the board's center, at spawn), leaning toward the default camera
+    /// so the figure shows its front three-quarters rather than its side.
+    /// </summary>
+    public void FaceToward(Vector3 point)
+    {
+        if (_model is null) return;
+        var to = point - Position;
+        to.Y = 0;
+        if (to.LengthSquared() < 0.0001f) return;
+        to = to.Normalized() + VisualCatalog.FigureCameraLean;
+        _model.Rotation = new Vector3(0, Mathf.Atan2(to.X, to.Z), 0);
     }
 
     /// <summary>Shows the order markers on this figure above its name, such as "I · III". Empty text hides them.</summary>

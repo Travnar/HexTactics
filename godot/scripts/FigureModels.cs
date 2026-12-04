@@ -20,6 +20,17 @@ public sealed record FigureModel(Node3D Root, float Height, float Radius, IReadO
 public static class FigureModels
 {
     public const string BodyName = "Body";
+    /// <summary>
+    /// Primitive meshes by shape and size, shared by every figure that uses them (materials are set per instance,
+    /// so sharing a mesh never shares a color). Built and read on the main thread only.
+    /// </summary>
+    private static readonly Dictionary<(string Shape, float A, float B, float C), Mesh> MeshCache = new();
+
+    private static Mesh Shared((string, float, float, float) key, System.Func<Mesh> make)
+    {
+        if (!MeshCache.TryGetValue(key, out var mesh)) MeshCache[key] = mesh = make();
+        return mesh;
+    }
     private const float BaseHeight = 0.065f;
 
     public static FigureModel Build(string visualId, UnitKind kind, Color owner, Color faction)
@@ -85,7 +96,7 @@ public static class FigureModels
         k.Box(new Vector3(0.2f, 0.035f, 0.035f), k.Metal, new Vector3(sx - 0.1f, y + 1.22f, 0.08f)); // hook arm
         k.Box(new Vector3(0.035f, 0.14f, 0.035f), k.Metal, new Vector3(sx - 0.2f, y + 1.17f, 0.08f));
         k.Prism(new Vector3(0.06f, 0.08f, 0.035f), k.Metal, new Vector3(sx - 0.17f, y + 1.1f, 0.08f), new Vector3(0, 0, 135));
-        return (y + 1.51f, 0.38f);
+        return (y + 1.55f, 0.38f); // the top of the staff ring (1.42 + its 0.13 outer radius)
     }
 
     /// <summary>Slim, with a pointed helm, a tall spear and a kite shield.</summary>
@@ -137,7 +148,7 @@ public static class FigureModels
         k.Box(new Vector3(0.08f, 0.13f, 0.08f), k.DarkMetal, head, new Vector3(0, 0, 20));
         k.Prism(new Vector3(0.36f, 0.24f, 0.04f), k.Metal, head + across, new Vector3(0, 0, 110));
         k.Prism(new Vector3(0.36f, 0.24f, 0.04f), k.Metal, head - across, new Vector3(0, 0, -70));
-        return (y + 1.3f, 0.42f);
+        return (y + 1.44f, 0.42f); // the top of the upper axe bit
     }
 
     /// <summary>Slim and hooded, in a flared cloak, arms out with a dagger in each hand.</summary>
@@ -184,7 +195,7 @@ public static class FigureModels
         var quiver = new Vector3(-0.06f, y + 0.46f, -0.1f);
         k.Cylinder(0.05f, 0.045f, 0.3f, k.Wood, quiver, new Vector3(0, 0, -20));
         k.Box(new Vector3(0.1f, 0.08f, 0.04f), k.Light, quiver + new Vector3(-0.07f, 0.18f, 0), new Vector3(0, 0, -20));
-        return (y + 0.88f, 0.28f);
+        return (y + 0.9f, 0.28f); // the bow tip
     }
 
     private static (float, float) GenericHero(Kit k)
@@ -213,22 +224,27 @@ public static class FigureModels
         private readonly Node3D _body = new() { Name = BodyName };
         public readonly List<StandardMaterial3D> Materials = new();
 
-        public readonly StandardMaterial3D Owner, OwnerRim, Body, Dark, Light, Metal, DarkMetal, Wood, Skin, Black;
+        private readonly Color _owner, _faction;
+        private StandardMaterial3D? _ownerMat, _ownerRim, _bodyMat, _dark, _light, _metal, _darkMetal, _wood, _skin, _black;
 
         public Kit(Color owner, Color faction)
         {
             Root.AddChild(_body);
-            Owner = Make(owner);
-            OwnerRim = Make(owner.Darkened(0.55f));
-            Body = Make(faction);
-            Dark = Make(faction.Darkened(0.5f));
-            Light = Make(faction.Lightened(0.35f));
-            Metal = Make(VisualCatalog.ModelMetal, metallic: 0.6f, roughness: 0.45f);
-            DarkMetal = Make(VisualCatalog.ModelMetal.Darkened(0.45f), metallic: 0.6f, roughness: 0.5f);
-            Wood = Make(VisualCatalog.ModelWood);
-            Skin = Make(VisualCatalog.ModelSkin);
-            Black = Make(new Color(0.06f, 0.06f, 0.07f));
+            _owner = owner;
+            _faction = faction;
         }
+
+        // The palette: each material is made the first time a builder uses it, and belongs to this figure alone (Flash tints it).
+        public StandardMaterial3D Owner => _ownerMat ??= Make(_owner);
+        public StandardMaterial3D OwnerRim => _ownerRim ??= Make(_owner.Darkened(0.55f));
+        public StandardMaterial3D Body => _bodyMat ??= Make(_faction);
+        public StandardMaterial3D Dark => _dark ??= Make(_faction.Darkened(0.5f));
+        public StandardMaterial3D Light => _light ??= Make(_faction.Lightened(0.35f));
+        public StandardMaterial3D Metal => _metal ??= Make(VisualCatalog.ModelMetal, metallic: 0.6f, roughness: 0.45f);
+        public StandardMaterial3D DarkMetal => _darkMetal ??= Make(VisualCatalog.ModelMetal.Darkened(0.45f), metallic: 0.6f, roughness: 0.5f);
+        public StandardMaterial3D Wood => _wood ??= Make(VisualCatalog.ModelWood);
+        public StandardMaterial3D Skin => _skin ??= Make(VisualCatalog.ModelSkin);
+        public StandardMaterial3D Black => _black ??= Make(new Color(0.06f, 0.06f, 0.07f));
 
         private StandardMaterial3D Make(Color color, float metallic = 0f, float roughness = 0.8f)
         {
@@ -240,28 +256,33 @@ public static class FigureModels
         /// <summary>The base disc in the owner's color, on a slightly wider, darker rim. Not part of the bobbing body.</summary>
         public void AddBase(float radius)
         {
-            Add(Root, new CylinderMesh { TopRadius = radius, BottomRadius = radius + 0.02f, Height = BaseHeight, RadialSegments = 24, Rings = 1 },
+            Add(Root, Shared(("base", radius, radius + 0.02f, BaseHeight), () => new CylinderMesh
+                { TopRadius = radius, BottomRadius = radius + 0.02f, Height = BaseHeight, RadialSegments = 24, Rings = 1 }),
                 OwnerRim, new Vector3(0, BaseHeight / 2f, 0));
-            Add(Root, new CylinderMesh { TopRadius = radius - 0.04f, BottomRadius = radius - 0.04f, Height = 0.01f, RadialSegments = 24, Rings = 1 },
+            Add(Root, Shared(("base", radius - 0.04f, radius - 0.04f, 0.01f), () => new CylinderMesh
+                { TopRadius = radius - 0.04f, BottomRadius = radius - 0.04f, Height = 0.01f, RadialSegments = 24, Rings = 1 }),
                 Owner, new Vector3(0, BaseHeight + 0.004f, 0));
         }
 
         public void Box(Vector3 size, StandardMaterial3D m, Vector3 at, Vector3? rotation = null) =>
-            Add(_body, new BoxMesh { Size = size }, m, at, rotation);
+            Add(_body, Shared(("box", size.X, size.Y, size.Z), () => new BoxMesh { Size = size }), m, at, rotation);
 
         public void Cylinder(float top, float bottom, float height, StandardMaterial3D m, Vector3 at, Vector3? rotation = null, Vector3? scale = null) =>
-            Add(_body, new CylinderMesh { TopRadius = top, BottomRadius = bottom, Height = height, RadialSegments = 12, Rings = 1 }, m, at, rotation, scale);
+            Add(_body, Shared(("cylinder", top, bottom, height), () => new CylinderMesh
+                { TopRadius = top, BottomRadius = bottom, Height = height, RadialSegments = 12, Rings = 1 }), m, at, rotation, scale);
 
         public void Sphere(float radius, StandardMaterial3D m, Vector3 at, Vector3? scale = null) =>
-            Add(_body, new SphereMesh { Radius = radius, Height = radius * 2f, RadialSegments = 12, Rings = 6 }, m, at, null, scale);
+            Add(_body, Shared(("sphere", radius, 0f, 0f), () => new SphereMesh
+                { Radius = radius, Height = radius * 2f, RadialSegments = 12, Rings = 6 }), m, at, null, scale);
 
         /// <summary>A triangular prism: point up (+Y), the flat side down, before rotation.</summary>
         public void Prism(Vector3 size, StandardMaterial3D m, Vector3 at, Vector3? rotation = null) =>
-            Add(_body, new PrismMesh { Size = size }, m, at, rotation);
+            Add(_body, Shared(("prism", size.X, size.Y, size.Z), () => new PrismMesh { Size = size }), m, at, rotation);
 
         /// <summary>A ring lying flat (in the XZ plane) before rotation.</summary>
         public void Torus(float inner, float outer, StandardMaterial3D m, Vector3 at, Vector3? rotation = null) =>
-            Add(_body, new TorusMesh { InnerRadius = inner, OuterRadius = outer, Rings = 12, RingSegments = 6 }, m, at, rotation);
+            Add(_body, Shared(("torus", inner, outer, 0f), () => new TorusMesh
+                { InnerRadius = inner, OuterRadius = outer, Rings = 12, RingSegments = 6 }), m, at, rotation);
 
         private static void Add(Node3D parent, Mesh mesh, StandardMaterial3D m, Vector3 at, Vector3? rotation = null, Vector3? scale = null)
         {

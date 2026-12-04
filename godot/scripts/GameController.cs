@@ -259,6 +259,7 @@ public partial class GameController : Node
             if (_preview && State.OwnerOf(f) != _human) continue;
             var view = FigureView.Create(f, State.CardOf(f), State.OwnerOf(f).Index);
             view.Position = _board.TopCenter(f.Hex);
+            view.FaceToward(_board.BoardCenter);
             _figuresRoot.AddChild(view);
             _figures[f.Id] = view;
         }
