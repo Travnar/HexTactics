@@ -45,13 +45,17 @@ public static class MapValidator
             if (zones[i].Any(h => board.TryGetTile(h, out var t) && !IsStartable(t)))
                 problems.Add($"Start zone {i + 1} includes water, lava or a tree/boulder.");
 
-        // Connection: every zone must share an open (feature-free) region with zone 1.
-        if (zones.Count >= 2)
+        // Connection: every zone with an open (feature-free) hex must share an open region with the
+        // first such zone. Zones with no open hex are skipped; their tile problem is already reported.
+        int seed = -1;
+        for (int i = 0; i < zones.Count && seed < 0; i++)
+            if (zones[i].Any(h => IsOpen(board, h))) seed = i;
+        if (seed >= 0)
         {
-            var reached = FloodOpen(board, zones[0]);
-            for (int j = 1; j < zones.Count; j++)
-                if (!zones[j].Any(reached.Contains))
-                    problems.Add($"Start zones 1 and {j + 1} aren't connected.");
+            var reached = FloodOpen(board, zones[seed]);
+            for (int j = seed + 1; j < zones.Count; j++)
+                if (zones[j].Any(h => IsOpen(board, h)) && !zones[j].Any(reached.Contains))
+                    problems.Add($"Start zones {seed + 1} and {j + 1} aren't connected.");
         }
 
         return problems;
@@ -60,10 +64,12 @@ public static class MapValidator
     private static bool IsStartable(Tile t) =>
         t.Feature == Feature.None && t.Terrain != Terrain.Water && t.Terrain != Terrain.Lava;
 
+    private static bool IsOpen(Board board, Hex h) => board.TryGetTile(h, out var t) && t.Feature == Feature.None;
+
     /// <summary>All feature-free tiles reachable from the zone's feature-free tiles, ignoring height and terrain.</summary>
     private static HashSet<Hex> FloodOpen(Board board, IReadOnlyList<Hex> seeds)
     {
-        bool Open(Hex h) => board.TryGetTile(h, out var t) && t.Feature == Feature.None;
+        bool Open(Hex h) => IsOpen(board, h);
         var seen = new HashSet<Hex>(seeds.Where(Open));
         var queue = new Queue<Hex>(seen);
         while (queue.Count > 0)

@@ -158,4 +158,60 @@ public class MapDataTests
         Assert.Equal(new[] { "Map is larger than 24×24." }, MapValidator.Problems(b));
         Assert.Empty(MapValidator.Problems(TestGames.Flat(24, 24)));
     }
+
+    [Fact]
+    public void Validator_BlockedFirstZone_NoSpuriousConnectionProblems()
+    {
+        var features = new[] { "BBBB....", "........", "........", "........", "........", "........" };
+        var zones = Zones(RowZone(0, 0, 4), RowZone(5, 0, 4), RowZone(3, 0, 4));
+        var b = BoardLoader.FromJson(Map(features: features, zones: zones));
+        Assert.Equal(new[] { "Start zone 1 includes water, lava or a tree/boulder." }, MapValidator.Problems(b));
+
+        var walled = new[] { "BBBB....", "........", "........", "........", "BBBBBBBB", "........" };
+        var b2 = BoardLoader.FromJson(Map(features: walled, zones: zones));
+        Assert.Equal(new[]
+        {
+            "Start zone 1 includes water, lava or a tree/boulder.",
+            "Start zones 2 and 3 aren't connected.",
+        }, MapValidator.Problems(b2));
+    }
+
+    [Fact]
+    public void Writer_RoundTrips_OffsetBoard()
+    {
+        // Offset cols -2..1, rows -3..0: negative coordinates, odd top row, one hole, one feature.
+        var tiles = new Dictionary<Hex, Tile>();
+        for (int row = -3; row <= 0; row++)
+        for (int col = -2; col <= 1; col++)
+        {
+            if (col == 0 && row == -2) continue; // hole
+            var hex = H(col, row);
+            var feature = col == 1 && row == -1 ? Feature.Boulder : Feature.None;
+            var terrain = col == -2 && row == 0 ? Terrain.Ice : Terrain.Ground;
+            tiles[hex] = new Tile(hex, (col + row + 10) % 7, terrain, feature);
+        }
+        var zone = new List<Hex> { H(-2, -3), H(-1, -3), H(0, -3), H(1, -3) };
+        var original = new Board("Offset", tiles, new List<IReadOnlyList<Hex>> { zone });
+
+        var json = BoardWriter.ToJson(original);
+        var loaded = BoardLoader.FromJson(json);
+
+        var first = original.StartZones[0][0];
+        var moved = loaded.StartZones[0][0];
+        var d = new Hex(moved.Q - first.Q, moved.R - first.R);
+        Assert.NotEqual(new Hex(0, 0), d); // coordinates are normalized, not preserved
+
+        Assert.Equal(original.Tiles.Count, loaded.Tiles.Count);
+        foreach (var (hex, tile) in original.Tiles)
+        {
+            Assert.True(loaded.TryGetTile(hex + d, out var other), $"missing {hex + d}");
+            Assert.Equal(tile with { Hex = hex + d }, other);
+        }
+        Assert.Single(loaded.StartZones);
+        Assert.Equal(zone.Select(h => h + d), loaded.StartZones[0]);
+
+        // Odd top row: the writer keeps one blank row on top.
+        Assert.Contains("\"....\"", json);
+        Assert.Equal(json, BoardWriter.ToJson(loaded));
+    }
 }

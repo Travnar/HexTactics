@@ -5,8 +5,10 @@ namespace Tactics.Rules;
 
 /// <summary>
 /// Writes a board as map JSON that <see cref="BoardLoader"/> reads back. The rows cover the smallest
-/// odd-r offset rectangle holding every tile ('.' marks holes). The rectangle's first row is kept even,
-/// so the odd-r row shift stays a pure translation of the board.
+/// odd-r offset rectangle holding every tile ('.' marks holes). Coordinates are normalized, not preserved:
+/// the written rectangle starts at offset (0,0), so a reloaded board equals the original translated by
+/// one axial vector (tiles and zones alike). Because an odd-r row shift is only a pure translation when it
+/// is even, a board whose top tile sits on an odd row is written with one blank row above it.
 /// </summary>
 public static class BoardWriter
 {
