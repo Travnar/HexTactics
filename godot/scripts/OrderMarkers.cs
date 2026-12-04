@@ -32,6 +32,9 @@ public sealed class OrderMarkers
     /// <summary>The human's orders this round, or null when none are placed.</summary>
     public OrderDraft? Draft { get; set; }
 
+    /// <summary>Called when the human places, moves or picks up an order while assigning (the roster shows the draft).</summary>
+    public Action? DraftChanged { get; set; }
+
     /// <summary>Opens the tray with nothing placed (or with this round's draft, if a submit was rejected).</summary>
     public void OpenOrderTray()
     {
@@ -40,6 +43,7 @@ public sealed class OrderMarkers
         _hud.Orders.Open(Draft);
         _hud.SetMessage("Pick an order, then click one of your figures to give it that order.");
         RefreshMarkers();
+        DraftChanged?.Invoke();
     }
 
     public bool OrderTrayOpen => Draft is not null && _hud.Orders.Visible && State.Phase == Phase.AssignOrders;
@@ -50,6 +54,7 @@ public sealed class OrderMarkers
         Draft!.Pick(slot);
         _hud.Orders.Refresh();
         RefreshMarkers();
+        DraftChanged?.Invoke();
     }
 
     public void OnOrdersConfirmed()
@@ -76,6 +81,7 @@ public sealed class OrderMarkers
         _hud.SetMessage(Draft.Complete ? "All orders placed. Confirm, or pick one up to move it." : "Pick an order, then click one of your figures to give it that order.");
         _hud.Orders.Refresh();
         RefreshMarkers();
+        DraftChanged?.Invoke();
     }
 
     /// <summary>Shows the human's order markers over the figures they sit on.</summary>

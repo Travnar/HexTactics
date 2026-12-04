@@ -36,13 +36,28 @@ public static class VisualCatalog
     /// <summary>The thin ring around the hex under the cursor.</summary>
     public static readonly Color HoverOutline = new(1f, 0.80f, 0.30f);
 
-    /// <summary>Distinct color for any player seat (golden-ratio hue steps, so no fixed-size list).</summary>
-    public static Color PlayerColor(int seat)
+    /// <summary>
+    /// Hand-picked seat colors, far apart in hue so up to 8 players stay distinct (blue, red, green, purple, orange, cyan,
+    /// pink, white). No gold: that is the marker and selection color.
+    /// </summary>
+    private static readonly Color[] SeatColors =
     {
-        if (seat == 0) return new Color(0.2f, 0.45f, 0.95f);
-        if (seat == 1) return new Color(0.9f, 0.3f, 0.25f);
-        return Color.FromHsv((0.12f + seat * 0.618034f) % 1f, 0.7f, 0.9f);
-    }
+        new(0.2f, 0.45f, 0.95f),
+        new(0.9f, 0.3f, 0.25f),
+        new(0.3f, 0.78f, 0.32f),
+        new(0.66f, 0.38f, 0.92f),
+        new(0.96f, 0.56f, 0.14f),
+        new(0.2f, 0.8f, 0.86f),
+        new(0.95f, 0.45f, 0.72f),
+        new(0.88f, 0.88f, 0.86f),
+    };
+
+    /// <summary>Distinct color for any player seat: the fixed list, then golden-ratio hue steps past it.</summary>
+    public static Color PlayerColor(int seat) =>
+        seat >= 0 && seat < SeatColors.Length ? SeatColors[seat] : Color.FromHsv((0.12f + seat * 0.618034f) % 1f, 0.7f, 0.9f);
+
+    /// <summary>A finished turn's chip in the turn strip and a used order in the roster: faded toward the panel.</summary>
+    public const float SpentAlpha = 0.35f;
 
     /// <summary>The color a faction's card names are written in. Unknown factions get a stable hue from their name.</summary>
     public static Color FactionColor(string faction)

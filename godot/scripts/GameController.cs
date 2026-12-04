@@ -70,6 +70,11 @@ public partial class GameController : Node
         _dev = DevOptions.Parse(OS.GetCmdlineUserArgs());
         Settings.Load();
         if (_dev.Speed is double speed) Settings.OverrideSpeed((float)speed);
+        if (_dev.Players is not null && !_dev.Autoplay)
+        {
+            GD.PrintErr("--players needs --autoplay; playing with 2.");
+            _dev = _dev with { Players = null };
+        }
         BuildWorld();
         _flow = new AppFlow { Name = "AppFlow", Hud = _hud, PauseAtFrame = _dev.PauseAtFrame, RestartAtFrame = _dev.RestartAtFrame };
         AddChild(_flow);
@@ -99,6 +104,8 @@ public partial class GameController : Node
         _attack = new AttackPreviewController(_hud, () => State, () => _selected, CanHumanAct, Select, Submit, FigureName);
         _hud.Start.StartRequested += ids => NewGame(ids, Screen.Match);
         _hud.Orders.ChipPressed += _markers.OnChipPressed;
+        _markers.DraftChanged = RefreshRoster;
+        _hud.Roster.UnitClicked += OnRosterUnitClicked;
         _hud.Orders.Confirmed += _markers.OnOrdersConfirmed;
         _hud.Orders.UnitName = id => Hud.ShortName(State, id);
         _hud.EndActivationPressed += () => { if (CanHumanAct()) Submit(new EndActivation(_human)); };
@@ -152,17 +159,17 @@ public partial class GameController : Node
             Observed = e =>
             {
                 _markers.OnEventPlayed(e);
-                if (e is TurnStarted t) ShowActiveRings(t.UnitId); // the ring moves with the turn banner
+                ShowTurnInPlayback(e);
             },
         };
         AddChild(_player);
     }
 
-    private static readonly IReadOnlyList<PlayerSlot> Slots = new List<PlayerSlot>
-    {
-        new(new PlayerId(0), new TeamId(0), "draft-0", 0),
-        new(new PlayerId(1), new TeamId(1), "draft-1", 1),
-    };
+    /// <summary>The seats: two (you and the computer), or --players=N with --autoplay. Each is its own team, in its own start zone.</summary>
+    private IReadOnlyList<PlayerSlot> _slots = SeatSlots(2);
+
+    private static IReadOnlyList<PlayerSlot> SeatSlots(int seats) =>
+        Enumerable.Range(0, seats).Select(i => new PlayerSlot(new PlayerId(i), new TeamId(i), $"draft-{i}", i)).ToList();
 
     /// <summary>
     /// Starts a game with the human playing <paramref name="humanCards"/> (ignored with --autoplay) and every computer
@@ -173,8 +180,15 @@ public partial class GameController : Node
     {
         var board = BoardLoader.FromJson(DataPaths.Read("maps", "ridge.json"));
         var cards = CardLoader.FromJson(DataPaths.Read("cards.json"));
+        int seats = _dev.Players ?? 2;
+        if (seats > board.StartZones.Count)
+        {
+            GD.PrintErr($"--players={seats}: {board.Name} has only {board.StartZones.Count} start zones. Playing with 2.");
+            seats = 2;
+        }
+        _slots = SeatSlots(seats);
         var armies = new Dictionary<string, Army>();
-        foreach (var slot in Slots)
+        foreach (var slot in _slots)
         {
             int zoneSize = board.StartZones[slot.StartZone].Count;
             bool drafted = slot.Id != _human || _dev.Autoplay;
@@ -219,10 +233,10 @@ public partial class GameController : Node
         _player.Interactive = !_dev.Autoplay;
         _player.IsHumanFigure = id => State.Units.Values.Any(u => u.Owner == _human && u.FigureIds.Contains(id));
         _gameId++;
-        State = GameSetup.Create(board, cards, armies, Slots, seed);
+        State = GameSetup.Create(board, cards, armies, _slots, seed);
 
         _aiSeats.Clear();
-        foreach (var slot in Slots)
+        foreach (var slot in _slots)
             if (slot.Id != _human || _dev.Autoplay)
                 _aiSeats[slot.Id] = new GreedyAgent(seed + (ulong)slot.Id.Index + 1);
 
@@ -251,15 +265,15 @@ public partial class GameController : Node
         _hud.SetMessage("");
         _hud.Card.Visible = false;
         // Keeps the human's last picks, so the draft screen reopens with them.
-        _hud.Start.Draft.Setup(cards, presets, board.StartZones[Slots.First(s => s.Id == _human).StartZone].Count, _humanCards);
+        _hud.Start.Draft.Setup(cards, presets, board.StartZones[_slots.First(s => s.Id == _human).StartZone].Count, _humanCards);
         _flow.Show(screen);
         if (_preview)
         {
-            _hud.UpdateStatus(State, _human, _preview);
+            RefreshPanels();
             return;
         }
         _hud.Log($"New game on {board.Name}.");
-        foreach (var slot in Slots)
+        foreach (var slot in _slots)
         {
             if (slot.Id == _human && !_dev.Autoplay) continue;
             string who = _dev.Autoplay ? $"{PlayerName(slot.Id)}'s army" : "Computer's army";
@@ -286,23 +300,101 @@ public partial class GameController : Node
         }
     }
 
+    private bool IsYou(PlayerId p) => p == _human && !_dev.Autoplay;
+
+    /// <summary>A figure's name in the log and on panels: its unit's name, with "your" on yours.</summary>
     private string FigureName(int id)
     {
         foreach (var u in State.Units.Values)
             if (u.FigureIds.Contains(id))
-            {
-                var name = State.Cards[u.CardId].Name;
-                return u.Owner == _human && !_dev.Autoplay ? $"your {name}" : name;
-            }
+                return IsYou(u.Owner) ? $"your {State.Cards[u.CardId].Name}" : UnitName(u.Id);
         return $"#{id}";
     }
 
-    private string PlayerName(PlayerId p) => p == _human && !_dev.Autoplay ? "You" : $"Player {p.Index + 1} (AI)";
+    /// <summary>
+    /// A unit's card name, with its owner in front ("Your Kesh Brokenchain", "P2 Kesh Brokenchain") when more than one
+    /// player fields that card, so "Kesh strikes Kesh" can't happen. Plain otherwise.
+    /// </summary>
+    private string UnitName(string unitId)
+    {
+        if (!State.Units.TryGetValue(unitId, out var unit)) return unitId;
+        string name = State.Cards[unit.CardId].Name;
+        if (State.Units.Values.Count(u => u.CardId == unit.CardId) < 2) return name;
+        return IsYou(unit.Owner) ? $"Your {name}" : $"{PlayerTag(unit.Owner)} {name}";
+    }
+
+    private string PlayerName(PlayerId p) => IsYou(p) ? "You" : $"Player {p.Index + 1} (AI)";
+
+    /// <summary>The short player name on the turn strip and in front of shared unit names: "You" or "P2".</summary>
+    private string PlayerTag(PlayerId p) => IsYou(p) ? "You" : $"P{p.Index + 1}";
+
+    private string WhoseTurn(PlayerId p) => IsYou(p) ? "Your turn" : $"{PlayerName(p)}'s turn";
 
     private string TurnBannerText(TurnStarted t)
     {
-        string who = t.Player == _human && !_dev.Autoplay ? "Your turn" : $"Player {t.Player.Index + 1} (AI)";
-        return $"{who} — Order {Hud.Numeral(t.OrderIndex)}: {State.Cards[State.Units[t.UnitId].CardId].Name}";
+        string who = IsYou(t.Player) ? "Your turn" : PlayerName(t.Player);
+        return $"{who} — Order {Hud.Numeral(t.OrderIndex)}: {UnitName(t.UnitId)}";
+    }
+
+    /// <summary>The ring, turn strip and status line move with the turn banners, ahead of the settled state.</summary>
+    private void ShowTurnInPlayback(GameEvent e)
+    {
+        switch (e)
+        {
+            case InitiativeRolled i:
+                _hud.Turns.Build(i.TurnOrder, PlayerTag);
+                _hud.Roster.ShowInitiative(i.TurnOrder);
+                break;
+            case TurnStarted t:
+                ShowActiveRings(t.UnitId);
+                _hud.Turns.ShowTurn(t.Player, t.OrderIndex);
+                _hud.Roster.ShowTurn(t.Player, t.OrderIndex, t.UnitId, playing: true);
+                _hud.ShowTurnStatus(State.Round, $"{WhoseTurn(t.Player)}: Order {Hud.Numeral(t.OrderIndex)}, {UnitName(t.UnitId)}");
+                break;
+            case TurnSkipped t:
+                _hud.Turns.ShowTurn(t.Player, t.OrderIndex);
+                _hud.Roster.ShowTurn(t.Player, t.OrderIndex, t.UnitId, playing: false);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// The status line, turn strip and roster, from the settled state (never mid-playback, so life drops only once the
+    /// dice have shown it). Behind the title and draft screens the roster stays empty: the computer's army is a secret.
+    /// </summary>
+    private void RefreshPanels()
+    {
+        _hud.UpdateStatus(State, WhoseTurn, UnitName);
+        _hud.Turns.Refresh(State, PlayerTag);
+        if (_preview) _hud.Roster.Clear();
+        else RefreshRoster();
+    }
+
+    private void RefreshRoster()
+    {
+        var draft = _markers.Draft is { } d && State.Phase == Phase.AssignOrders
+            ? Enumerable.Range(0, d.Slots).Select(k => d[k]?.UnitId).ToList()
+            : null;
+        _hud.Roster.Refresh(State, _human, PlayerName, draft);
+    }
+
+    /// <summary>
+    /// A click on a roster row. Placing orders: your unit takes the picked order, as if its figure were clicked. Your
+    /// turn: your unit's first figure that can act is selected, through the same check as a click on the board.
+    /// Otherwise its card is shown.
+    /// </summary>
+    private void OnRosterUnitClicked(string unitId)
+    {
+        if (_preview || _hud.Attack.IsOpen || !State.Units.TryGetValue(unitId, out var unit)) return;
+        var figures = State.LivingFigures(unit).ToList();
+        if (figures.Count == 0) return;
+        if (unit.Owner == _human && _markers.OrderTrayOpen)
+        {
+            _markers.ClickWhileAssigning(figures[0].Id);
+            return;
+        }
+        if (unit.Owner == _human && figures.Any(f => SelectIfCanAct(f.Id))) return;
+        _hud.Card.ShowFigure(State, figures[0]);
     }
 
     // ---------- the one way state changes ----------
@@ -311,7 +403,7 @@ public partial class GameController : Node
     {
         // Read before applying: once the activation ends, State.Current is the next unit.
         string? endingUnit = command is EndActivation && _aiSeats.ContainsKey(command.Player) && State.Current is not null
-            ? State.Cards[State.Units[State.Current.UnitId].CardId].Name
+            ? UnitName(State.Current.UnitId)
             : null;
         _attack.Close();
         _move.ClearMovePreview();
@@ -335,7 +427,7 @@ public partial class GameController : Node
     /// <summary>Called when all events have played: decide who acts next.</summary>
     private void AfterEvents()
     {
-        _hud.UpdateStatus(State, _human, _preview);
+        RefreshPanels();
         _hud.EndButton.Disabled = !CanHumanAct();
         ShowActiveRings(!_preview && State.Phase == Phase.Turns ? State.Current?.UnitId : null);
         if (_preview) return;
@@ -467,6 +559,15 @@ public partial class GameController : Node
         ShowSelection(figureId);
     }
 
+    /// <summary>Selects one of your figures if it can move or attack now (it's your turn and nothing is playing).</summary>
+    private bool SelectIfCanAct(int figureId)
+    {
+        var legal = HumanLegal();
+        if (!legal.Any(c => c is MoveFigure m && m.FigureId == figureId || c is AttackFigure a && a.AttackerId == figureId)) return false;
+        Select(figureId);
+        return true;
+    }
+
     /// <summary>Highlights the selected figure, where it can move (blue) and whom it can attack (red).</summary>
     private void ShowSelection(int figureId)
     {
@@ -524,11 +625,7 @@ public partial class GameController : Node
                 _move.UnpinMove();
                 return;
             }
-            if (legal.Any(c => c is MoveFigure m && m.FigureId == fid || c is AttackFigure a && a.AttackerId == fid))
-            {
-                Select(fid);
-                return;
-            }
+            if (SelectIfCanAct(fid)) return;
             _hud.Card.ShowFigure(State, fig); // inspect any figure
             return;
         }

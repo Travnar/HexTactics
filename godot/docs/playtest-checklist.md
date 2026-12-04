@@ -30,7 +30,11 @@ Tick each item as you play. Note anything that feels wrong, not only bugs.
 
 ## Initiative and turns
 - [ ] After confirming orders, the initiative panel waits for **Roll for initiative**, shows each player's d20, then the turn order and **Begin**.
-- [ ] The top-left panel shows your markers by name and the computer's as "?" until they're revealed.
+- [ ] The roster on the left lists every unit with its life as pips per figure (hollow for wounds, struck through once destroyed) and shows your orders as soon as you place them.
+- [ ] The computer's orders stay hidden in the roster until each is revealed; then the numeral appears on its unit.
+- [ ] The turn strip under the round shows this round's turns in initiative order ("You · I", "P2 · I", ...), outlines the turn being played and fades finished ones. It is hidden while orders are being assigned.
+- [ ] On your turn, clicking one of your units in the roster selects its first figure that can act; clicking any other unit shows its card.
+- [ ] When both sides field the same card, the log, banners and dice tray say whose it is ("your Kesh Brokenchain", "P2 Kesh Brokenchain").
 - [ ] The log shows the initiative rolls, and turns alternate: everyone's Order I, then Order II, then Order III.
 - [ ] A unit holding two markers activates twice, and it can move again on its second activation.
 

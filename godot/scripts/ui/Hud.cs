@@ -1,6 +1,4 @@
 using System;
-using System.Linq;
-using System.Text;
 using Godot;
 using Tactics.Rules;
 
@@ -27,6 +25,10 @@ public partial class Hud : CanvasLayer
     public OrderTray Orders { get; private set; } = null!;
     public StartPanel Start { get; private set; } = null!;
     public GameOverPanel GameOver { get; private set; } = null!;
+    /// <summary>Every player's units, life and visible orders, on the left under the status panel.</summary>
+    public RosterPanel Roster { get; private set; } = null!;
+    /// <summary>This round's turns in initiative order, inside the status panel.</summary>
+    public TurnStrip Turns { get; private set; } = null!;
     public Button EndButton { get; private set; } = null!;
 
     public event Action? EndActivationPressed;
@@ -72,11 +74,20 @@ public partial class Hud : CanvasLayer
 
     private void BuildMatchHud(Control layer)
     {
+        // The left column: round and turn (with the turn strip), then the roster, which scrolls above the unit card.
+        var column = new VBoxContainer { Position = new Vector2(12, 12), MouseFilter = Control.MouseFilterEnum.Ignore };
+        column.AddThemeConstantOverride("separation", 8);
+        layer.AddChild(column);
         _status = Ui.Rich(16);
-        _status.CustomMinimumSize = new Vector2(520, 0);
-        var top = Ui.Panel(_status);
-        top.Position = new Vector2(12, 12);
-        layer.AddChild(top);
+        _status.CustomMinimumSize = new Vector2(RosterPanel.ContentWidth, 0);
+        Turns = new TurnStrip { CustomMinimumSize = new Vector2(RosterPanel.ContentWidth, 0) };
+        var statusBox = new VBoxContainer();
+        statusBox.AddThemeConstantOverride("separation", 6);
+        statusBox.AddChild(_status);
+        statusBox.AddChild(Turns);
+        column.AddChild(Ui.Panel(statusBox));
+        Roster = new RosterPanel();
+        column.AddChild(Roster);
 
         Card = new UnitCardPanel();
         Card.SetAnchorsPreset(Control.LayoutPreset.BottomLeft);
@@ -167,43 +178,21 @@ public partial class Hud : CanvasLayer
     public void ClearLog() => _log.Clear();
 
     /// <summary>
-    /// Round, whose turn it is, and every player's order markers as the human can see them. With
-    /// <paramref name="othersDrafting"/> (behind the draft screen) the other players' rows say only "drafting".
+    /// The round and what is happening: assigning orders, or whose turn it is with the order and unit. Each player's
+    /// detail is in the <see cref="Roster"/>. <paramref name="whoseTurn"/> gives "Your turn" or "Player 2 (AI)'s turn",
+    /// <paramref name="unitName"/> a unit's name as the log writes it.
     /// </summary>
-    public void UpdateStatus(GameState s, PlayerId human, bool othersDrafting = false)
+    public void UpdateStatus(GameState s, Func<PlayerId, string> whoseTurn, Func<string, string> unitName)
     {
-        var view = PlayerView.For(s, human);
-        var sb = new StringBuilder();
-        if (s.Phase == Phase.GameOver) sb.Append("[b]Game over[/b]");
-        else sb.Append($"[b]Round {s.Round} of {Constants.MaxRounds}[/b]   ");
-        if (s.Phase == Phase.AssignOrders) sb.Append("Assigning orders");
+        if (s.Phase == Phase.GameOver) _status.Text = "[b]Game over[/b]";
         else if (s.Phase == Phase.Turns && s.Current is not null)
-        {
-            var who = s.ActivePlayer == human ? "Your turn" : $"Player {s.ActivePlayer.Index + 1}'s turn";
-            sb.Append($"{who}: Order {Numeral(s.ActiveOrderIndex)}, {s.Cards[s.Units[s.Current.UnitId].CardId].Name}");
-        }
-        sb.Append('\n');
-        foreach (var slot in s.Players)
-        {
-            var color = Ui.Hex(VisualCatalog.PlayerColor(slot.Id.Index));
-            string name = slot.Id == human ? "You" : $"Player {slot.Id.Index + 1} (AI)";
-            sb.Append($"[color=#{color}]■[/color] {name}: ");
-            if (othersDrafting && slot.Id != human) { sb.Append("[i]drafting[/i]\n"); continue; }
-            if (s.IsEliminated(slot.Id)) { sb.Append("[i]eliminated[/i]\n"); continue; }
-            if (s.Phase == Phase.GameOver) { }
-            else if (view.Orders.TryGetValue(slot.Id, out var orders))
-            {
-                for (int k = 0; k < orders.Length; k++)
-                {
-                    string label = orders[k] == PlayerView.Hidden ? "?" : ShortName(s, orders[k]);
-                    sb.Append($"[{Numeral(k)}: {label}] ");
-                }
-            }
-            else sb.Append("[i]choosing orders[/i]");
-            sb.Append($"  Life {s.RemainingLife(slot.Id)}\n");
-        }
-        _status.Text = sb.ToString();
+            ShowTurnStatus(s.Round, $"{whoseTurn(s.ActivePlayer)}: Order {Numeral(s.ActiveOrderIndex)}, {unitName(s.Current.UnitId)}");
+        else ShowTurnStatus(s.Round, s.Phase == Phase.AssignOrders ? "Assigning orders" : "");
     }
+
+    /// <summary>The round and a second line, such as a turn that just started in playback (before the state settles).</summary>
+    public void ShowTurnStatus(int round, string line) =>
+        _status.Text = $"[b]Round {round} of {Constants.MaxRounds}[/b]" + (line.Length > 0 ? "\n" + line : "");
 
     public static string Numeral(int index) => index switch { 0 => "I", 1 => "II", 2 => "III", _ => (index + 1).ToString() };
 
