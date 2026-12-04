@@ -48,4 +48,8 @@ public static class Pacing
     public const float IdleBobPeriod = 2f;
     /// <summary>One pulse of the ring under the active unit's figures, in seconds (not scaled).</summary>
     public const float ActiveRingPulse = 1.2f;
+    /// <summary>One slow pulse of the lava's glow, in seconds (not scaled; it stops while the game is paused).</summary>
+    public const float LavaPulsePeriod = 3.5f;
+    /// <summary>Time a figure burned by lava shows its orange flash before the wound plays.</summary>
+    public static float Burn => Scaled(0.3f);
 }

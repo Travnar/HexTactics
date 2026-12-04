@@ -112,9 +112,13 @@ public sealed class MovePreviewController
         var shown = plain is null || (choice && _useLeap) ? leap! : plain;
         _showSelection(figureId);
         _board.Highlight(shown.Path, VisualCatalog.PathHighlight);
-        _hud.Move.Show(MoveText(figureId, shown, leapOnly: plain is null), choice, _useLeap, pinned);
+        _hud.Move.Show(MoveText(figureId, shown, leapOnly: plain is null), choice, _useLeap, pinned, LavaWarning(shown));
         return shown;
     }
+
+    /// <summary>The move panel's warning when the move ends on lava, as the rules report it, or null.</summary>
+    public static string? LavaWarning(MovePreview p) =>
+        p.EndsOnLava ? $"Ends on lava: {Constants.LavaWounds} wound{(Constants.LavaWounds == 1 ? "" : "s")}" : null;
 
     private string MoveText(int figureId, MovePreview p, bool leapOnly)
     {

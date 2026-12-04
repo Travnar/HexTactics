@@ -27,6 +27,10 @@ public partial class CameraRig : Node3D
 
     /// <summary>Where <see cref="ResetView"/> centers the view: the board's center.</summary>
     private Vector3 _home;
+    /// <summary>How far back <see cref="ResetView"/> puts the camera: farther for a board too big for the default view.</summary>
+    private float _homeDistance = DefaultDistance, _homeTitleDistance = TitleDistance;
+    /// <summary>The default distances per unit of board radius, for boards bigger than Chainridge (which keeps the defaults).</summary>
+    private const float DistancePerRadius = 1.3f, TitleDistancePerRadius = 2.14f;
 
     private const float DefaultYaw = 0f, DefaultPitch = -50f, DefaultDistance = 22f;
     private const float TitleDistance = 36f, TitleHOffset = -9f;
@@ -85,10 +89,15 @@ public partial class CameraRig : Node3D
         }
     }
 
-    /// <summary>Sets the point <see cref="ResetView"/> returns to, and moves there now.</summary>
-    public void SetHome(Vector3 center)
+    /// <summary>
+    /// Sets the point <see cref="ResetView"/> returns to, and moves there now. A board with a larger
+    /// <paramref name="radius"/> than the default view fits is viewed from farther back.
+    /// </summary>
+    public void SetHome(Vector3 center, float radius)
     {
         _home = center;
+        _homeDistance = Mathf.Clamp(radius * DistancePerRadius, DefaultDistance, MaxDistance);
+        _homeTitleDistance = Mathf.Clamp(radius * TitleDistancePerRadius, TitleDistance, MaxDistance);
         Position = center;
     }
 
@@ -98,7 +107,7 @@ public partial class CameraRig : Node3D
         Position = _home;
         _yaw = DefaultYaw;
         _pitch = DefaultPitch;
-        _distance = _titleView ? TitleDistance : DefaultDistance;
+        _distance = _titleView ? _homeTitleDistance : _homeDistance;
         if (Camera != null) Camera.HOffset = _titleView ? TitleHOffset : MatchHOffset;
         Apply();
     }

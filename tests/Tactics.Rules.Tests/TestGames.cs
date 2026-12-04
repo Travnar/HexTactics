@@ -8,6 +8,7 @@ internal static class TestGames
     public static IReadOnlyDictionary<string, UnitCard> Cards => CardLoader.FromJson(TestData.Read("cards.json"));
     public static IReadOnlyDictionary<string, Army> Armies => ArmyLoader.FromJson(TestData.Read("armies.json"));
     public static Board Ridge => BoardLoader.FromJson(TestData.Read("maps", "ridge.json"));
+    public static Board Emberfrost => BoardLoader.FromJson(TestData.Read("maps", "emberfrost.json"));
 
     public static PlayerId P(int i) => new(i);
 

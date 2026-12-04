@@ -196,6 +196,32 @@ public class AgentTests
         }
     }
 
+    [Fact]
+    [Trait("Category", "Slow")]
+    public void Smoke_Emberfrost_DraftedArmies_AllTerminate()
+    {
+        var map = Emberfrost;
+        var cards = Cards;
+        var rounds = new List<int>();
+        for (ulong seed = 1; seed <= 30; seed++)
+        {
+            var armies = new Dictionary<string, Army>(Armies);
+            for (int i = 0; i < 2; i++)
+            {
+                int zone = map.StartZones[i].Count;
+                var ids = ArmyDrafter.Choose(cards, Constants.ArmyPointBudget, zone, seed + (ulong)(i * 1000));
+                Assert.NotEmpty(ids);
+                armies[$"draft-{i}"] = new Army($"draft-{i}", $"Draft {i}", ids);
+            }
+            var start = GameSetup.Create(map, cards, armies, Slots("draft-0", "draft-1"), seed);
+            var final = MatchRunner.Run(start, Agents(2, i => new GreedyAgent(seed * 10 + (ulong)i))).Final;
+            Assert.Equal(Phase.GameOver, final.Phase);
+            rounds.Add(Math.Min(final.Round, Constants.MaxRounds));
+        }
+        File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "emberfrost.txt"),
+            $"rounds: {string.Join(" ", rounds)}; ended before the round limit: {rounds.Count(r => r < Constants.MaxRounds)} of {rounds.Count}");
+    }
+
     /// <summary>24×24 board with 8 start zones around the edge.</summary>
     private static Board EightZoneBoard()
     {

@@ -80,6 +80,11 @@ public partial class GameController : Node
             GD.PrintErr("--players needs --autoplay; playing with 2.");
             _dev = _dev with { Players = null };
         }
+        if (!System.IO.File.Exists(MapPath(_dev.Map)))
+        {
+            GD.PrintErr($"--map={_dev.Map}: no such map in data/maps. Playing {DevOptions.DefaultMap}.");
+            _dev = _dev with { Map = DevOptions.DefaultMap };
+        }
         _naming = new MatchNaming(() => State, _human, _dev.Autoplay);
         BuildWorld();
         _flow = new AppFlow { Name = "AppFlow", Hud = _hud, PauseAtFrame = _dev.PauseAtFrame, RestartAtFrame = _dev.RestartAtFrame };
@@ -171,7 +176,7 @@ public partial class GameController : Node
     /// </summary>
     public void NewGame(IReadOnlyList<string> humanCards, Screen screen)
     {
-        var board = BoardLoader.FromJson(DataPaths.Read("maps", "ridge.json"));
+        var board = LoadBoard();
         var cards = CardLoader.FromJson(DataPaths.Read("cards.json"));
         int seats = _dev.Players ?? 2;
         if (seats > board.StartZones.Count)
@@ -200,6 +205,11 @@ public partial class GameController : Node
         StartGame(armies, screen);
     }
 
+    /// <summary>The map every match is played on: --map, or Chainridge. The one place a match's board is chosen.</summary>
+    private Board LoadBoard() => BoardLoader.FromJson(DataPaths.Read("maps", $"{_dev.Map}.json"));
+
+    private static string MapPath(string id) => System.IO.Path.Combine(DataPaths.Root, "maps", $"{id}.json");
+
     /// <summary>Restart match and Rematch: the same armies with a new seed.</summary>
     private void RestartMatch()
     {
@@ -215,7 +225,7 @@ public partial class GameController : Node
     /// </summary>
     private void StartGame(Dictionary<string, Army> armies, Screen screen)
     {
-        var board = BoardLoader.FromJson(DataPaths.Read("maps", "ridge.json"));
+        var board = LoadBoard();
         var cards = CardLoader.FromJson(DataPaths.Read("cards.json"));
         var presets = ArmyLoader.FromJson(DataPaths.Read("armies.json"));
         // The view layer is the only place allowed to pick a random seed.
@@ -248,12 +258,14 @@ public partial class GameController : Node
             WorldDressing.Build(world, _board.BoardCenter, _board.BoardRadius);
             _dressed = true;
         }
-        _camera.SetHome(_board.BoardCenter);
+        _camera.SetHome(_board.BoardCenter, _board.BoardRadius);
         if (screen == Screen.Match) _camera.ResetView(); // a new match (Start, Restart, Rematch) starts from the default view
         _preview = screen is Screen.Title or Screen.Draft;
         SpawnFigures();
         if (screen == Screen.Match && _dev.CameraFocus is int focus && _figures.TryGetValue(focus, out var focused))
             _camera.Focus(focused.Position, _dev.CameraFocusDistance);
+        if (screen == Screen.Match && _dev.CameraFocusHex is var (col, row))
+            _camera.Focus(_board.TopCenter(Hex.FromOffsetOddR(col, row)), _dev.CameraFocusDistance);
         _hud.ClearLog();
         _hud.SetMessage("");
         _hud.Card.Visible = false;

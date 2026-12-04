@@ -14,9 +14,10 @@ namespace Tactics.Game;
 /// --open=settings|howto|draft (open that panel over the title screen, or go on to the draft screen), --pause-at-frame=N
 /// (open the pause menu at frame N, counted from app start, if a match is up; ignored under --autoplay),
 /// --restart-at-frame=N (choose Restart match at frame N, counted from app start, once a match is up) and --start-at-frame=N (start the match
-/// with the drafted army after N frames on the title screen), --camera-focus=<figureId> (start a match with the camera
-/// close on that figure) and --camera-distance=N (how close, default 7), --players=N (with --autoplay: an N-seat
-/// free-for-all on the map's start zones, 2 to Constants.MaxPlayers), --dump-sfx=<dir> (write every sound effect to
+/// with the drafted army after N frames on the title screen), --camera-focus=<figureId> or --camera-focus=<col>,<row>
+/// (start a match with the camera close on that figure, or on that hex in the map's rows and columns) and --camera-distance=N (how close, default 7), --players=N (with --autoplay: an N-seat
+/// free-for-all on the map's start zones 1 to N, 2 to Constants.MaxPlayers), --map=<id> (play data/maps/<id>.json, default
+/// ridge, for every match: autoplay, --start and screenshots), --dump-sfx=<dir> (write every sound effect to
 /// that directory as a .wav file and quit).
 /// Both --autoplay and --start skip the title screen; --start is ignored under --autoplay, which drafts every army.
 /// </summary>
@@ -38,9 +39,14 @@ public sealed record DevOptions
     public int StartAtFrame { get; init; }
     /// <summary>A figure id to center the camera on when a match starts, for close-up screenshots, or null.</summary>
     public int? CameraFocus { get; init; }
+    /// <summary>A hex (map column and row) to center the camera on when a match starts, for close-ups of the terrain, or null.</summary>
+    public (int Col, int Row)? CameraFocusHex { get; init; }
     public float CameraFocusDistance { get; init; } = 7f;
     /// <summary>Seats in an --autoplay match (each its own team), or null for the usual two.</summary>
     public int? Players { get; init; }
+    /// <summary>The map to play: a file name in data/maps without ".json".</summary>
+    public string Map { get; init; } = DefaultMap;
+    public const string DefaultMap = "ridge";
     /// <summary>A directory to write the synthesized sound effects to (as .wav files) before quitting, or null.</summary>
     public string? DumpSfx { get; init; }
 
@@ -71,13 +77,26 @@ public sealed record DevOptions
             else if (arg.StartsWith("--open=")) options = options with { Open = arg["--open=".Length..] };
             else if (arg.StartsWith("--pause-at-frame=")) options = options with { PauseAtFrame = int.Parse(arg["--pause-at-frame=".Length..]) };
             else if (arg.StartsWith("--start-at-frame=")) options = options with { StartAtFrame = int.Parse(arg["--start-at-frame=".Length..]) };
-            else if (arg.StartsWith("--camera-focus=")) options = options with { CameraFocus = int.Parse(arg["--camera-focus=".Length..]) };
+            else if (arg.StartsWith("--camera-focus="))
+            {
+                var parts = arg["--camera-focus=".Length..].Split(',');
+                options = parts.Length == 2
+                    ? options with { CameraFocusHex = (int.Parse(parts[0]), int.Parse(parts[1])) }
+                    : options with { CameraFocus = int.Parse(parts[0]) };
+            }
             else if (arg.StartsWith("--camera-distance=")) options = options with { CameraFocusDistance = float.Parse(arg["--camera-distance=".Length..], CultureInfo.InvariantCulture) };
             else if (arg.StartsWith("--players="))
             {
                 if (int.TryParse(arg["--players=".Length..], out int n) && n >= Tactics.Rules.Constants.MinPlayers && n <= Tactics.Rules.Constants.MaxPlayers)
                     options = options with { Players = n };
                 else Godot.GD.PrintErr($"--players must be {Tactics.Rules.Constants.MinPlayers} to {Tactics.Rules.Constants.MaxPlayers}; '{arg}' ignored.");
+            }
+            else if (arg.StartsWith("--map="))
+            {
+                string id = arg["--map=".Length..];
+                // A bare file name only, so the option can't reach outside data/maps.
+                if (id.Length > 0 && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-')) options = options with { Map = id };
+                else Godot.GD.PrintErr($"--map takes a map file name from data/maps without \".json\"; '{arg}' ignored.");
             }
             else if (arg.StartsWith("--dump-sfx=")) options = options with { DumpSfx = arg["--dump-sfx=".Length..] };
             else if (arg.StartsWith("--restart-at-frame=")) options = options with { RestartAtFrame = int.Parse(arg["--restart-at-frame=".Length..]) };

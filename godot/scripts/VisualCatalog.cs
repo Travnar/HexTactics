@@ -9,21 +9,51 @@ namespace Tactics.Game;
 /// </summary>
 public static class VisualCatalog
 {
-    /// <summary>The color of a column's top cap: green grass, grey rock, translucent blue water (alpha is its opacity).</summary>
+    /// <summary>
+    /// The color of a column's top cap: green grass, grey rock, translucent blue water (alpha is its opacity), glowing
+    /// orange lava (see <see cref="LavaEmission"/>) and pale blue-white ice.
+    /// </summary>
     public static Color TerrainTop(Terrain terrain) => terrain switch
     {
         Terrain.Rock => new Color(0.42f, 0.41f, 0.40f),
         Terrain.Water => new Color(0.18f, 0.42f, 0.66f, 0.75f),
+        Terrain.Lava => new Color(0.42f, 0.12f, 0.05f),
+        Terrain.Ice => new Color(0.80f, 0.90f, 0.97f),
         _ => new Color(0.27f, 0.49f, 0.17f),
     };
 
-    /// <summary>The color of a column's sides: earth under grass and water, darker stone under rock.</summary>
+    /// <summary>
+    /// The color of a column's sides: earth under grass and water, darker stone under rock, a dark cooled crust under lava
+    /// and blue-grey packed snow under ice.
+    /// </summary>
     public static Color TerrainSide(Terrain terrain) => terrain switch
     {
         Terrain.Rock => new Color(0.30f, 0.29f, 0.28f),
         Terrain.Water => new Color(0.30f, 0.23f, 0.16f),
+        Terrain.Lava => new Color(0.16f, 0.11f, 0.10f),
+        Terrain.Ice => new Color(0.55f, 0.64f, 0.72f),
         _ => new Color(0.40f, 0.29f, 0.19f),
     };
+
+    /// <summary>
+    /// The glow in the seams between a lava top's dark crust plates (the crust is <see cref="TerrainTop"/>'s lava color).
+    /// Its strength pulses between <see cref="LavaGlowMin"/> and <see cref="LavaGlowMax"/> (period in Pacing).
+    /// </summary>
+    public static readonly Color LavaEmission = new(1f, 0.36f, 0.06f);
+    public const float LavaGlowMin = 0.75f;
+    public const float LavaGlowMax = 1.35f;
+    /// <summary>Ice roughness: glossy, so the sun glints off it.</summary>
+    public const float IceRoughness = 0.15f;
+
+    /// <summary>Terrain pieces (see <see cref="FeatureModels"/>): pine trunks and needles, boulders, mountain rock and snow.</summary>
+    public static readonly Color TreeTrunk = new(0.36f, 0.24f, 0.14f);
+    public static readonly Color TreeNeedles = new(0.13f, 0.33f, 0.18f);
+    public static readonly Color BoulderStone = new(0.50f, 0.49f, 0.47f);
+    public static readonly Color MountainStone = new(0.36f, 0.34f, 0.33f);
+    public static readonly Color MountainSnow = new(0.93f, 0.95f, 0.98f);
+
+    /// <summary>A figure burned by lava flashes this before its wound shows.</summary>
+    public static readonly Color BurnColor = new(1f, 0.55f, 0.1f);
 
     /// <summary>The muddy bed seen through a water hex's surface.</summary>
     public static readonly Color WaterBed = new(0.12f, 0.16f, 0.17f);

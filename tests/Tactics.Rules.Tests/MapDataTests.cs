@@ -107,6 +107,51 @@ public class MapDataTests
     }
 
     [Fact]
+    public void Emberfrost_IsValid_FourZonesOfTwelve()
+    {
+        var b = TestGames.Emberfrost;
+        Assert.Equal("Emberfrost Pass", b.Name);
+        Assert.Empty(MapValidator.Problems(b));
+
+        var offsets = b.Tiles.Keys.Select(h => h.ToOffsetOddR()).ToList();
+        int width = offsets.Max(o => o.col) + 1, height = offsets.Max(o => o.row) + 1;
+        Assert.InRange(width, 18, 22);
+        Assert.InRange(height, 14, 16);
+
+        Assert.Equal(4, b.StartZones.Count);
+        Assert.All(b.StartZones, z => Assert.Equal(12, z.Distinct().Count()));
+        // one zone near each corner: north-west, south-east, north-east, south-west
+        var corners = new[] { (0, 0), (width - 1, height - 1), (width - 1, 0), (0, height - 1) };
+        for (int i = 0; i < 4; i++)
+        {
+            var corner = Hex.FromOffsetOddR(corners[i].Item1, corners[i].Item2);
+            Assert.True(b.StartZones[i].Min(h => h.DistanceTo(corner)) <= 1, $"zone {i + 1} is not at its corner");
+        }
+
+        var tiles = b.Tiles.Values.ToList();
+        Assert.Contains(tiles, t => t.Terrain == Terrain.Lava);
+        Assert.Contains(tiles, t => t.Terrain == Terrain.Ice);
+        Assert.Contains(tiles, t => t.Terrain == Terrain.Water);
+        Assert.True(tiles.Count(t => t.Feature == Feature.Tree) >= 3);
+        Assert.True(tiles.Count(t => t.Feature == Feature.Boulder) >= 2);
+        Assert.True(tiles.Count(t => t.Feature == Feature.Mountain) >= 2);
+        Assert.Contains(tiles, t => t.Height == 6);
+        Assert.Contains(tiles, t => t.Height == 5 && t.Feature == Feature.None); // spine high ground you can stand on
+
+        // A Climb 1 figure can walk from zone 1 to zone 2 without setting foot on lava or water: the lava has crossings.
+        bool Walkable(Hex h) => b.TryGetTile(h, out var t) && t.Feature == Feature.None && t.Terrain is not (Terrain.Lava or Terrain.Water);
+        var seen = new HashSet<Hex>(b.StartZones[0]);
+        var queue = new Queue<Hex>(seen);
+        while (queue.Count > 0)
+        {
+            var h = queue.Dequeue();
+            foreach (var d in Hex.Directions)
+                if (Walkable(h + d) && b.Tiles[h + d].Height - b.Tiles[h].Height <= 1 && seen.Add(h + d)) queue.Enqueue(h + d);
+        }
+        Assert.Contains(b.StartZones[1], seen.Contains);
+    }
+
+    [Fact]
     public void Validator_OneZone_Problem()
     {
         var b = BoardLoader.FromJson(Map(zones: Zones(RowZone(0, 0, 4))));

@@ -185,9 +185,11 @@ public partial class EventPlayer : Node
             {
                 string title = $"{FigureName(a.AttackerId)} attacks {FigureName(a.TargetId)}";
                 var target = FigureLookup(a.TargetId);
+                // No defense dice at all (a 1-defense card on ice) is shown as no defense roll, with nothing to click.
+                var defense = a.DefenseFaces.Count > 0 ? a.DefenseFaces : null;
                 Strike(FigureLookup(a.AttackerId), target, alwaysMelee: false, () =>
-                    Hud.Dice.Play(title, a.AttackFaces, a.DefenseFaces, a.Wounds,
-                        waitForDefenseClick: Interactive && IsHumanFigure(a.TargetId),
+                    Hud.Dice.Play(title, a.AttackFaces, defense, a.Wounds,
+                        waitForDefenseClick: defense is not null && Interactive && IsHumanFigure(a.TargetId),
                         done: Guard(() =>
                         {
                             Hud.Log($"{title}: {a.Wounds} wound(s).");
@@ -208,6 +210,9 @@ public partial class EventPlayer : Node
                         })));
                 return;
             }
+            case TerrainWounded t:
+                ShowBurn(t);
+                return;
             case FigureWounded w:
                 ShowWound(w);
                 return;
@@ -325,6 +330,20 @@ public partial class EventPlayer : Node
         }
         After(Pacing.WoundFlash);
     }
+
+    /// <summary>
+    /// A figure on lava flashes orange with a short hiss before the <see cref="FigureWounded"/> that always follows shows
+    /// the wound. Only lava wounds by terrain today.
+    /// </summary>
+    private void ShowBurn(TerrainWounded t)
+    {
+        Hud.Log($"[color=#ff9a40]{Capitalize(FigureName(t.FigureId))} is burned by lava.[/color]");
+        SoundBank.Play(Sfx.Hit);
+        FigureLookup(t.FigureId)?.Flash(VisualCatalog.BurnColor);
+        After(Pacing.Burn);
+    }
+
+    private static string Capitalize(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 
     private static Vector3 TextAbove(FigureView fig) => fig.Position + Vector3.Up * (fig.Height + 0.45f);
 

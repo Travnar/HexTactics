@@ -18,6 +18,8 @@ public static class UiTheme
     public static readonly Color ButtonDisabledColor = new(0.13f, 0.14f, 0.16f, 0.7f);
     public static readonly Color TextColor = new(0.92f, 0.92f, 0.9f);
     public static readonly Color DisabledTextColor = new(0.5f, 0.5f, 0.52f);
+    /// <summary>A warning line, such as a move that ends on lava.</summary>
+    public static readonly Color Warning = new(1f, 0.6f, 0.25f);
     /// <summary>The shade laid over the board behind the pause menu and the result screen.</summary>
     public static readonly Color Dim = new(0f, 0f, 0f, 0.55f);
 

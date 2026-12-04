@@ -5,9 +5,11 @@ using Tactics.Rules;
 namespace Tactics.Game;
 
 /// <summary>
-/// Renders the hex board as stacked columns (a top cap over sides, each with its terrain's material) and handles hex
-/// highlights and the hover outline. Meshes are shared by height and terrain shape, materials by terrain, height and tint
-/// bucket, so a board costs a handful of each however many hexes it has.
+/// Renders the hex board as stacked columns (a top cap over sides, each with its terrain's material) with the terrain
+/// pieces (<see cref="FeatureModels"/>) standing on them, and handles hex highlights and the hover outline. Meshes are
+/// shared by height and terrain shape, materials by terrain, height and tint bucket, so a board costs a handful of each
+/// however many hexes it has. Every lava top shares one glowing material whose glow pulses (see
+/// <see cref="Pacing.LavaPulsePeriod"/>), and stops with the game when it is paused.
 /// </summary>
 public partial class BoardView : Node3D
 {
@@ -32,6 +34,8 @@ public partial class BoardView : Node3D
     private readonly Dictionary<Terrain, StandardMaterial3D> _sideMaterials = new();
     private readonly Dictionary<Color, StandardMaterial3D> _highlightMaterials = new();
     private StandardMaterial3D? _waterBed;
+    private ShaderMaterial? _lavaTop;
+    private double _lavaClock;
     private Mesh? _highlightMesh;
     private Mesh? _rimMesh;
     private Mesh? _hoverMesh;
@@ -119,11 +123,15 @@ public partial class BoardView : Node3D
             AddChild(column);
 
             float solid = TopY(tile);
-            var body = new StaticBody3D { Position = new Vector3(0, solid / 2f, 0) };
-            body.SetMeta(HexQMeta, tile.Hex.Q);
-            body.SetMeta(HexRMeta, tile.Hex.R);
-            body.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = HexSize * 0.9f, Height = solid } });
-            column.AddChild(body);
+            column.AddChild(PickBody(tile.Hex, solid / 2f, HexSize * 0.9f, solid));
+
+            // A tree, boulders or a mountain peak stands on the top, and picks as its hex like the column does.
+            if (FeatureModels.Build(tile.Feature, StableHash(tile.Hex)) is { } piece)
+            {
+                piece.Root.Position = new Vector3(0, solid, 0);
+                column.AddChild(piece.Root);
+                column.AddChild(PickBody(tile.Hex, solid + piece.Height / 2f, piece.Radius, piece.Height));
+            }
 
             var highlight = new MeshInstance3D
             {
@@ -153,6 +161,25 @@ public partial class BoardView : Node3D
             Visible = false,
         };
         AddChild(_hover);
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_lavaTop == null) return;
+        // Process stops while the game is paused, so the pulse holds still with everything else.
+        _lavaClock = (_lavaClock + delta) % Pacing.LavaPulsePeriod;
+        float wave = 0.5f + 0.5f * Mathf.Sin((float)(_lavaClock / Pacing.LavaPulsePeriod) * Mathf.Tau);
+        _lavaTop.SetShaderParameter("energy", Mathf.Lerp(VisualCatalog.LavaGlowMin, VisualCatalog.LavaGlowMax, wave));
+    }
+
+    /// <summary>An invisible body a ray pick reports as the hex: a cylinder of the given size centered <paramref name="y"/> up.</summary>
+    private static StaticBody3D PickBody(Hex hex, float y, float radius, float height)
+    {
+        var body = new StaticBody3D { Position = new Vector3(0, y, 0) };
+        body.SetMeta(HexQMeta, hex.Q);
+        body.SetMeta(HexRMeta, hex.R);
+        body.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = radius, Height = height } });
+        return body;
     }
 
     public void Highlight(IEnumerable<Hex> hexes, Color color)
@@ -188,8 +215,8 @@ public partial class BoardView : Node3D
     public static Hex? HexOf(Node node) =>
         node.HasMeta(HexQMeta) ? new Hex(node.GetMeta(HexQMeta).AsInt32(), node.GetMeta(HexRMeta).AsInt32()) : null;
 
-    /// <summary>A stable small number per hex, for its tint jitter.</summary>
-    private static int TintBucket(Hex h)
+    /// <summary>A stable scrambled number per hex, for its tint jitter and its terrain piece's variation.</summary>
+    public static uint StableHash(Hex h)
     {
         unchecked
         {
@@ -197,12 +224,16 @@ public partial class BoardView : Node3D
             x ^= x >> 13;
             x *= 0x5bd1e995;
             x ^= x >> 15;
-            return (int)(x % TintBuckets);
+            return x;
         }
     }
 
-    private StandardMaterial3D TopMaterial(Terrain terrain, int height, int bucket)
+    /// <summary>A stable small number per hex, for its tint jitter.</summary>
+    private static int TintBucket(Hex h) => (int)(StableHash(h) % TintBuckets);
+
+    private Material TopMaterial(Terrain terrain, int height, int bucket)
     {
+        if (terrain == Terrain.Lava) return LavaTopMaterial();
         var key = (terrain, height, bucket);
         if (_topMaterials.TryGetValue(key, out var m)) return m;
         var color = VisualCatalog.TerrainTop(terrain);
@@ -220,10 +251,62 @@ public partial class BoardView : Node3D
                 Roughness = VisualCatalog.WaterRoughness,
                 MetallicSpecular = 0.7f,
             }
-            : new StandardMaterial3D { AlbedoColor = color, Roughness = terrain == Terrain.Rock ? 0.8f : 0.95f };
+            : terrain == Terrain.Ice
+                ? new StandardMaterial3D { AlbedoColor = color, Roughness = VisualCatalog.IceRoughness, MetallicSpecular = 0.8f }
+                : new StandardMaterial3D { AlbedoColor = color, Roughness = terrain == Terrain.Rock ? 0.8f : 0.95f };
         _topMaterials[key] = m;
         return m;
     }
+
+    /// <summary>
+    /// The one material every lava top shares, so a single parameter pulses all of their glow (see <see cref="_Process"/>):
+    /// a dark crust broken into plates by glowing seams, laid out in world space so it flows across neighboring hexes.
+    /// </summary>
+    private ShaderMaterial LavaTopMaterial()
+    {
+        if (_lavaTop != null) return _lavaTop;
+        _lavaTop = new ShaderMaterial { Shader = new Shader { Code = LavaShader } };
+        _lavaTop.SetShaderParameter("crust", VisualCatalog.TerrainTop(Terrain.Lava));
+        _lavaTop.SetShaderParameter("glow", VisualCatalog.LavaEmission);
+        _lavaTop.SetShaderParameter("energy", VisualCatalog.LavaGlowMin);
+        return _lavaTop;
+    }
+
+    private const string LavaShader = @"
+shader_type spatial;
+uniform vec3 crust : source_color;
+uniform vec3 glow : source_color;
+uniform float energy = 1.0;
+varying vec2 ground;
+
+vec2 jitter(vec2 p) {
+    p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+    return fract(sin(p) * 43758.5453);
+}
+
+// How far a point is from the nearest seam between cells (0 on a seam).
+float seam(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    float d1 = 8.0, d2 = 8.0;
+    for (int y = -1; y <= 1; y++)
+    for (int x = -1; x <= 1; x++) {
+        vec2 g = vec2(float(x), float(y));
+        float d = length(g + 0.15 + 0.7 * jitter(i + g) - f);
+        if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
+    }
+    return d2 - d1;
+}
+
+void vertex() { ground = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz; }
+
+void fragment() {
+    float s = seam(ground * 1.1);
+    float vein = 1.0 - smoothstep(0.02, 0.13, s);
+    ALBEDO = mix(crust * 0.45, glow, vein);
+    ROUGHNESS = mix(0.95, 0.5, vein);
+    EMISSION = glow * (0.18 + 1.4 * vein) * energy;
+}
+";
 
     private StandardMaterial3D SideMaterial(Terrain terrain)
     {
