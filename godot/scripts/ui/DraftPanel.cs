@@ -49,6 +49,7 @@ public partial class DraftPanel : VBoxContainer
 
         _start = Ui.Button("Start", () => StartRequested?.Invoke(Picked()));
         _start.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+        _start.Disabled = true; // until Setup shows a legal army
         AddChild(_start);
     }
 

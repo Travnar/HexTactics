@@ -8,7 +8,7 @@ namespace Tactics.Game.UI;
 /// <summary>Title screen: draft your army and start.</summary>
 public partial class StartPanel : Control
 {
-    /// <summary>Raised with the human's card ids.</summary>
+    /// <summary>Raised with the human's card ids. The panel stays up; GameController hides it once the army is accepted.</summary>
     public event Action<IReadOnlyList<string>>? StartRequested;
 
     public DraftPanel Draft { get; private set; } = null!;
@@ -20,7 +20,7 @@ public partial class StartPanel : Control
         box.AddChild(Ui.Label(GameInfo.Title, 30));
         box.AddChild(Ui.Label($"Prototype: you against the computer on Chainridge. Draft an army of up to {Constants.ArmyPointBudget} points.", 15));
         Draft = new DraftPanel();
-        Draft.StartRequested += Start;
+        Draft.StartRequested += ids => StartRequested?.Invoke(ids);
         box.AddChild(Draft);
         box.AddChild(Ui.Label("Right-drag: orbit   Middle-drag or WASD: pan   Wheel: zoom", 13));
         // Centered on whatever size the screen is; the panel is tall, so it isn't placed by a fixed offset.
@@ -31,11 +31,5 @@ public partial class StartPanel : Control
         center.OffsetTop = 80; // clear of the status panel in the top-left corner
         center.AddChild(Ui.Panel(box));
         AddChild(center);
-    }
-
-    private void Start(IReadOnlyList<string> cardIds)
-    {
-        Visible = false;
-        StartRequested?.Invoke(cardIds);
     }
 }

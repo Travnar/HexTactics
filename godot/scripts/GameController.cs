@@ -35,6 +35,7 @@ public partial class GameController : Node
     private bool _useLeap;            // the Use Leap toggle, for the previewed hex only
     private OrderDraft? _draft;       // the human's orders this round: placed in the tray, then kept as markers until revealed
     private bool _aiThinking;
+    private bool _preview; // the game behind the draft screen: the computer's army stays hidden until Start
     private int _gameId;
 
     private bool _autoplay;
@@ -64,12 +65,14 @@ public partial class GameController : Node
 
         // Show the board behind the draft screen, with the first preset army picked to start from.
         var armies = ArmyLoader.FromJson(DataPaths.Read("armies.json"));
-        if (_startArmy is not null)
+        if (_startArmy is not null && armies.TryGetValue(_startArmy, out var preset))
         {
-            if (armies.TryGetValue(_startArmy, out var preset)) NewGame(preset.CardIds);
-            else GD.PrintErr($"Unknown --start army '{_startArmy}'. Choose one of: {string.Join(", ", armies.Keys)}.");
+            NewGame(preset.CardIds);
+            return;
         }
-        else NewGame(armies.Values.First().CardIds, showStart: !_autoplay);
+        if (_startArmy is not null)
+            GD.PrintErr($"Unknown --start army '{_startArmy}'. Choose one of: {string.Join(", ", armies.Keys)}.");
+        NewGame(armies.Values.First().CardIds, showStart: !_autoplay);
     }
 
     private void ParseArgs()
@@ -182,6 +185,7 @@ public partial class GameController : Node
         _aiThinking = false;
         _board.Build(board);
         _camera.Position = _board.BoardCenter;
+        _preview = showStart;
         SpawnFigures();
         _hud.ClearLog();
         _hud.Card.Visible = false;
@@ -191,7 +195,7 @@ public partial class GameController : Node
         _hud.Start.Visible = showStart;
         if (showStart)
         {
-            _hud.UpdateStatus(State, _human);
+            _hud.UpdateStatus(State, _human, _preview);
             return;
         }
         _hud.Log($"New game on {board.Name}.");
@@ -212,6 +216,8 @@ public partial class GameController : Node
         _figures.Clear();
         foreach (var f in State.Figures.Values.OrderBy(f => f.Id))
         {
+            // While drafting, the human must not see (and counter) the computer's army.
+            if (_preview && State.OwnerOf(f) != _human) continue;
             var view = FigureView.Create(f, State.CardOf(f), State.OwnerOf(f).Index);
             view.Position = _board.TopCenter(f.Hex);
             _figuresRoot.AddChild(view);
@@ -269,7 +275,7 @@ public partial class GameController : Node
     /// <summary>Called when all events have played: decide who acts next.</summary>
     private void AfterEvents()
     {
-        _hud.UpdateStatus(State, _human);
+        _hud.UpdateStatus(State, _human, _preview);
         _hud.EndButton.Disabled = !CanHumanAct();
         if (_hud.Start.Visible) return;
 

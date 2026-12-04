@@ -132,8 +132,11 @@ public partial class Hud : CanvasLayer
 
     public void ClearLog() => _log.Clear();
 
-    /// <summary>Round, whose turn it is, and every player's order markers as the human can see them.</summary>
-    public void UpdateStatus(GameState s, PlayerId human)
+    /// <summary>
+    /// Round, whose turn it is, and every player's order markers as the human can see them. With
+    /// <paramref name="othersDrafting"/> (behind the draft screen) the other players' rows say only "drafting".
+    /// </summary>
+    public void UpdateStatus(GameState s, PlayerId human, bool othersDrafting = false)
     {
         var view = PlayerView.For(s, human);
         var sb = new StringBuilder();
@@ -151,6 +154,7 @@ public partial class Hud : CanvasLayer
             var color = Ui.Hex(VisualCatalog.PlayerColor(slot.Id.Index));
             string name = slot.Id == human ? "You" : $"Player {slot.Id.Index + 1} (AI)";
             sb.Append($"[color=#{color}]■[/color] {name}: ");
+            if (othersDrafting && slot.Id != human) { sb.Append("[i]drafting[/i]\n"); continue; }
             if (s.IsEliminated(slot.Id)) { sb.Append("[i]eliminated[/i]\n"); continue; }
             if (s.Phase == Phase.GameOver) { }
             else if (view.Orders.TryGetValue(slot.Id, out var orders))
