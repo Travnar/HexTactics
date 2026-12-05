@@ -147,7 +147,7 @@ public class TerrainTests
 
         // the attack resolves through the rules with an empty defense roll
         var g = ActiveTurn(Game(Map(terrain: At('I', (5, 5)))), P(0), "warden_halveth", "kesh_brokenchain")
-            .Only(1, 8, 9).Place(8, 5, 5).Place(1, 6, 5).Place(9, 13, 9);
+            .Only(1, 8, 9).Place(8, 5, 5).Place(1, 6, 5).Place(9, 13, 9).FaceToward(1, H(5, 5)).FaceToward(8, H(6, 5));
         var events = Do(ref g, new AttackFigure(P(0), 1, 8));
         Assert.Empty(events.OfType<AttackResolved>().Single().DefenseFaces);
     }
@@ -318,7 +318,7 @@ public class TerrainTests
         {
             // a 1-life sentinel next to Kesh steps away onto lava: Kesh's disengage strike resolves first
             var s = ActiveTurn(Game(Map(terrain: At('L', (3, 5))), seed), P(0), "gaol_sentinels", "kesh_brokenchain")
-                .Only(3, 4, 6).Place(3, 5, 5).Place(6, 6, 5).Place(4, 0, 0);
+                .Only(3, 4, 6).Place(3, 5, 5).Place(6, 6, 5).Place(4, 0, 0).FaceToward(6, H(5, 5));
             var events = Do(ref s, new MoveFigure(P(0), 3, H(3, 5), false));
             var strike = events.OfType<DisengageStruck>().Single();
             if (strike.Wounds > 0)

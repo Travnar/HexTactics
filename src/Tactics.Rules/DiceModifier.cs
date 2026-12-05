@@ -1,6 +1,6 @@
 namespace Tactics.Rules;
 
-public enum ModifierKind { Base, HigherGround, Ability, Terrain, Shrine }
+public enum ModifierKind { Base, HigherGround, Ability, Terrain, Shrine, Behind }
 
 /// <summary>
 /// One source of attack or defense dice (negative for a penalty, such as <see cref="ModifierKind.Terrain"/> for ice). <see cref="AbilityName"/> is the card's ability name when

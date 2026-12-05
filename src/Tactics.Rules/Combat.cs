@@ -6,6 +6,7 @@ public static class Combat
     {
         if (attacker.Id == target.Id) return false;
         if (!s.AreEnemies(s.OwnerOf(attacker), s.OwnerOf(target))) return false;
+        if (!Facings.Sees(s, attacker, target)) return false;
         var card = s.CardOf(attacker);
         // A large figure attacks from, and is attacked at, either of its hexes.
         if (card.Range <= 1)
@@ -14,12 +15,16 @@ public static class Combat
         return attacker.DistanceTo(target) <= card.Range && LineOfSight.Between(s, attacker, target);
     }
 
-    /// <summary>Where each attack die comes from: base, then higher ground, then the attacker's ability bonus, then held Ember shrines.</summary>
+    /// <summary>
+    /// Where each attack die comes from: base, then higher ground, then from behind (the target doesn't see the attacker),
+    /// then the attacker's ability bonus, then held Ember shrines.
+    /// </summary>
     public static IReadOnlyList<DiceModifier> AttackModifiers(GameState s, Figure attacker, Figure target)
     {
         var card = s.CardOf(attacker);
         var mods = new List<DiceModifier> { new(ModifierKind.Base, card.Attack) };
         if (s.HeightOf(attacker) > s.HeightOf(target)) mods.Add(new(ModifierKind.HigherGround, Constants.HeightBonusDice));
+        if (Facings.IsBehind(s, attacker, target)) mods.Add(new(ModifierKind.Behind, Constants.BehindBonusDice));
         foreach (var (name, dice) in Abilities.AttackBonuses(s, attacker, target)) mods.Add(new(ModifierKind.Ability, dice, name));
         int ember = Shrines.Bonus(s, s.OwnerOf(attacker), Shrine.Ember);
         if (ember > 0) mods.Add(new(ModifierKind.Shrine, ember, Shrine: Shrine.Ember));

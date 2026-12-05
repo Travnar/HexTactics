@@ -6,6 +6,8 @@ public static class Constants
     public const int MaxRounds = 12;
     public const int OrdersPerRound = 3;
     public const int HeightBonusDice = 1;
+    /// <summary>Attack dice an attack gains when its target doesn't see the attacker (see <see cref="Facings.IsBehind"/>).</summary>
+    public const int BehindBonusDice = 1;
     public const int DisengageDice = 1;
     /// <summary>Wounds a figure takes when it ends a move on lava or is pulled onto it.</summary>
     public const int LavaWounds = 1;

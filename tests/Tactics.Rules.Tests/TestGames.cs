@@ -48,5 +48,15 @@ internal static class TestGames
     public static GameState Only(this GameState s, params int[] keep) =>
         s with { Figures = s.Figures.Where(kv => keep.Contains(kv.Key)).ToImmutableDictionary() };
 
+    /// <summary>Turns a figure to the direction nearest <paramref name="at"/>; a large figure's tail swings to stay behind it (test setup only).</summary>
+    public static GameState FaceToward(this GameState s, int figureId, Hex at) => s.Face(figureId, Facings.Toward(s.Figures[figureId].Hex, at));
+
+    /// <summary>Turns a figure to <paramref name="facing"/>; a large figure's tail swings to stay behind it (test setup only).</summary>
+    public static GameState Face(this GameState s, int figureId, int facing)
+    {
+        var f = s.Figures[figureId];
+        return s with { Figures = s.Figures.SetItem(figureId, f with { Facing = facing, Tail = f.IsLarge ? Movement.TailFor(f.Hex, facing) : null }) };
+    }
+
     public static Figure Fig(this GameState s, string unitId, int index = 0) => s.Figures[s.Units[unitId].FigureIds[index]];
 }

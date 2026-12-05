@@ -154,7 +154,7 @@ public class FacingMoveTests
     [Fact]
     public void Raise_FacesTheRisenFigureAwayFromTheCaster()
     {
-        var s = PowerTests.Ready(PowerTests.Raise);
+        var s = PowerTests.Ready(PowerTests.Raise).FaceToward(1, H(4, 4));
         s = s with { Figures = s.Figures.Remove(4) };
         Do(ref s, new UseSpecialAttack(P(0), 1, Abilities.Raise, H(4, 4)));
         Assert.Equal(Facings.Toward(H(5, 4), H(4, 4)), s.Figures[4].Facing);
@@ -165,13 +165,13 @@ public class FacingMoveTests
     public void Blink_AndExchange_KeepFacings()
     {
         var s = PowerTests.Ready(PowerTests.Blink);
-        s = s with { Figures = s.Figures.SetItem(1, s.Figures[1] with { Facing = 2 }) };
+        s = s with { Figures = s.Figures.SetItem(1, s.Figures[1] with { Facing = 1 }) };
         Do(ref s, new UseSpecialAttack(P(0), 1, Abilities.Blink, H(8, 4)));
-        Assert.Equal(2, s.Figures[1].Facing);
+        Assert.Equal(1, s.Figures[1].Facing);
 
         s = PowerTests.Ready(PowerTests.Exchange);
-        s = s with { Figures = s.Figures.SetItem(1, s.Figures[1] with { Facing = 2 }).SetItem(4, s.Figures[4] with { Facing = 4 }) };
+        s = s with { Figures = s.Figures.SetItem(1, s.Figures[1] with { Facing = 5 }).SetItem(4, s.Figures[4] with { Facing = 4 }) };
         Do(ref s, new UseSpecialAttack(P(0), 1, Abilities.Exchange, H(6, 6)));
-        Assert.Equal((2, 4), (s.Figures[1].Facing, s.Figures[4].Facing));
+        Assert.Equal((5, 4), (s.Figures[1].Facing, s.Figures[4].Facing));
     }
 }

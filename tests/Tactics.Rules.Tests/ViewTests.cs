@@ -70,7 +70,7 @@ public class ViewTests
         var s = TwoPlayer(1, Flat(14, 10, heightAt: (c, r) => c == 6 && r == 5 ? 4 : 0));
         AllOrders(ref s, Three("warden_halveth"), Three("kesh_brokenchain"));
         EndUntilActive(ref s, P(1));
-        s = s.Place(6, 5, 5).Place(1, 4, 5);
+        s = s.Place(6, 5, 5).Place(1, 4, 5).FaceToward(6, Hex.FromOffsetOddR(4, 5));
         var legal = LegalCommands.ForTurn(s);
         Assert.Contains(new AttackFigure(P(1), 6, 1), legal);
         Assert.Contains(legal.OfType<MoveFigure>(), m => m.UseLeap && m.Destination == Hex.FromOffsetOddR(6, 5));

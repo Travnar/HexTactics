@@ -19,7 +19,7 @@ public class PreviewTests
     [Fact]
     public void AttackModifiers_FlatGround_BaseOnly()
     {
-        var s = Game().Only(1, 6).Place(1, 4, 5).Place(6, 5, 5);
+        var s = Game().Only(1, 6).Place(1, 4, 5).Place(6, 5, 5).FaceToward(1, H(5, 5)).FaceToward(6, H(4, 5));
         Assert.Equal(new[] { new DiceModifier(ModifierKind.Base, 3) }, Combat.AttackModifiers(s, s.Figures[1], s.Figures[6]));
         Assert.Equal(new[] { new DiceModifier(ModifierKind.Base, 2) }, Combat.DefenseModifiers(s, s.Figures[1], s.Figures[6]));
     }
@@ -27,7 +27,7 @@ public class PreviewTests
     [Fact]
     public void AttackModifiers_HigherGround_Listed()
     {
-        var s = Game((c, r) => c == 4 && r == 5 ? 1 : 0).Only(1, 6).Place(1, 4, 5).Place(6, 5, 5);
+        var s = Game((c, r) => c == 4 && r == 5 ? 1 : 0).Only(1, 6).Place(1, 4, 5).Place(6, 5, 5).FaceToward(1, H(5, 5)).FaceToward(6, H(4, 5));
         Assert.Equal(
             new[] { new DiceModifier(ModifierKind.Base, 3), new DiceModifier(ModifierKind.HigherGround, 1) },
             Combat.AttackModifiers(s, s.Figures[1], s.Figures[6]));
@@ -50,7 +50,8 @@ public class PreviewTests
     [Fact]
     public void AttackModifiers_Volley_AfterSquadmateAttacked()
     {
-        var s = ActiveTurn(Game(), P(1), "warden_halveth", "ashmark_skirmishers").Only(1, 8, 9).Place(1, 5, 5).Place(8, 8, 5).Place(9, 8, 6);
+        var s = ActiveTurn(Game(), P(1), "warden_halveth", "ashmark_skirmishers").Only(1, 8, 9).Place(1, 5, 5).Place(8, 8, 5).Place(9, 8, 6)
+            .FaceToward(8, H(5, 5)).FaceToward(9, H(5, 5)).FaceToward(1, H(8, 5));
         Do(ref s, new AttackFigure(P(1), 8, 1));
         if (!s.Figures.ContainsKey(1)) return; // killed outright: nothing to check
         Assert.Equal(new DiceModifier(ModifierKind.Ability, 1, "Volley"), Combat.AttackModifiers(s, s.Figures[9], s.Figures[1])[^1]);

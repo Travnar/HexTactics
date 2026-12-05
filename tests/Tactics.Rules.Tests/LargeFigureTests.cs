@@ -187,10 +187,10 @@ public class LargeFigureTests
     [Fact]
     public void AnEnemyBesideTheTail_CanStrikeIt()
     {
-        var s = Ready().Place(6, 3, 4);
+        var s = Ready().Place(6, 3, 4).FaceToward(6, H(4, 4));
         Assert.Equal(1, s.Figures[6].DistanceTo(s.Figures[1]));
         Assert.True(Combat.CanAttack(s, s.Figures[6], s.Figures[1]));
-        Assert.True(Combat.CanAttack(s, s.Figures[1], s.Figures[6]), "and it strikes back from its tail");
+        Assert.False(Combat.CanAttack(s, s.Figures[1], s.Figures[6]), "but not back: its tail is its back");
     }
 
     [Fact]

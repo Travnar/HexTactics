@@ -24,6 +24,8 @@ public static class SpecialAttacks
     /// <summary>
     /// The hexes the ability can be aimed at from where the figure stands. A line: each neighbor its line would reach. A burst:
     /// each hex within range that the figure can see. An omen strike: each enemy's hex within range that it can see.
+    /// Only hexes in front of the figure (see <see cref="Facings.SeesHex"/>); an omen strike may aim at a large enemy it sees
+    /// any part of.
     /// </summary>
     public static IReadOnlyList<Hex> Targets(GameState s, Figure f, CardAbility a)
     {
@@ -36,7 +38,7 @@ public static class SpecialAttacks
                 s.Board.Tiles.Keys.Where(h => h != f.Hex && h.DistanceTo(f.Hex) <= settings.Int("range", 0) && LineOfSight.Has(s, f.Hex, h)),
             Abilities.OmenStrike =>
                 s.Figures.Values.Where(e => s.AreEnemies(s.OwnerOf(e), s.OwnerOf(f)) && f.DistanceTo(e) <= settings.Int("range", 0)
-                                            && LineOfSight.Between(s, f, e)).Select(e => e.Hex),
+                                            && LineOfSight.Between(s, f, e) && Facings.Sees(s, f, e)).Select(e => e.Hex),
             Abilities.Exchange =>
                 s.Figures.Values.Where(o => o.Id != f.Id && !o.IsLarge && !s.AreEnemies(s.OwnerOf(o), s.OwnerOf(f))
                                             && o.Hex.DistanceTo(f.Hex) <= settings.Int("range", 0) && LineOfSight.Has(s, f.Hex, o.Hex)).Select(o => o.Hex),
@@ -48,6 +50,7 @@ public static class SpecialAttacks
                                              && t.Terrain is not (Terrain.Water or Terrain.Lava) && s.FigureAt(h) is null),
             _ => Enumerable.Empty<Hex>(),
         };
+        if (a.Id != Abilities.OmenStrike) hexes = hexes.Where(h => Facings.SeesHex(s, f, h));
         return hexes.OrderBy(h => h.Q).ThenBy(h => h.R).ToList();
     }
 

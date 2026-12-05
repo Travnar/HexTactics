@@ -303,15 +303,15 @@ public static class Disengage
     public static IReadOnlyList<int> StrikersForStep(GameState s, Figure mover, Hex from, Hex to) => Strikers(s, mover, [from], [to]);
 
     /// <summary>
-    /// Ids of enemy figures beside some hex of <paramref name="from"/> (where the mover stood) and beside none of
-    /// <paramref name="to"/> (where it stands after the step), ascending. A large enemy counts from either of its hexes.
+    /// Ids of enemy figures beside some hex of <paramref name="from"/> (where the mover stood) that they see, and beside none
+    /// of <paramref name="to"/> (where it stands after the step), ascending. A large enemy counts from either of its hexes.
     /// </summary>
     public static IReadOnlyList<int> Strikers(GameState s, Figure mover, IReadOnlyList<Hex> from, IReadOnlyList<Hex> to)
     {
         var owner = s.OwnerOf(mover);
         return s.Figures.Values
             .Where(e => e.Id != mover.Id && s.AreEnemies(s.OwnerOf(e), owner))
-            .Where(e => from.Any(h => e.DistanceTo(h) == 1) && to.All(h => e.DistanceTo(h) != 1))
+            .Where(e => from.Any(h => e.DistanceTo(h) == 1 && Facings.SeesHex(s, e, h)) && to.All(h => e.DistanceTo(h) != 1))
             .Select(e => e.Id)
             .OrderBy(id => id)
             .ToList();
