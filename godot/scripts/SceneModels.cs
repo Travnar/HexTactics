@@ -37,8 +37,19 @@ public static class SceneModels
     private static PackedScene Scene(string path) =>
         Scenes.TryGetValue(path, out var s) ? s : Scenes[path] = GD.Load<PackedScene>(path);
 
+    /// <summary>
+    /// Figures made from a photo with an image-to-3D model (see CREDITS.md and tools/prepare_generated_model.py): one
+    /// unrigged, vertex-colored mesh each, one unit tall, standing on y = 0 and facing +Z.
+    /// </summary>
+    private const string Generated = "res://assets/generated/";
+    private static readonly Dictionary<string, string> GeneratedFigures = new()
+    {
+        ["linkward_guard"] = "linkward_guard.glb",
+    };
+
     public static FigureModel? BuildFigure(string visualId, UnitKind kind, Color owner, Color faction)
     {
+        if (Enabled && GeneratedFigures.TryGetValue(visualId, out var file)) return BuildGenerated(file, kind, owner);
         if (!Enabled || !Figures.TryGetValue(visualId, out var spec)) return null;
         bool hero = kind == UnitKind.Hero;
         float targetHeight = hero ? 1.15f : 0.85f, radius = hero ? 0.38f : 0.27f;
@@ -71,6 +82,40 @@ public static class SceneModels
         OwnMaterials(character, materials, faction);
         AddBase(root, radius, owner, materials);
         return new FigureModel(root, BaseHeight + targetHeight, radius, materials, new Animator(player));
+    }
+
+    /// <summary>
+    /// A generated figure: no skeleton or animations, so it sits under <see cref="FigureModels.BodyName"/> and
+    /// <see cref="FigureView"/> bobs it like a primitive model. Its colors are in the vertices.
+    /// </summary>
+    private static FigureModel BuildGenerated(string file, UnitKind kind, Color owner)
+    {
+        bool hero = kind == UnitKind.Hero;
+        float targetHeight = hero ? 1.15f : 0.85f, radius = hero ? 0.38f : 0.27f;
+
+        var root = new Node3D { Name = "Model" };
+        var body = new Node3D { Name = FigureModels.BodyName };
+        root.AddChild(body);
+        var figure = Scene(Generated + file).Instantiate<Node3D>();
+        figure.Scale = Vector3.One * targetHeight;
+        figure.Position = new Vector3(0, BaseHeight, 0);
+        body.AddChild(figure);
+
+        var materials = new List<StandardMaterial3D>();
+        foreach (var mesh in figure.FindChildren("*", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>())
+        {
+            for (int s = 0; s < mesh.Mesh.GetSurfaceCount(); s++)
+            {
+                // Each figure gets its own material, so a flash tints this figure only.
+                // The colors come from a photo, so they are sRGB, not linear.
+                var m = new StandardMaterial3D
+                    { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.6f, Metallic = 0.3f };
+                mesh.SetSurfaceOverrideMaterial(s, m);
+                materials.Add(m);
+            }
+        }
+        AddBase(root, radius, owner, materials);
+        return new FigureModel(root, BaseHeight + targetHeight, radius, materials);
     }
 
     private static void Attach(Skeleton3D skeleton, string bone, string? item)

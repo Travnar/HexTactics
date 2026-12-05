@@ -1,0 +1,88 @@
+"""Turn a TripoSR mesh into a game-ready figure model.
+
+TripoSR writes a dense, vertex-colored mesh with Z up. This script:
+  * cuts it down to about --faces triangles (keeping each vertex's color from the nearest original vertex),
+  * turns it so Y is up and the figure faces +Z (the game's convention), using --yaw to set which way is front,
+  * stands it on y = 0, centered on x = z = 0, one unit tall (the game scales it), and
+  * writes a .glb, plus a preview sheet (front, right, back, left, as colored point splats) to check the result.
+
+It needs trimesh, fast-simplification, scipy and Pillow, which TripoSR's own environment has:
+    C:\\Tools\\TripoSR\\.venv\\Scripts\\python tools/prepare_generated_model.py in.glb out.glb --yaw 0 --preview sheet.png
+"""
+import argparse
+
+import numpy as np
+import trimesh
+from PIL import Image
+from scipy.spatial import cKDTree
+
+
+def prepare(path: str, faces: int, yaw: float) -> trimesh.Trimesh:
+    src = trimesh.load(path, force="mesh")
+    colors = np.asarray(src.visual.vertex_colors)
+
+    import fast_simplification
+
+    ratio = max(0.0, 1.0 - faces / len(src.faces))
+    verts, tris = fast_simplification.simplify(src.vertices, src.faces, target_reduction=ratio)
+    _, nearest = cKDTree(src.vertices).query(verts)
+    mesh = trimesh.Trimesh(verts, tris, vertex_colors=colors[nearest], process=True)
+
+    # Z up -> Y up, then turn about the new vertical axis so the figure looks down +Z.
+    mesh.apply_transform(trimesh.transformations.rotation_matrix(-np.pi / 2, [1, 0, 0]))
+    mesh.apply_transform(trimesh.transformations.rotation_matrix(np.radians(yaw), [0, 1, 0]))
+
+    lo, hi = mesh.bounds
+    mesh.apply_translation([-(lo[0] + hi[0]) / 2, -lo[1], -(lo[2] + hi[2]) / 2])
+    mesh.apply_scale(1.0 / mesh.extents[1])
+
+    # Photos of statues often lean a little; shear the top back over the feet so the miniature stands straight.
+    v = mesh.vertices
+    feet = v[v[:, 1] < 0.1][:, [0, 2]].mean(0)
+    head = v[v[:, 1] > 0.9][:, [0, 2]].mean(0)
+    lean = (head - feet) / 0.9
+    v = v.copy()
+    v[:, 0] -= lean[0] * v[:, 1]
+    v[:, 2] -= lean[1] * v[:, 1]
+    mesh.vertices = v
+    lo, hi = mesh.bounds
+    mesh.apply_translation([-(lo[0] + hi[0]) / 2, 0, -(lo[2] + hi[2]) / 2])
+    return mesh
+
+
+def preview(mesh: trimesh.Trimesh, path: str, size: int = 256) -> None:
+    """Four orthographic splats of the vertices, viewed from +Z (front), +X, -Z and -X, nearest point drawn last."""
+    pts = mesh.vertices
+    cols = np.asarray(mesh.visual.vertex_colors)[:, :3]
+    panels = []
+    for ang in (0, 90, 180, 270):
+        a = np.radians(ang)
+        # Camera on the +Z side, turned about Y; screen x right, screen y up, depth toward the camera.
+        x = pts[:, 0] * np.cos(a) - pts[:, 2] * np.sin(a)
+        depth = pts[:, 0] * np.sin(a) + pts[:, 2] * np.cos(a)
+        y = pts[:, 1]
+        img = np.full((size, size, 3), 255, np.uint8)
+        px = ((x + 0.5) * (size - 1)).astype(int).clip(0, size - 1)
+        py = ((1 - y) * (size - 1)).astype(int).clip(0, size - 1)
+        for i in np.argsort(depth):
+            img[max(py[i] - 1, 0):py[i] + 2, max(px[i] - 1, 0):px[i] + 2] = cols[i]
+        panels.append(Image.fromarray(img))
+    sheet = Image.new("RGB", (size * 4, size), "white")
+    for i, p in enumerate(panels):
+        sheet.paste(p, (i * size, 0))
+    sheet.save(path)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("input")
+    ap.add_argument("output")
+    ap.add_argument("--faces", type=int, default=4000)
+    ap.add_argument("--yaw", type=float, default=0.0, help="degrees to turn about the vertical so the figure faces +Z")
+    ap.add_argument("--preview")
+    args = ap.parse_args()
+    m = prepare(args.input, args.faces, args.yaw)
+    m.export(args.output)
+    print(f"{len(m.vertices)} vertices, {len(m.faces)} faces, extents {np.round(m.extents, 3)}")
+    if args.preview:
+        preview(m, args.preview)
