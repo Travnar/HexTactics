@@ -11,6 +11,10 @@ public static class GameSetup
     public static string UnitId(PlayerId seat, string cardId, int copy = 1) =>
         copy <= 1 ? $"{seat.Index}:{cardId}" : $"{seat.Index}:{cardId}#{copy}";
 
+    /// <summary>Which copy of its card a unit is: 2 for "0:gaol_sentinels#2", else 1.</summary>
+    public static int CopyOf(string unitId) =>
+        unitId.LastIndexOf('#') is int i and >= 0 && int.TryParse(unitId[(i + 1)..], out int n) ? n : 1;
+
     /// <summary>
     /// Creates a new game. Figures are auto-deployed into each player's start zone in army card order,
     /// filling the zone's hexes in list order. Figure ids start at 1.

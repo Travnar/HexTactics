@@ -25,8 +25,9 @@ public partial class DraftPanel : VBoxContainer
 
     private IReadOnlyDictionary<string, UnitCard> _cards = new Dictionary<string, UnitCard>();
     private int _zoneSize;
-    private readonly HashSet<string> _picked = new();
-    private readonly Dictionary<string, (StyleBoxFlat Style, Button Toggle)> _rows = new();
+    // How many of each card are picked: a unique card 0 or 1, a common card any number.
+    private readonly Dictionary<string, int> _picked = new();
+    private readonly Dictionary<string, (StyleBoxFlat Style, Button Toggle, Button? Minus, Label? Count)> _rows = new();
 
     private VBoxContainer _list = null!;
     private HBoxContainer _presets = null!;
@@ -118,7 +119,7 @@ public partial class DraftPanel : VBoxContainer
     {
         _cards = cards;
         _zoneSize = zoneSize;
-        _picked.RemoveWhere(id => !cards.ContainsKey(id));
+        foreach (var gone in _picked.Keys.Where(id => !cards.ContainsKey(id)).ToList()) _picked.Remove(gone);
         if (_picked.Count == 0) Load(initial);
 
         foreach (var child in _presets.GetChildren()) child.QueueFree();
@@ -221,25 +222,46 @@ public partial class DraftPanel : VBoxContainer
         var color = Ui.Hex(VisualCatalog.FactionColor(card.Faction));
         string kind = card.FigureCount > 1 ? $"{card.Kind} of {card.FigureCount}" : card.Kind.ToString();
         text.Text =
-            $"[b][color=#{color}]{card.Name}[/color][/b]  [i]{card.Faction} {kind}[/i]  ·  [b]{card.Points} points[/b]\n" +
+            $"[b][color=#{color}]{card.Name}[/color][/b]  [i]{card.Faction} {kind}[/i]  ·  [b]{card.Points} points[/b]  {UnitCardPanel.TypeLine(card)}\n" +
             $"Life {card.Life} · Move {card.Move} · Range {card.Range} · Attack {card.Attack} · Defense {card.Defense}\n" +
             UnitCardPanel.AbilityLines(card);
 
         var id = card.Id;
-        var toggle = Ui.Button("Add", () => { if (!_picked.Remove(id)) _picked.Add(id); Refresh(); });
-        toggle.CustomMinimumSize = new Vector2(100, 36);
-        toggle.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-
         var line = new HBoxContainer();
         line.AddThemeConstantOverride("separation", 12);
         line.AddChild(text);
+        Button toggle;
+        Button? minus = null;
+        Label? count = null;
+        if (card.Unique)
+        {
+            // A unique card is in the army or not.
+            toggle = Ui.Button("Add", () => { _picked[id] = _picked.GetValueOrDefault(id) > 0 ? 0 : 1; Refresh(); });
+            toggle.CustomMinimumSize = new Vector2(100, 36);
+        }
+        else
+        {
+            // A common card can be taken again: - count +.
+            minus = Ui.Button("-", () => { _picked[id] = Math.Max(0, _picked.GetValueOrDefault(id) - 1); Refresh(); });
+            minus.CustomMinimumSize = new Vector2(36, 36);
+            minus.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            count = Ui.Label("0", 16);
+            count.CustomMinimumSize = new Vector2(24, 0);
+            count.HorizontalAlignment = HorizontalAlignment.Center;
+            count.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            toggle = Ui.Button("+", () => { _picked[id] = _picked.GetValueOrDefault(id) + 1; Refresh(); });
+            toggle.CustomMinimumSize = new Vector2(36, 36);
+            line.AddChild(minus);
+            line.AddChild(count);
+        }
+        toggle.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         line.AddChild(toggle);
 
         var row = Ui.Panel(line, RowColor);
         var style = (StyleBoxFlat)row.GetThemeStylebox("panel");
         style.ContentMarginTop = 6;
         style.ContentMarginBottom = 6;
-        _rows[id] = (style, toggle);
+        _rows[id] = (style, toggle, minus, count);
         return row;
     }
 
@@ -247,19 +269,25 @@ public partial class DraftPanel : VBoxContainer
     {
         _picked.Clear();
         foreach (var id in ids)
-            if (_cards.ContainsKey(id)) _picked.Add(id);
+            if (_cards.TryGetValue(id, out var card))
+                _picked[id] = card.Unique ? 1 : _picked.GetValueOrDefault(id) + 1;
     }
 
     /// <summary>The picked card ids in card-list order, which is also the order figures deploy in.</summary>
-    private List<string> Picked() => _cards.Keys.Where(_picked.Contains).ToList();
+    private List<string> Picked() => _cards.Keys.SelectMany(id => Enumerable.Repeat(id, _picked.GetValueOrDefault(id))).ToList();
 
     private void Refresh()
     {
-        foreach (var (id, (style, toggle)) in _rows)
+        foreach (var (id, (style, toggle, minus, count)) in _rows)
         {
-            bool picked = _picked.Contains(id);
-            style.BgColor = picked ? PickedRowColor : RowColor;
-            toggle.Text = picked ? "Remove" : "Add";
+            int n = _picked.GetValueOrDefault(id);
+            style.BgColor = n > 0 ? PickedRowColor : RowColor;
+            if (count is null) toggle.Text = n > 0 ? "Remove" : "Add";
+            else
+            {
+                count.Text = n.ToString();
+                minus!.Disabled = n == 0;
+            }
         }
         var ids = Picked();
         _totals.Text = $"Points {Draft.Cost(_cards, ids)} / {Constants.ArmyPointBudget} · {Draft.Figures(_cards, ids)} figures";

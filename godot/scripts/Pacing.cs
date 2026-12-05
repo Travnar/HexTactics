@@ -56,4 +56,7 @@ public static class Pacing
     public const float LavaPulsePeriod = 3.5f;
     /// <summary>Time a figure burned by lava shows its orange flash before the wound plays.</summary>
     public static float Burn => Scaled(0.3f);
+
+    /// <summary>How long an omen die result shows before playback goes on.</summary>
+    public static float Omen => Scaled(0.6f);
 }

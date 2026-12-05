@@ -32,7 +32,7 @@ public sealed class MatchNaming
     {
         foreach (var u in State.Units.Values)
             if (u.FigureIds.Contains(id))
-                return IsYou(u.Owner) ? $"your {State.Cards[u.CardId].Name}" : UnitName(u.Id);
+                return IsYou(u.Owner) ? $"your {Hud.UnitCardName(State, u)}" : UnitName(u.Id);
         return $"#{id}";
     }
 
@@ -43,13 +43,13 @@ public sealed class MatchNaming
     public string UnitName(string unitId)
     {
         if (!State.Units.TryGetValue(unitId, out var unit)) return unitId;
-        string name = State.Cards[unit.CardId].Name;
+        string name = Hud.UnitCardName(State, unit);
         if (State.Units.Values.Where(u => u.CardId == unit.CardId).Select(u => u.Owner).Distinct().Count() < 2) return name;
         return IsYou(unit.Owner) ? $"Your {name}" : $"{PlayerTag(unit.Owner)} {name}";
     }
 
     /// <summary>A unit's card name alone, for lines that already say whose it is (the status line, turn banners).</summary>
-    public string CardName(string unitId) => State.Units.TryGetValue(unitId, out var unit) ? State.Cards[unit.CardId].Name : unitId;
+    public string CardName(string unitId) => State.Units.TryGetValue(unitId, out var unit) ? Hud.UnitCardName(State, unit) : unitId;
 
     public string PlayerName(PlayerId p) => IsYou(p) ? "You" : $"Player {p.Index + 1} (AI)";
 

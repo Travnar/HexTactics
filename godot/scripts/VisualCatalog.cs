@@ -194,6 +194,8 @@ public static class VisualCatalog
     public static readonly Color PathHighlight = new(0.55f, 0.85f, 1f, 0.85f);
     public static readonly Color AttackHighlight = new(1f, 0.25f, 0.2f, 0.6f);
     public static readonly Color SelectHighlight = new(1f, 0.9f, 0.3f, 0.6f);
+    /// <summary>Where a special attack can be aimed.</summary>
+    public static readonly Color SpecialHighlight = new(0.7f, 0.45f, 1f, 0.55f);
     /// <summary>Gold, for the order markers floating over your figures and the picked order chip.</summary>
     public static readonly Color MarkerColor = new(0.86f, 0.68f, 0.36f); // tarnished gold, the UI accent too
     /// <summary>The ring at the base of the selected figure.</summary>
@@ -203,6 +205,8 @@ public static class VisualCatalog
     public static readonly Color WoundColor = new(1f, 0.25f, 0.2f);
     /// <summary>Mend: the healed figure's flash and its "+N".</summary>
     public static readonly Color MendColor = new(0.55f, 0.9f, 0.6f);
+    /// <summary>The omen die: the roller's flash and its "Omen N".</summary>
+    public static readonly Color OmenColor = new(0.75f, 0.6f, 1f);
     /// <summary>The floating "Blocked" over a figure that took no wounds.</summary>
     public static readonly Color BlockedColor = new(0.45f, 0.7f, 1f);
     /// <summary>The small bright orange shot of a ranged attack.</summary>

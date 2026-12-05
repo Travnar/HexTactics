@@ -86,6 +86,23 @@ public partial class HowToPlayPanel : Control
             H("Undermine") +
             "Higher ground gives a defender no extra die against an attack from a figure with Undermine. The attacker's own " +
             "height, and every other defense die, still count.\n\n" +
+            H("Special attacks") +
+            "Some cards have a special attack: a button under the card when you choose the figure. It replaces all of that " +
+            "figure's attacks this turn. Press it, then click a lit hex to aim (the hexes it would hit light up, and the " +
+            "message names everyone caught) and click again to use it. A line burns down several hexes in a row; a burst " +
+            "hits a hex you can see and everything beside it. One attack roll is made, and every figure caught rolls its " +
+            "own defense, friends included, so aim with care.\n\n" +
+            H("The omen die") +
+            $"Some abilities roll the omen die, a {Constants.OmenDieSides}-sided die, and work on the number the card asks for " +
+            "or more. An omen strike wounds its target with no defense roll; an omen ward can turn aside every wound an " +
+            "attack would deal.\n\n" +
+            H("Unique and common units") +
+            "Heroes are unique: an army can have each only once. Squads are common: on the draft screen, - and + take " +
+            "as many of them as your points and start zone allow. Each copy is its own unit, with its own orders, and is " +
+            "numbered (I, II) on the roster.\n\n" +
+            H("Kin and calling") +
+            "Every card names its kin (what it is, such as Human or Ashborn) and its calling (what it does, such as Warden " +
+            "or Mystic). Some abilities only help one kin or calling, such as a hymn that steadies only Ashborn.\n\n" +
             H("Shrines") +
             "Some hexes hold a glowing shrine. While one of your figures stands on a shrine, your whole team holds it: " +
             $"an Ember Shrine gives every attack {Constants.ShrineBonus} extra die, an Iron Shrine every defense {Constants.ShrineBonus} extra die, " +

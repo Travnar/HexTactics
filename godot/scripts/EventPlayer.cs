@@ -220,6 +220,23 @@ public partial class EventPlayer : Node
                         })));
                 return;
             }
+            case SpecialAttackResolved sa:
+                PlaySpecialAttack(sa);
+                return;
+            case OmenRolled o:
+            {
+                string verdict = o.Success ? "it holds" : "it fails";
+                Hud.Log($"[color=#{Ui.Hex(VisualCatalog.OmenColor)}]{Capitalize(FigureName(o.FigureId))}'s {o.AbilityName}: the omen die shows {o.Roll} " +
+                        $"(needs {o.Needed}), {verdict}.[/color]");
+                SoundBank.Play(Sfx.Dice);
+                if (FigureLookup(o.FigureId) is { } seer)
+                {
+                    seer.Flash(VisualCatalog.OmenColor);
+                    TrackEffect(FloatingText.Spawn(Effects, TextAbove(seer), $"Omen {o.Roll}", o.Success ? VisualCatalog.OmenColor : VisualCatalog.BlockedColor));
+                }
+                After(Pacing.Omen);
+                return;
+            }
             case DisengageStruck d:
             {
                 var mover = FigureLookup(d.MoverId);
@@ -399,6 +416,49 @@ public partial class EventPlayer : Node
         SoundBank.Play(Sfx.Hit);
         FigureLookup(t.FigureId)?.Flash(VisualCatalog.BurnColor);
         After(Pacing.Burn);
+    }
+
+    /// <summary>
+    /// An area attack: the hit hexes light up, the attacker strikes toward the aimed hex, then the dice tray shows the one
+    /// attack roll against each figure hit in turn (a human's figure waits for its defense click). The wounds follow as
+    /// their own events.
+    /// </summary>
+    private void PlaySpecialAttack(SpecialAttackResolved sa)
+    {
+        Board.Highlight(sa.Area, VisualCatalog.AttackHighlight);
+        Hud.Log($"{Capitalize(FigureName(sa.AttackerId))} uses {sa.AbilityName}: {sa.Hits.Count} figure(s) caught.");
+        var attacker = FigureLookup(sa.AttackerId);
+        attacker?.FaceToward(Board.TopCenter(sa.Target), leanToCamera: false);
+        int i = 0;
+        void NextHit()
+        {
+            if (i >= sa.Hits.Count)
+            {
+                Board.ClearHighlights();
+                After(Pacing.WoundFlash);
+                return;
+            }
+            var hit = sa.Hits[i++];
+            var target = FigureLookup(hit.TargetId);
+            string title = $"{sa.AbilityName} hits {FigureName(hit.TargetId)}";
+            var defense = hit.DefenseFaces.Count > 0 ? hit.DefenseFaces : null;
+            Hud.Dice.Play(title, sa.AttackFaces, defense, hit.Wounds,
+                waitForDefenseClick: defense is not null && Interactive && IsHumanFigure(hit.TargetId),
+                done: Guard(() =>
+                {
+                    Hud.Log($"{title}: {hit.Wounds} wound(s).");
+                    if (hit.Wounds == 0 && target is not null)
+                        TrackEffect(FloatingText.Spawn(Effects, TextAbove(target), "Blocked", VisualCatalog.BlockedColor));
+                    NextHit();
+                }));
+        }
+        if (sa.Hits.Count == 0)
+        {
+            Hud.Dice.Play($"{FigureName(sa.AttackerId)}: {sa.AbilityName}", sa.AttackFaces, null, 0, waitForDefenseClick: false,
+                done: Guard(() => { Board.ClearHighlights(); After(Pacing.WoundFlash); }));
+            return;
+        }
+        NextHit();
     }
 
     private static string Capitalize(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];

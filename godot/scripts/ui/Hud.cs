@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Godot;
 using Tactics.Rules;
 
@@ -201,5 +202,14 @@ public partial class Hud : CanvasLayer
     public static string Numeral(int index) => index switch { 0 => "I", 1 => "II", 2 => "III", _ => (index + 1).ToString() };
 
     public static string ShortName(GameState s, string unitId) =>
-        s.Units.TryGetValue(unitId, out var u) ? s.Cards[u.CardId].Name.Split(' ')[^1] : unitId;
+        s.Units.TryGetValue(unitId, out var u) ? s.Cards[u.CardId].Name.Split(' ')[^1] + CopySuffix(s, u) : unitId;
+
+    /// <summary>
+    /// The card name of a unit, with " I", " II"... when its owner fields more than one unit of that (common) card, so the
+    /// copies read apart.
+    /// </summary>
+    public static string UnitCardName(GameState s, Unit u) => s.Cards[u.CardId].Name + CopySuffix(s, u);
+
+    private static string CopySuffix(GameState s, Unit u) =>
+        s.Units.Values.Count(o => o.Owner == u.Owner && o.CardId == u.CardId) > 1 ? " " + Numeral(GameSetup.CopyOf(u.Id) - 1) : "";
 }

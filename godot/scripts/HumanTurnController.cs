@@ -35,7 +35,11 @@ public sealed class HumanTurnController
     private readonly Func<bool> _hoverAllowed;
     private readonly Func<Viewport> _viewport;
 
+    private readonly Action<Command> _submit;
     private int? _selected;
+    // Aiming a special attack: the figure and ability, and the target pinned by a first click (a second click uses it).
+    private (int FigureId, string AbilityId)? _aiming;
+    private Hex? _aimPinned;
     // The last hover pick and what it was computed from (see HoveredHex).
     private Vector2 _hoverMouse;
     private Transform3D _hoverView;
@@ -63,6 +67,8 @@ public sealed class HumanTurnController
         _preview = preview;
         _hoverAllowed = hoverAllowed;
         _viewport = viewport;
+        _submit = submit;
+        hud.Card.SpecialPressed += StartAiming;
 
         hud.Orders.ChipPressed += markers.OnChipPressed;
         hud.Orders.Confirmed += markers.OnOrdersConfirmed;
@@ -93,7 +99,7 @@ public sealed class HumanTurnController
         var unit = State.Units[State.Current.UnitId];
         var figs = State.LivingFigures(unit).ToList();
         var legal = Legal();
-        var ready = figs.Where(f => legal.Any(c => c is MoveFigure m && m.FigureId == f.Id || c is AttackFigure a && a.AttackerId == f.Id)).ToList();
+        var ready = figs.Where(f => legal.Any(c => ActsWith(c, f.Id))).ToList();
         // Submit sets a rejection reason after this runs, so it isn't replaced.
         _hud.SetMessage(ready.Count > 0
             ? "Your turn: click a highlighted figure to act with it."
@@ -123,6 +129,11 @@ public sealed class HumanTurnController
         _hud.Card.ShowFigure(State, figures[0]);
     }
 
+    /// <summary>Whether a legal command moves, attacks or uses a special attack with this figure.</summary>
+    private static bool ActsWith(Command c, int figureId) =>
+        c is MoveFigure m && m.FigureId == figureId || c is AttackFigure a && a.AttackerId == figureId
+        || c is UseSpecialAttack sp && sp.FigureId == figureId;
+
     private void ShowSelectedRing()
     {
         foreach (var (id, view) in _figures) view.SetSelected(id == _selected);
@@ -131,6 +142,8 @@ public sealed class HumanTurnController
     public void ClearSelection()
     {
         _selected = null;
+        _aiming = null;
+        _aimPinned = null;
         ShowSelectedRing();
         _move.ClearMovePreview();
         _board.ClearHighlights();
@@ -139,17 +152,98 @@ public sealed class HumanTurnController
     public void Select(int figureId)
     {
         _selected = figureId;
+        _aiming = null;
+        _aimPinned = null;
         ShowSelectedRing();
         _move.ClearMovePreview();
         _hud.Card.ShowFigure(State, State.Figures[figureId]);
+        var card = State.CardOf(State.Figures[figureId]);
+        var usable = Legal().OfType<UseSpecialAttack>().Where(c => c.FigureId == figureId).Select(c => c.AbilityId).ToHashSet();
+        _hud.Card.SetSpecials(SpecialAttacks.Of(card).Where(a => usable.Contains(a.Id)).Select(a => (a.Id, a.Name)));
         ShowSelection(figureId);
+    }
+
+    // ---------- aiming a special attack ----------
+
+    private IReadOnlyList<Hex> AimTargets() =>
+        _aiming is { } aim
+            ? Legal().OfType<UseSpecialAttack>().Where(c => c.FigureId == aim.FigureId && c.AbilityId == aim.AbilityId).Select(c => c.Target).ToList()
+            : Array.Empty<Hex>();
+
+    /// <summary>A special attack button: aim it. Its targets light up; hover one to see what it would hit.</summary>
+    private void StartAiming(string abilityId)
+    {
+        if (_selected is not int sel || !CanAct()) return;
+        _move.UnpinMove();
+        _move.ClearMovePreview();
+        _aiming = (sel, abilityId);
+        _aimPinned = null;
+        ShowAim(null);
+    }
+
+    private void CancelAim()
+    {
+        _aiming = null;
+        _aimPinned = null;
+        if (_selected is int sel && CanAct()) Select(sel);
+    }
+
+    /// <summary>
+    /// Lights the special attack's targets, and for <paramref name="focus"/> (a target) the hexes it would hit, then says
+    /// who would be caught. Friendly figures are named as yours.
+    /// </summary>
+    private void ShowAim(Hex? focus)
+    {
+        if (_aiming is not { } aim || !State.Figures.TryGetValue(aim.FigureId, out var f)) return;
+        var ability = State.CardOf(f).Get(aim.AbilityId)!;
+        var targets = AimTargets();
+        _board.ClearHighlights();
+        _board.Highlight(new[] { f.Hex }, VisualCatalog.SelectHighlight);
+        _board.Highlight(targets, VisualCatalog.SpecialHighlight);
+        if (focus is not Hex at || !targets.Contains(at))
+        {
+            _hud.SetMessage($"{ability.Name}: click a lit hex to aim. Esc cancels.");
+            return;
+        }
+        _board.Highlight(SpecialAttacks.Area(State, f, ability, at), VisualCatalog.AttackHighlight);
+        var caught = SpecialAttacks.Victims(State, f, ability, at)
+            .Select(v => State.CardOf(v).Name + (State.AreEnemies(State.OwnerOf(v), _human) ? "" : " (yours)")).ToList();
+        string who = caught.Count == 0 ? "nobody" : string.Join(", ", caught);
+        _hud.SetMessage(_aimPinned == at
+            ? $"{ability.Name} would catch {who}. Click again to use it, Esc to cancel."
+            : $"{ability.Name} would catch {who}. Click to aim here.");
+    }
+
+    /// <summary>Board input while aiming: hover shows the area, a first click pins a target, a second click on it fires.</summary>
+    private void OnAimInput(InputEvent e)
+    {
+        if (_aiming is not { } aim) return;
+        if (e is InputEventMouseMotion)
+        {
+            if (_aimPinned is null) ShowAim(HoveredHex());
+            return;
+        }
+        if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click) return;
+        var hit = Pick(click.Position);
+        Hex? hex = hit is null ? null
+            : FigureView.FigureOf(hit) is int id && State.Figures.TryGetValue(id, out var fig) ? fig.Hex : BoardView.HexOf(hit);
+        if (hex is not Hex at || !AimTargets().Contains(at)) { CancelAim(); return; }
+        if (_aimPinned == at)
+        {
+            _aiming = null;
+            _aimPinned = null;
+            _submit(new UseSpecialAttack(_human, aim.FigureId, aim.AbilityId, at));
+            return;
+        }
+        _aimPinned = at;
+        ShowAim(at);
     }
 
     /// <summary>Selects one of your figures if it can move or attack now (it's your turn and nothing is playing).</summary>
     private bool SelectIfCanAct(int figureId)
     {
         var legal = Legal();
-        if (!legal.Any(c => c is MoveFigure m && m.FigureId == figureId || c is AttackFigure a && a.AttackerId == figureId)) return false;
+        if (!legal.Any(c => ActsWith(c, figureId))) return false;
         Select(figureId);
         return true;
     }
@@ -168,6 +262,7 @@ public sealed class HumanTurnController
     /// <summary>Esc during a match, before it pauses: cancels an attack preview, else unpins a move. False if neither was up.</summary>
     public bool BackOut()
     {
+        if (_aiming is not null) { CancelAim(); return true; }
         if (_hud.Attack.IsOpen) { _hud.Attack.Cancel(); return true; }
         if (_move.IsPinned) { _move.UnpinMove(); return true; }
         return false;
@@ -178,6 +273,7 @@ public sealed class HumanTurnController
     {
         // The attack panel is modal: board clicks do nothing while it's up (Esc is handled by AppFlow, through BackOut).
         if (_hud.Attack.IsOpen) return;
+        if (_aiming is not null) { OnAimInput(e); return; }
         if (_markers.OrderTrayOpen)
         {
             // Placing orders: a click on a figure places the order; nothing else on the board responds.
