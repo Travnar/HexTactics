@@ -201,6 +201,8 @@ public static class VisualCatalog
 
     /// <summary>A wounded figure's flash and its floating "-N".</summary>
     public static readonly Color WoundColor = new(1f, 0.25f, 0.2f);
+    /// <summary>Mend: the healed figure's flash and its "+N".</summary>
+    public static readonly Color MendColor = new(0.55f, 0.9f, 0.6f);
     /// <summary>The floating "Blocked" over a figure that took no wounds.</summary>
     public static readonly Color BlockedColor = new(0.45f, 0.7f, 1f);
     /// <summary>The small bright orange shot of a ranged attack.</summary>

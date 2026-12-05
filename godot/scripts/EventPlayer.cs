@@ -261,6 +261,18 @@ public partial class EventPlayer : Node
             case FigureWounded w:
                 ShowWound(w);
                 return;
+            case FigureMended m:
+            {
+                Hud.Log($"[color=#{Ui.Hex(VisualCatalog.MendColor)}]{Capitalize(FigureName(m.HealerId))} mends {FigureName(m.FigureId)}: {m.Healed} wound(s) healed.[/color]");
+                SoundBank.Play(Sfx.Block);
+                if (FigureLookup(m.FigureId) is { } mended)
+                {
+                    mended.Flash(VisualCatalog.MendColor);
+                    TrackEffect(FloatingText.Spawn(Effects, TextAbove(mended), $"+{m.Healed}", VisualCatalog.MendColor));
+                }
+                After(Pacing.WoundFlash);
+                return;
+            }
             case FigureDestroyed x when FigureLookup(x.FigureId) is { } fig:
             {
                 Hud.Log($"[color=#ff7060]{FigureName(x.FigureId)} is destroyed.[/color]");

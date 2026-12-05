@@ -80,6 +80,9 @@ public partial class HowToPlayPanel : Control
             H("Spite") +
             "A figure with Spite punishes a clumsy blow: when a melee attack on it rolls fewer hits than its blocks, " +
             $"the attacker takes {Constants.SpiteWounds} wound. Ranged attacks are safe from it.\n\n" +
+            H("Mend") +
+            $"When a mender's turn ends and it made no attack, one wounded friend beside it heals {Constants.MendHeal} wound: the most " +
+            "wounded one, if there's a choice. A mender never heals itself.\n\n" +
             H("Shrines") +
             "Some hexes hold a glowing shrine. While one of your figures stands on a shrine, your whole team holds it: " +
             $"an Ember Shrine gives every attack {Constants.ShrineBonus} extra die, an Iron Shrine every defense {Constants.ShrineBonus} extra die, " +
