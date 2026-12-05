@@ -68,7 +68,41 @@ public class AgentTests
         Assert.Equal(new EndActivation(P(0)), new GreedyAgent(1).Decide(PlayerView.For(s, P(0)), P(0)));
     }
 
-    [Fact(Skip = "Until the opponent picks a landing facing (facing plan, Task 7): its move turns it away from the kill.")]
+    [Fact]
+    public void Agent_NeverAttacksWhatItCantSee()
+    {
+        // Halveth has moved and faces east; Kesh stands right behind it.
+        var s = TwoPlayer(1, Flat(14, 10));
+        AllOrders(ref s, Three("warden_halveth"), Three("kesh_brokenchain"));
+        EndUntilActive(ref s, P(0));
+        s = s.Only(1, 6).Place(1, 5, 5).Place(6, 4, 5).Face(1, 0);
+        s = s with { Current = s.Current! with { Moved = ImmutableHashSet.Create(1) } };
+        var c = new GreedyAgent(1).Decide(PlayerView.For(s, P(0)), P(0));
+        Assert.False(c is AttackFigure { TargetId: 6 }, $"{c}");
+    }
+
+    [Fact]
+    public void Agent_FacesTheThreatWhenItLands()
+    {
+        // Halveth faces north with Kesh two hexes west; wherever it goes, it ends facing Kesh.
+        var s = TwoPlayer(1, Flat(14, 10));
+        AllOrders(ref s, Three("warden_halveth"), Three("kesh_brokenchain"));
+        EndUntilActive(ref s, P(0));
+        s = s.Only(1, 6).Place(1, 5, 5).Place(6, 3, 5).FaceToward(1, Hex.FromOffsetOddR(5, 0));
+        var c = Assert.IsType<MoveFigure>(new GreedyAgent(1).Decide(PlayerView.For(s, P(0)), P(0)));
+        Do(ref s, c);
+        Assert.True(Facings.Sees(s, s.Figures[1], s.Figures[6]), $"{c} left Kesh behind");
+    }
+
+    [Fact]
+    public void Agent_FinishesASeededGame_WithNoRejectedCommands()
+    {
+        // MatchRunner throws on any command the rules reject.
+        var (final, _) = MatchRunner.Run(TwoPlayer(5, Ridge), Agents(2));
+        Assert.Equal(Phase.GameOver, final.Phase);
+    }
+
+    [Fact]
     public void Agent_TakesAvailableKill()
     {
         var s = TwoPlayer(1, Flat(14, 10));

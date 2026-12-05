@@ -45,14 +45,17 @@ public static class ActivationPlanner
                     options.AddRange(Movement.Reachable(view, f.Id, true).Where(kv => !plain.ContainsKey(kv.Key)).Select(kv => (Dest: kv.Key, Path: kv.Value, Leap: true)));
                 foreach (var (dest, path, useLeap) in options.OrderBy(o => o.Dest.Q).ThenBy(o => o.Dest.R))
                 {
-                    var moved = Evaluation.WithFigureAt(view, f.Id, dest, Movement.TailAfter(view, f, path));
-                    double value = PositionValue(moved, moved.Figures[f.Id], me) - DisengageCost * RiskDice(view, f, path)
+                    // It lands facing what it means to attack, else away from the least threat.
+                    int? facing = FacingPlanner.Best(view, f, dest, FacingPlanner.PlannedTarget(view, f, dest, me), me, path);
+                    if (facing is not { } fc) continue;
+                    var moved = Evaluation.WithFigureAt(view, f.Id, dest, f.IsLarge ? Movement.TailFor(dest, fc) : null, fc);
+                    double value = PositionValue(moved, moved.Figures[f.Id], me) - DisengageCost * RiskDice(view, f, path, fc)
                         - Evaluation.TerrainLoss(view, f, dest);
                     double gain = value - stay;
                     if (gain > bestGain)
                     {
                         bestGain = gain;
-                        bestMove = new MoveFigure(me, f.Id, dest, useLeap);
+                        bestMove = new MoveFigure(me, f.Id, dest, useLeap, Facing: fc);
                     }
                 }
             }
@@ -171,8 +174,11 @@ public static class ActivationPlanner
         s.Figures.Values.Count(o => o.Id != bell.Id && !s.AreEnemies(s.OwnerOf(o), s.OwnerOf(bell)) && o.DistanceTo(bell) <= Constants.AuraRange
                                     && Abilities.Affects(s.CardOf(bell).Get(Abilities.GaolBell)!.Settings, s.CardOf(o)));
 
-    /// <summary>Dice the move risks along its path: one per disengage strike, plus fall dice for hard landings.</summary>
-    private static int RiskDice(GameState s, Figure f, IReadOnlyList<Hex> path)
+    /// <summary>
+    /// Dice the move risks along its path: one per disengage strike (a large figure's landing pivot to
+    /// <paramref name="facing"/> included), plus fall dice for hard landings.
+    /// </summary>
+    private static int RiskDice(GameState s, Figure f, IReadOnlyList<Hex> path, int facing)
     {
         bool strikes = !Abilities.IgnoresDisengage(s.CardOf(f));
         if (Abilities.Flies(s.CardOf(f))) // flyers never fall, and only take-off strikes count
@@ -188,6 +194,8 @@ public static class ActivationPlanner
             if (tail is not null) tail = at;
             at = step;
         }
+        if (strikes && tail is { } walked && Movement.TailFor(at, facing) is var endTail && endTail != walked)
+            n += Disengage.Strikers(s, f, [at, walked], [at, endTail]).Count;
         return n;
     }
 }

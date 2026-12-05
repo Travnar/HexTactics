@@ -84,7 +84,10 @@ internal static class Evaluation
         return best;
     }
 
-    /// <summary>Rough danger at the figure's hex: expected wounds from each enemy that could plausibly reach it next turn.</summary>
+    /// <summary>
+    /// Rough danger at the figure's hex: expected wounds from each enemy that could plausibly reach it next turn, with the
+    /// from-behind die for an enemy the figure doesn't see.
+    /// </summary>
     public static double ThreatAt(GameState s, Figure f, PlayerId me)
     {
         double threat = 0;
@@ -94,7 +97,8 @@ internal static class Evaluation
         {
             var ec = s.CardOf(e);
             if (e.DistanceTo(f) > ec.Move + ec.Range) continue;
-            int atk = ec.Attack + (s.HeightOf(e) > s.HeightOf(f) ? Constants.HeightBonusDice : 0);
+            int atk = ec.Attack + (s.HeightOf(e) > s.HeightOf(f) ? Constants.HeightBonusDice : 0)
+                + (Facings.IsBehind(s, e, f) ? Constants.BehindBonusDice : 0);
             bool heightDie = s.HeightOf(f) > s.HeightOf(e) && !Abilities.IgnoresHeightDefense(ec);
             int def = Math.Max(0, card.Defense + (heightDie ? Constants.HeightBonusDice : 0)
                 + Combat.FootingDefense(s, f.Hex) + (Abilities.BellFor(s, f) is not null ? Constants.AuraBonus : 0));
@@ -110,10 +114,13 @@ internal static class Evaluation
         return best == int.MaxValue ? 0 : best;
     }
 
-    /// <summary>The state with the figure's head moved to <paramref name="h"/>; a large figure's tail to <paramref name="tail"/>.</summary>
-    public static GameState WithFigureAt(GameState s, int figureId, Hex h, Hex? tail = null)
+    /// <summary>
+    /// The state with the figure's head moved to <paramref name="h"/>; a large figure's tail to <paramref name="tail"/>;
+    /// facing <paramref name="facing"/> when given.
+    /// </summary>
+    public static GameState WithFigureAt(GameState s, int figureId, Hex h, Hex? tail = null, int? facing = null)
     {
         var f = s.Figures[figureId];
-        return s with { Figures = s.Figures.SetItem(figureId, f with { Hex = h, Tail = f.IsLarge ? tail ?? f.Tail : null }) };
+        return s with { Figures = s.Figures.SetItem(figureId, f with { Hex = h, Tail = f.IsLarge ? tail ?? f.Tail : null, Facing = facing ?? f.Facing }) };
     }
 }
