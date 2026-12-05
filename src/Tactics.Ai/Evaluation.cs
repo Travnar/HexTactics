@@ -31,7 +31,7 @@ internal static class Evaluation
     /// </summary>
     public static double TerrainLoss(GameState s, Figure f, Hex dest)
     {
-        if (!Movement.IsLava(s, dest)) return 0;
+        if (!Movement.Burns(s, f, dest)) return 0;
         int life = RemainingLife(s, f);
         return Math.Min(Constants.LavaWounds, life) + (Constants.LavaWounds >= life ? KillBonus : 0);
     }

@@ -235,7 +235,7 @@ public static class GameRules
     /// </summary>
     internal static GameState BurnIfOnLava(GameState s, int figureId, List<GameEvent> events)
     {
-        if (s.Phase == Phase.GameOver || !s.Figures.TryGetValue(figureId, out var f) || !Movement.IsLava(s, f.Hex)) return s;
+        if (s.Phase == Phase.GameOver || !s.Figures.TryGetValue(figureId, out var f) || !Movement.Burns(s, f, f.Hex)) return s;
         events.Add(new TerrainWounded(figureId, Terrain.Lava));
         return ApplyWounds(s, figureId, Constants.LavaWounds, events);
     }

@@ -17,6 +17,9 @@ public static class Movement
     /// <summary>Whether the hex is lava: a figure that ends a move there, or is pulled there, is wounded.</summary>
     public static bool IsLava(GameState s, Hex h) => s.Board.TryGetTile(h, out var t) && t.Terrain == Terrain.Lava;
 
+    /// <summary>Whether the figure would be burned for ending on (or being pulled onto) the hex: lava, unless it has Emberwalk.</summary>
+    public static bool Burns(GameState s, Figure f, Hex h) => IsLava(s, h) && !Abilities.WalksOnEmbers(s.CardOf(f));
+
     /// <summary>
     /// Whether a figure may take one step (ignoring move points). A leap step ignores the Climb limit.
     /// A hex holding a feature can never be entered.
@@ -124,7 +127,7 @@ public static class Movement
         var card = s.CardOf(f);
         if (Abilities.Flies(card))
             return new MovePreview(figureId, destination, false, path, path.Count,
-                Abilities.IgnoresDisengage(card) ? Array.Empty<int>() : Disengage.TakeOffStrikers(s, f, destination), IsLava(s, destination));
+                Abilities.IgnoresDisengage(card) ? Array.Empty<int>() : Disengage.TakeOffStrikers(s, f, destination), Burns(s, f, destination));
         bool ignores = Abilities.IgnoresDisengage(card);
         int cost = 0, steepest = 0, fallDice = 0;
         var strikers = new List<int>();
@@ -139,7 +142,7 @@ public static class Movement
             at = step;
         }
         if (useLeap) cost -= steepest; // the one leap step ignores climb cost; it is always the steepest
-        return new MovePreview(figureId, destination, useLeap, path, cost, strikers, IsLava(s, destination), fallDice);
+        return new MovePreview(figureId, destination, useLeap, path, cost, strikers, Burns(s, f, destination), fallDice);
     }
 
     private static bool Better(Node a, int aStrikes, Node b, int bStrikes)

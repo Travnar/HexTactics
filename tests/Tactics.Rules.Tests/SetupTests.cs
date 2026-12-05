@@ -7,7 +7,7 @@ public class SetupTests
     public void Cards_MatchSpecTable()
     {
         var c = Cards;
-        Assert.Equal(9, c.Count);
+        Assert.Equal(10, c.Count);
         var kesh = c["kesh_brokenchain"];
         Assert.Equal((6, 5, 1, 4, 2, 2), (kesh.Life, kesh.Move, kesh.Range, kesh.Attack, kesh.Defense, kesh.Climb));
         Assert.Equal("leap", kesh.AbilityId);

@@ -12,6 +12,7 @@ public static class Abilities
     public const string Flying = "flying";
     public const string GaolBell = "gaol_bell";
     public const string Spite = "spite";
+    public const string Emberwalk = "emberwalk";
 
     public static int AttackBonus(GameState s, Figure attacker, Figure target)
     {
@@ -67,6 +68,9 @@ public static class Abilities
     public static bool IgnoresDisengage(UnitCard c) => c.AbilityId == SlipAway;
 
     public static bool HasLeap(UnitCard c) => c.AbilityId == Leap;
+
+    /// <summary>Emberwalk: lava never burns the figure, whether it ends a move there or is pulled there.</summary>
+    public static bool WalksOnEmbers(UnitCard c) => c.AbilityId == Emberwalk;
 
     /// <summary>
     /// Flying: the figure moves over height, water, figures and terrain pieces; every step costs 1 and it never falls.
