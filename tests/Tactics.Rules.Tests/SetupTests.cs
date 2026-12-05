@@ -7,7 +7,8 @@ public class SetupTests
     public void Cards_MatchSpecTable()
     {
         var c = Cards;
-        Assert.Equal(22, c.Count);
+        Assert.Equal(23, c.Count);
+        Assert.Equal(2, c["old_tether"].Size);
         Assert.Equal(4, c["ossery_linkbinder"].Get(Abilities.Exchange)!.Settings.Int("range", 0));
         Assert.Equal(4, c["tamsin_slipchain"].Get(Abilities.Blink)!.Settings.Int("range", 0));
         Assert.True(c["vessa_ashwhisper"].Has(Abilities.Raise));

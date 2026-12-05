@@ -44,8 +44,7 @@ public static class GameSetup
                 throw new ArgumentException($"Board has no start zone {slot.StartZone}.");
             if (!armies.TryGetValue(slot.ArmyId, out var army))
                 throw new ArgumentException($"Unknown army '{slot.ArmyId}'.");
-            var zone = board.StartZones[slot.StartZone];
-            int z = 0;
+            var free = board.StartZones[slot.StartZone].ToList();
             var copies = new Dictionary<string, int>();
             foreach (var cardId in army.CardIds)
             {
@@ -55,8 +54,19 @@ public static class GameSetup
                 var ids = ImmutableArray.CreateBuilder<int>();
                 for (int i = 0; i < card.FigureCount; i++)
                 {
-                    if (z >= zone.Count) throw new ArgumentException($"Start zone {slot.StartZone} is too small for army '{army.Id}'.");
-                    figures.Add(nextId, new Figure(nextId, unitId, zone[z++], 0));
+                    if (free.Count == 0) throw new ArgumentException($"Start zone {slot.StartZone} is too small for army '{army.Id}'.");
+                    var head = free[0];
+                    free.RemoveAt(0);
+                    Hex? tail = null;
+                    if (card.Size == 2)
+                    {
+                        // The tail takes the first free zone hex beside the head that it can stand on with it.
+                        int at = free.FindIndex(h => h.DistanceTo(head) == 1);
+                        if (at < 0) throw new ArgumentException($"Start zone {slot.StartZone} has no room for the long base of '{cardId}'.");
+                        tail = free[at];
+                        free.RemoveAt(at);
+                    }
+                    figures.Add(nextId, new Figure(nextId, unitId, head, 0) { Tail = tail });
                     ids.Add(nextId++);
                 }
                 units.Add(unitId, new Unit(unitId, cardId, slot.Id, ids.ToImmutable()));

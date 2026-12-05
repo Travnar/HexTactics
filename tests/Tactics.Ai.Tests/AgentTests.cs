@@ -187,6 +187,30 @@ public class AgentTests
     }
 
     [Fact]
+    public void Agent_PlaysALargeFigure_ThroughARound()
+    {
+        var cards = Cards.ToDictionary(kv => kv.Key, kv => kv.Value);
+        cards["warden_halveth"] = cards["warden_halveth"] with { Size = 2 };
+        cards["kesh_brokenchain"] = cards["kesh_brokenchain"] with { Size = 2, Abilities = [] };
+        var s = GameSetup.Create(Flat(14, 10), cards, Armies, Slots("ironbound", "unfettered"), 3);
+        var start = (s.Figures[1].Hex, s.Figures[1].Tail);
+        Do(ref s, new AssignOrders(P(0), new[] { "0:warden_halveth", "0:warden_halveth", "0:warden_halveth" }));
+        Do(ref s, new AssignOrders(P(1), new[] { "1:kesh_brokenchain", "1:kesh_brokenchain", "1:kesh_brokenchain" }));
+        var agents = new[] { new GreedyAgent(1), new GreedyAgent(2) };
+        for (int i = 0; i < 200 && s.Phase == Phase.Turns; i++)
+        {
+            var p = s.ActivePlayer;
+            Do(ref s, agents[p.Index].Decide(PlayerView.For(s, p), p));
+            foreach (var f in s.Figures.Values.Where(f => f.IsLarge))
+            {
+                Assert.Equal(1, f.Hex.DistanceTo(f.Tail!.Value));
+                Assert.Equal(f, s.FigureAt(f.Tail.Value));
+            }
+        }
+        Assert.NotEqual(start, (s.Figures[1].Hex, s.Figures[1].Tail));
+    }
+
+    [Fact]
     public void Agent_CarriesItsSkirmishersTowardTheEnemy()
     {
         var cards = Cards.ToDictionary(kv => kv.Key, kv => kv.Value);

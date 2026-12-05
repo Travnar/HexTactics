@@ -109,5 +109,10 @@
     "kin": "Ashborn", "calling": "Brawler",
     "life": 5, "move": 4, "range": 1, "attack": 3, "defense": 3, "climb": 1,
     "abilities": [{ "id": "carry", "name": "Haul", "settings": { "maxFigures": 2, "cards": ["ashmark_skirmishers"] },
-      "text": "When Brakka moves, up to 2 Ashmark Skirmishers beside him may come along, set down beside him where he stops. They take no disengage strikes and can still act on their own turn." }], "points": 80 }
+      "text": "When Brakka moves, up to 2 Ashmark Skirmishers beside him may come along, set down beside him where he stops. They take no disengage strikes and can still act on their own turn." }], "points": 80 },
+  { "id": "old_tether", "name": "Old Tether, the Gaol Ox", "faction": "Ironbound", "kind": "Hero", "figureCount": 1, "size": 2,
+    "kin": "Oxkin", "calling": "Beast",
+    "life": 7, "move": 4, "range": 1, "attack": 4, "defense": 3, "climb": 1,
+    "abilities": [{ "id": "spite", "name": "Goring Horns",
+      "text": "When a melee attack on Old Tether rolls fewer hits than his blocks, the attacker takes 1 wound." }], "points": 110 }
 ]

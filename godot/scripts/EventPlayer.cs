@@ -29,6 +29,8 @@ public partial class EventPlayer : Node
     public Func<IEnumerable<FigureView>> AllFigures { get; set; } = Array.Empty<FigureView>;
     /// <summary>Where a figure stands in the game state (the top of its hex), or null once it is destroyed.</summary>
     public Func<int, Vector3?> FigureTop { get; set; } = _ => null;
+    /// <summary>A figure as the settled rules have it, or null if it's gone (a large figure's view snaps onto both its hexes).</summary>
+    public Func<int, Figure?> RulesFigure { get; set; } = _ => null;
     /// <summary>Where shots and floating text go (the figures' parent).</summary>
     public Node3D Effects { get; set; } = null!;
     public Func<int, string> FigureName { get; set; } = id => id.ToString();
@@ -100,6 +102,12 @@ public partial class EventPlayer : Node
             {
                 fig.Position = top;
                 fig.Upright();
+                if (RulesFigure(fig.FigureId) is { Tail: { } tail } large)
+                {
+                    fig.Head = large.Hex;
+                    fig.Tail = tail;
+                    fig.Align(Board.TopCenter(large.Hex), Board.TopCenter(tail));
+                }
             }
             else
             {
@@ -184,6 +192,27 @@ public partial class EventPlayer : Node
                     }
                     tween.TweenProperty(fig, "position", Board.TopCenter(m.Path[^1]), Pacing.HopPerHex);
                     tween.TweenCallback(Callable.From(() => SoundBank.Play(Sfx.Step)));
+                    return;
+                }
+                if (fig.IsLarge)
+                {
+                    // A large figure slides like a snake: each hop takes its head to the next hex and its tail onto the
+                    // hex the head left, so it turns as it goes.
+                    foreach (var h in m.Path)
+                    {
+                        var tail = fig.Head;
+                        var a = from;
+                        var b = Board.FigureSpot(h, tail);
+                        var headTop = Board.TopCenter(h);
+                        var tailTop = Board.TopCenter(tail);
+                        float arc = Pacing.HopHeight * 0.5f + Mathf.Abs(b.Y - a.Y);
+                        tween.TweenCallback(Callable.From(() => fig.Align(headTop, tailTop)));
+                        tween.TweenMethod(Callable.From<float>(t => fig.Position = Arc(a, b, arc, t)), 0f, 1f, Pacing.HopPerHex * Pacing.LargeHopFactor);
+                        tween.TweenCallback(Callable.From(() => SoundBank.Play(Sfx.Step)));
+                        fig.Head = h;
+                        fig.Tail = tail;
+                        from = b;
+                    }
                     return;
                 }
                 // One hop per hex, turning to face each hop.

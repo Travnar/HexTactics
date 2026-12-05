@@ -48,11 +48,18 @@ public static class Coffers
     /// <summary>After a figure arrives on a hex by a move or a pull: if it is alive on an unopened coffer, it breaks it open.</summary>
     internal static GameState OpenIfOnCoffer(GameState s, int figureId, List<GameEvent> events)
     {
-        if (s.Phase == Phase.GameOver || !s.Figures.TryGetValue(figureId, out var f) || !s.Coffers.TryGetValue(f.Hex, out var face)) return s;
-        var tile = s.Board.Tiles[f.Hex];
+        if (!s.Figures.TryGetValue(figureId, out var mover)) return s;
+        foreach (var hex in mover.Footprint) s = OpenAt(s, figureId, hex, events); // a large figure can open two
+        return s;
+    }
+
+    private static GameState OpenAt(GameState s, int figureId, Hex hex, List<GameEvent> events)
+    {
+        if (s.Phase == Phase.GameOver || !s.Figures.TryGetValue(figureId, out var f) || !s.Coffers.TryGetValue(hex, out var face)) return s;
+        var tile = s.Board.Tiles[hex];
         var shrine = ShrineOf(face);
-        s = s with { Coffers = s.Coffers.Remove(f.Hex), Board = s.Board.With(tile with { Coffer = false, Shrine = shrine }) };
-        events.Add(new CofferOpened(figureId, f.Hex, face));
+        s = s with { Coffers = s.Coffers.Remove(hex), Board = s.Board.With(tile with { Coffer = false, Shrine = shrine }) };
+        events.Add(new CofferOpened(figureId, hex, face));
         switch (face)
         {
             case CofferFace.Salve when f.Wounds > 0:

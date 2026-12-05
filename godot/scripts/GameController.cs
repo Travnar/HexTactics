@@ -227,7 +227,8 @@ public partial class GameController : Node
             Hud = _hud,
             FigureLookup = id => _figures.TryGetValue(id, out var f) ? f : null,
             AllFigures = () => _figures.Values,
-            FigureTop = id => State is not null && State.Figures.TryGetValue(id, out var f) ? _board.TopCenter(f.Hex) : null,
+            FigureTop = id => State is not null && State.Figures.TryGetValue(id, out var f) ? _board.FigureSpot(f.Hex, f.Tail) : null,
+            RulesFigure = id => State is not null && State.Figures.TryGetValue(id, out var f) ? f : null,
             Effects = _figuresRoot,
             FigureName = _naming.FigureName,
             TurnBannerText = _naming.TurnBannerText,
@@ -508,8 +509,9 @@ public partial class GameController : Node
             // While drafting, the human must not see (and counter) the computer's army.
             if (_preview && State.OwnerOf(f) != _human) continue;
             var view = FigureView.Create(f, State.CardOf(f), State.OwnerOf(f).Index);
-            view.Position = _board.TopCenter(f.Hex);
-            view.FaceToward(_board.BoardCenter);
+            view.Position = _board.FigureSpot(f.Hex, f.Tail);
+            if (f.Tail is { } tail) view.Align(_board.TopCenter(f.Hex), _board.TopCenter(tail));
+            else view.FaceToward(_board.BoardCenter);
             _figuresRoot.AddChild(view);
             _figures[f.Id] = view;
         }

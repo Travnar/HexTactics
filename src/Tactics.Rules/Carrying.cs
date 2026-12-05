@@ -20,7 +20,7 @@ public static class Carrying
         var cards = Cards(carry);
         var owner = s.OwnerOf(carrier);
         return s.Figures.Values
-            .Where(o => o.Id != carrier.Id && s.OwnerOf(o) == owner && cards.Contains(s.Units[o.UnitId].CardId)
+            .Where(o => o.Id != carrier.Id && !o.IsLarge && s.OwnerOf(o) == owner && cards.Contains(s.Units[o.UnitId].CardId)
                         && o.Hex.DistanceTo(carrier.Hex) == 1)
             .OrderBy(o => o.Id).ToList();
     }

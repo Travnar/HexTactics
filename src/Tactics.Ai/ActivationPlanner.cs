@@ -45,7 +45,7 @@ public static class ActivationPlanner
                     options.AddRange(Movement.Reachable(view, f.Id, true).Where(kv => !plain.ContainsKey(kv.Key)).Select(kv => (Dest: kv.Key, Path: kv.Value, Leap: true)));
                 foreach (var (dest, path, useLeap) in options.OrderBy(o => o.Dest.Q).ThenBy(o => o.Dest.R))
                 {
-                    var moved = Evaluation.WithFigureAt(view, f.Id, dest);
+                    var moved = Evaluation.WithFigureAt(view, f.Id, dest, Movement.TailAfter(f, path));
                     double value = PositionValue(moved, moved.Figures[f.Id], me) - DisengageCost * RiskDice(view, f, path)
                         - Evaluation.TerrainLoss(view, f, dest);
                     double gain = value - stay;
@@ -153,22 +153,22 @@ public static class ActivationPlanner
     private static double PositionValue(GameState s, Figure f, PlayerId me) =>
         Evaluation.BestAttackFrom(s, f, me)
         - ThreatWeight * Evaluation.ThreatAt(s, f, me)
-        + HeightWeight * s.HeightAt(f.Hex)
+        + HeightWeight * s.HeightOf(f)
         - ApproachWeight * Evaluation.DistanceToNearestEnemy(s, f.Hex, me)
-        + (s.Board.TryGetTile(f.Hex, out var t) && t.Shrine != Shrine.None ? ShrineWeight : 0)
-        + (s.Coffers.ContainsKey(f.Hex) && s.CardOf(f).Life - f.Wounds > Constants.CofferSnare ? CofferWeight : 0)
+        + ShrineWeight * f.Footprint.Count(h => s.Board.TryGetTile(h, out var t) && t.Shrine != Shrine.None)
+        + (f.Footprint.Any(s.Coffers.ContainsKey) && s.CardOf(f).Life - f.Wounds > Constants.CofferSnare ? CofferWeight : 0)
         + (s.CardOf(f).Has(Abilities.GaolBell) ? BellWeight * BellReach(s, f) : 0)
         + MendValue(s, f);
 
     /// <summary>What a figure with Mend would heal where it stands: <see cref="MendWeight"/> if a friend beside it is wounded.</summary>
     private static double MendValue(GameState s, Figure f) =>
         s.CardOf(f).Has(Abilities.Mend)
-        && s.Figures.Values.Any(o => o.Id != f.Id && o.Wounds > 0 && o.Hex.DistanceTo(f.Hex) == 1 && !s.AreEnemies(s.OwnerOf(o), s.OwnerOf(f)))
+        && s.Figures.Values.Any(o => o.Id != f.Id && o.Wounds > 0 && o.DistanceTo(f) == 1 && !s.AreEnemies(s.OwnerOf(o), s.OwnerOf(f)))
             ? MendWeight : 0;
 
     /// <summary>Friendly figures, other than the bellwarden, within reach of its bell.</summary>
     private static int BellReach(GameState s, Figure bell) =>
-        s.Figures.Values.Count(o => o.Id != bell.Id && !s.AreEnemies(s.OwnerOf(o), s.OwnerOf(bell)) && o.Hex.DistanceTo(bell.Hex) <= Constants.AuraRange
+        s.Figures.Values.Count(o => o.Id != bell.Id && !s.AreEnemies(s.OwnerOf(o), s.OwnerOf(bell)) && o.DistanceTo(bell) <= Constants.AuraRange
                                     && Abilities.Affects(s.CardOf(bell).Get(Abilities.GaolBell)!.Settings, s.CardOf(o)));
 
     /// <summary>Dice the move risks along its path: one per disengage strike, plus fall dice for hard landings.</summary>
@@ -179,10 +179,13 @@ public static class ActivationPlanner
             return strikes && path.Count > 0 ? Disengage.TakeOffStrikers(s, f, path[^1]).Count : 0;
         int n = 0;
         var at = f.Hex;
+        Hex? tail = f.Tail;
         foreach (var step in path)
         {
-            if (strikes) n += Disengage.StrikersForStep(s, f, at, step).Count;
+            if (strikes)
+                n += Disengage.Strikers(s, f, tail is { } t ? [at, t] : [at], tail is null ? [step] : [step, at]).Count;
             n += Movement.FallDice(s.HeightAt(at), s.HeightAt(step));
+            if (tail is not null) tail = at;
             at = step;
         }
         return n;

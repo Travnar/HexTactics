@@ -57,7 +57,7 @@ public static class Abilities
             int dice = a.Id switch
             {
                 HoldFast => HoldsFast(s, defender) ? 1 : 0,
-                ShieldWall => s.Figures.Values.Any(f => f.Id != defender.Id && f.UnitId == defender.UnitId && f.Hex.DistanceTo(defender.Hex) == 1) ? 1 : 0,
+                ShieldWall => s.Figures.Values.Any(f => f.Id != defender.Id && f.UnitId == defender.UnitId && f.DistanceTo(defender) == 1) ? 1 : 0,
                 _ => 0,
             };
             if (dice > 0) result.Add((a.Name, dice));
@@ -73,11 +73,11 @@ public static class Abilities
     private static bool HoldsFast(GameState s, Figure defender)
     {
         var owner = s.OwnerOf(defender);
-        int h = s.HeightAt(defender.Hex);
+        int h = s.HeightOf(defender);
         var adjacentEnemies = s.Figures.Values
-            .Where(e => e.Hex.DistanceTo(defender.Hex) == 1 && s.AreEnemies(s.OwnerOf(e), owner))
+            .Where(e => e.DistanceTo(defender) == 1 && s.AreEnemies(s.OwnerOf(e), owner))
             .ToList();
-        return adjacentEnemies.Count > 0 && adjacentEnemies.All(e => s.HeightAt(e.Hex) < h);
+        return adjacentEnemies.Count > 0 && adjacentEnemies.All(e => s.HeightOf(e) < h);
     }
 
     /// <summary>
@@ -95,7 +95,7 @@ public static class Abilities
             if (!s.CardOf(healer).Has(Mend) || act.Attacked.Contains(healer.Id)) continue;
             var owner = s.OwnerOf(healer);
             var patient = s.Figures.Values
-                .Where(f => f.Id != healer.Id && f.Wounds > 0 && !healed.Contains(f.Id) && f.Hex.DistanceTo(healer.Hex) == 1
+                .Where(f => f.Id != healer.Id && f.Wounds > 0 && !healed.Contains(f.Id) && f.DistanceTo(healer) == 1
                             && !s.AreEnemies(s.OwnerOf(f), owner))
                 .OrderByDescending(f => f.Wounds).ThenBy(f => f.Id)
                 .FirstOrDefault();
@@ -121,8 +121,8 @@ public static class Abilities
         return s.Figures.Values
             .Where(f => f.Id != defender.Id && s.CardOf(f).Get(GaolBell) is { } bell && !s.AreEnemies(s.OwnerOf(f), owner)
                         && Affects(bell.Settings, s.CardOf(defender)))
-            .Where(f => f.Hex.DistanceTo(defender.Hex) <= Constants.AuraRange)
-            .OrderBy(f => f.Hex.DistanceTo(defender.Hex)).ThenBy(f => f.Id)
+            .Where(f => f.DistanceTo(defender) <= Constants.AuraRange)
+            .OrderBy(f => f.DistanceTo(defender)).ThenBy(f => f.Id)
             .FirstOrDefault();
     }
 
@@ -131,7 +131,7 @@ public static class Abilities
     /// than the attack rolled hits, the attacker takes <see cref="Constants.SpiteWounds"/>.
     /// </summary>
     public static bool Provokes(GameState s, Figure attacker, Figure defender, IReadOnlyList<DieFace> attack, IReadOnlyList<DieFace> defense) =>
-        s.CardOf(defender).Has(Spite) && attacker.Hex.DistanceTo(defender.Hex) == 1 && Dice.Shields(defense) > Dice.Blades(attack);
+        s.CardOf(defender).Has(Spite) && attacker.DistanceTo(defender) == 1 && Dice.Shields(defense) > Dice.Blades(attack);
 
     public static bool IgnoresDisengage(UnitCard c) => c.Has(SlipAway);
 
@@ -165,11 +165,12 @@ public static class Abilities
     public static Hex? DragDownDestination(GameState s, Figure attacker, Figure target)
     {
         var card = s.CardOf(attacker);
-        if (!card.Has(DragDown) || card.Range <= 1) return null;
-        int now = target.Hex.DistanceTo(attacker.Hex);
+        // A large figure is too heavy to drag.
+        if (!card.Has(DragDown) || card.Range <= 1 || target.IsLarge) return null;
+        int now = attacker.DistanceTo(target.Hex);
         var best = target.Hex.Neighbors()
-            .Where(n => s.Board.TryGetTile(n, out var t) && t.Feature == Feature.None && s.FigureAt(n) is null && n.DistanceTo(attacker.Hex) < now)
-            .OrderBy(n => n.DistanceTo(attacker.Hex)).ThenBy(n => n.Q).ThenBy(n => n.R)
+            .Where(n => s.Board.TryGetTile(n, out var t) && t.Feature == Feature.None && s.FigureAt(n) is null && attacker.DistanceTo(n) < now)
+            .OrderBy(n => attacker.DistanceTo(n)).ThenBy(n => n.Q).ThenBy(n => n.R)
             .Cast<Hex?>()
             .FirstOrDefault();
         return best;

@@ -1,0 +1,8 @@
+# Old Tether, a large figure: select it and move it to its farthest legal hex (a look at the long base and the snake move).
+# Run: <godot> --audio-driver Dummy --position -10000,-10000 --path godot -- --start=old_tether,gaol_sentinels,warden_halveth --match-script=../tools/match-scripts/large-move.txt
+approach 0:old_tether
+select 0:old_tether
+click farmove
+click farmove
+wait 200
+quit

@@ -44,6 +44,7 @@ public static class Movement
     public static IReadOnlyDictionary<Hex, IReadOnlyList<Hex>> Reachable(GameState s, int figureId, bool useLeap)
     {
         var f = s.Figures[figureId];
+        if (f.IsLarge) return ReachableLarge(s, f);
         var card = s.CardOf(f);
         int budget = MovePoints(s, f);
         bool countStrikes = !Abilities.IgnoresDisengage(card);
@@ -117,6 +118,68 @@ public static class Movement
     }
 
     /// <summary>
+    /// <see cref="Reachable"/> for a large figure, which moves like a snake: each step takes its head to a hex beside it
+    /// (never back onto its tail) and its tail onto the hex the head left. The head's step pays the climb and the Climb
+    /// limit; both hexes it ends on must be free of other figures. Keys are where the head ends; the tail ends on the
+    /// path's second-to-last hex (see <see cref="TailAfter"/>). It never leaps or flies.
+    /// </summary>
+    private static IReadOnlyDictionary<Hex, IReadOnlyList<Hex>> ReachableLarge(GameState s, Figure f)
+    {
+        int budget = MovePoints(s, f);
+        bool countStrikes = !Abilities.IgnoresDisengage(s.CardOf(f));
+        var start = new Snake(f.Hex, f.Tail!.Value, 0);
+        var strikes = new Dictionary<Snake, int> { [start] = 0 };
+        var prev = new Dictionary<Snake, Snake>();
+        var byCost = new List<Snake>[budget + 1];
+        for (int i = 0; i <= budget; i++) byCost[i] = new List<Snake>();
+        byCost[0].Add(start);
+        for (int c = 0; c <= budget; c++)
+            foreach (var node in byCost[c].OrderBy(n => n.Head.Q).ThenBy(n => n.Head.R).ThenBy(n => n.Tail.Q).ThenBy(n => n.Tail.R))
+            {
+                if (node != start && s.Board.Tiles[node.Head].Terrain == Terrain.Water) continue; // water ends the move
+                int fromH = s.HeightAt(node.Head);
+                foreach (var dir in Hex.Directions)
+                {
+                    var to = node.Head + dir;
+                    if (to == node.Tail || !s.Board.TryGetTile(to, out var tile) || !CanStep(s, f, node.Head, to, leapStep: false)) continue;
+                    var next = new Snake(to, node.Head, c + StepCost(fromH, tile.Height));
+                    if (next.Cost > budget) continue;
+                    int step = (countStrikes ? Disengage.Strikers(s, f, [node.Head, node.Tail], [to, node.Head]).Count : 0)
+                               + FallDice(fromH, tile.Height);
+                    int total = strikes[node] + step;
+                    if (strikes.TryGetValue(next, out var old)) { if (old <= total) continue; }
+                    else byCost[next.Cost].Add(next);
+                    strikes[next] = total;
+                    prev[next] = node;
+                }
+            }
+
+        bool Free(Hex h) => s.FigureAt(h) is not { } o || o.Id == f.Id;
+        var best = new Dictionary<Hex, Snake>();
+        foreach (var (node, n) in strikes)
+        {
+            if (node.Head == f.Hex || !Free(node.Head) || !Free(node.Tail)) continue;
+            if (!best.TryGetValue(node.Head, out var b) || n < strikes[b] || n == strikes[b] && node.Cost < b.Cost)
+                best[node.Head] = node;
+        }
+        var result = new Dictionary<Hex, IReadOnlyList<Hex>>();
+        foreach (var (hex, node) in best)
+        {
+            var path = new List<Hex>();
+            for (var n = node; n != start; n = prev[n]) path.Add(n.Head);
+            path.Reverse();
+            result[hex] = path;
+        }
+        return result;
+    }
+
+    /// <summary>Where a large figure's tail ends after walking <paramref name="path"/>: the hex its head stood on last.</summary>
+    public static Hex? TailAfter(Figure f, IReadOnlyList<Hex> path) =>
+        !f.IsLarge ? null : path.Count >= 2 ? path[^2] : f.Hex;
+
+    private readonly record struct Snake(Hex Head, Hex Tail, int Cost);
+
+    /// <summary>
     /// What moving the figure to <paramref name="destination"/> would do, without doing it: the path the rules walk,
     /// its move cost, and the disengage strikers in roll order (one entry per strike). Null if the hex can't be reached.
     /// </summary>
@@ -132,18 +195,24 @@ public static class Movement
         int cost = 0, steepest = 0, fallDice = 0;
         var strikers = new List<int>();
         var at = f.Hex;
+        Hex? tail = f.Tail;
         foreach (var step in path)
         {
             int stepCost = StepCost(s.HeightAt(at), s.HeightAt(step));
             cost += stepCost;
             steepest = Math.Max(steepest, stepCost - 1);
-            if (!ignores) strikers.AddRange(Disengage.StrikersForStep(s, f, at, step));
+            if (!ignores) strikers.AddRange(Disengage.Strikers(s, f, Footprint(at, tail), Footprint(step, tail is null ? null : at)));
             fallDice += FallDice(s.HeightAt(at), s.HeightAt(step));
+            if (tail is not null) tail = at;
             at = step;
         }
         if (useLeap) cost -= steepest; // the one leap step ignores climb cost; it is always the steepest
-        return new MovePreview(figureId, destination, useLeap, path, cost, strikers, Burns(s, f, destination), fallDice);
+        bool lava = Burns(s, f, destination) || TailAfter(f, path) is { } endTail && Burns(s, f, endTail);
+        return new MovePreview(figureId, destination, useLeap, path, cost, strikers, lava, fallDice);
     }
+
+    /// <summary>A head hex and an optional tail, as a footprint.</summary>
+    internal static IReadOnlyList<Hex> Footprint(Hex head, Hex? tail) => tail is { } t ? [head, t] : [head];
 
     private static bool Better(Node a, int aStrikes, Node b, int bStrikes)
     {
@@ -172,12 +241,18 @@ public static class Disengage
         StrikersForStep(s, mover, mover.Hex, destination);
 
     /// <summary>Ids of enemy figures adjacent to <paramref name="from"/> but not to <paramref name="to"/>, ascending.</summary>
-    public static IReadOnlyList<int> StrikersForStep(GameState s, Figure mover, Hex from, Hex to)
+    public static IReadOnlyList<int> StrikersForStep(GameState s, Figure mover, Hex from, Hex to) => Strikers(s, mover, [from], [to]);
+
+    /// <summary>
+    /// Ids of enemy figures beside some hex of <paramref name="from"/> (where the mover stood) and beside none of
+    /// <paramref name="to"/> (where it stands after the step), ascending. A large enemy counts from either of its hexes.
+    /// </summary>
+    public static IReadOnlyList<int> Strikers(GameState s, Figure mover, IReadOnlyList<Hex> from, IReadOnlyList<Hex> to)
     {
         var owner = s.OwnerOf(mover);
         return s.Figures.Values
             .Where(e => e.Id != mover.Id && s.AreEnemies(s.OwnerOf(e), owner))
-            .Where(e => e.Hex.DistanceTo(from) == 1 && e.Hex.DistanceTo(to) != 1)
+            .Where(e => from.Any(h => e.DistanceTo(h) == 1) && to.All(h => e.DistanceTo(h) != 1))
             .Select(e => e.Id)
             .OrderBy(id => id)
             .ToList();

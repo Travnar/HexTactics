@@ -289,6 +289,14 @@ public partial class MatchScript : Node
             var ability = SpecialAttacks.Of(s.CardOf(fig)).First(a => a.Name == _aimName);
             return BestTarget(s, fig, ability) ?? throw new InvalidOperationException("no good target");
         }
+        if (token == "farmove")
+        {
+            // The selected figure's legal destination farthest from where it stands.
+            var mover = s.Figures[_turn.Selected ?? throw new InvalidOperationException("nothing selected")];
+            return LegalCommands.ForTurn(s).OfType<MoveFigure>().Where(m => m.FigureId == mover.Id)
+                .OrderByDescending(m => m.Destination.DistanceTo(mover.Hex)).ThenBy(m => m.Destination.Q).ThenBy(m => m.Destination.R)
+                .Select(m => m.Destination).First();
+        }
         if (token == "off")
         {
             var lit = _board.Highlights().Select(h => h.Hex).ToHashSet();

@@ -17,8 +17,8 @@ public static class Shrines
     public static int Held(GameState s, PlayerId player, Shrine kind)
     {
         var team = s.TeamOf(player);
-        return s.Figures.Values.Count(f =>
-            s.Board.TryGetTile(f.Hex, out var t) && t.Shrine == kind && s.TeamOf(s.OwnerOf(f)) == team);
+        return s.Figures.Values.Where(f => s.TeamOf(s.OwnerOf(f)) == team)
+            .Sum(f => f.Footprint.Count(h => s.Board.TryGetTile(h, out var t) && t.Shrine == kind));
     }
 
     /// <summary>The shrine's dice or move points for <paramref name="player"/>'s team: <see cref="Constants.ShrineBonus"/> per shrine held.</summary>
@@ -28,8 +28,9 @@ public static class Shrines
     internal static GameState ClaimIfOnShrine(GameState s, int figureId, List<GameEvent> events)
     {
         if (s.Phase == Phase.GameOver || !s.Figures.TryGetValue(figureId, out var f)) return s;
-        if (s.Board.TryGetTile(f.Hex, out var t) && t.Shrine != Shrine.None)
-            events.Add(new ShrineClaimed(figureId, f.Hex, t.Shrine));
+        foreach (var h in f.Footprint)
+            if (s.Board.TryGetTile(h, out var t) && t.Shrine != Shrine.None)
+                events.Add(new ShrineClaimed(figureId, h, t.Shrine));
         return s;
     }
 }

@@ -204,13 +204,14 @@ public static class GameRules
         bool flies = Abilities.Flies(s.CardOf(fig));
         var segment = new List<Hex>();
         var at = fig.Hex;
+        Hex? tail = fig.Tail;
         foreach (var step in path)
         {
             if (!ignores && (!flies || at == fig.Hex))
             {
                 var strikers = flies
                     ? Disengage.TakeOffStrikers(s, s.Figures[fig.Id], m.Destination)
-                    : Disengage.StrikersForStep(s, s.Figures[fig.Id], at, step);
+                    : Disengage.Strikers(s, s.Figures[fig.Id], Movement.Footprint(at, tail), Movement.Footprint(step, tail is null ? null : at));
                 if (strikers.Count > 0 && segment.Count > 0)
                 {
                     events.Add(new FigureMoved(fig.Id, segment.ToList()));
@@ -227,7 +228,9 @@ public static class GameRules
                     if (!s.Figures.ContainsKey(fig.Id) || s.Phase == Phase.GameOver) return (s, null);
                 }
             }
-            s = s with { Figures = s.Figures.SetItem(fig.Id, s.Figures[fig.Id] with { Hex = step }) };
+            // A large figure's tail follows onto the hex its head left.
+            if (tail is not null) tail = at;
+            s = s with { Figures = s.Figures.SetItem(fig.Id, s.Figures[fig.Id] with { Hex = step, Tail = tail }) };
             segment.Add(step);
             int fallDice = flies ? 0 : Movement.FallDice(s.HeightAt(at), s.HeightAt(step));
             if (fallDice > 0)
@@ -257,7 +260,7 @@ public static class GameRules
     /// </summary>
     internal static GameState BurnIfOnLava(GameState s, int figureId, List<GameEvent> events)
     {
-        if (s.Phase == Phase.GameOver || !s.Figures.TryGetValue(figureId, out var f) || !Movement.Burns(s, f, f.Hex)) return s;
+        if (s.Phase == Phase.GameOver || !s.Figures.TryGetValue(figureId, out var f) || !f.Footprint.Any(h => Movement.Burns(s, f, h))) return s;
         events.Add(new TerrainWounded(figureId, Terrain.Lava));
         return ApplyWounds(s, figureId, Constants.LavaWounds, events);
     }

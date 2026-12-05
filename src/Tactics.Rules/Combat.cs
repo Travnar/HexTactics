@@ -7,10 +7,11 @@ public static class Combat
         if (attacker.Id == target.Id) return false;
         if (!s.AreEnemies(s.OwnerOf(attacker), s.OwnerOf(target))) return false;
         var card = s.CardOf(attacker);
-        int distance = attacker.Hex.DistanceTo(target.Hex);
+        // A large figure attacks from, and is attacked at, either of its hexes.
         if (card.Range <= 1)
-            return distance == 1 && Math.Abs(s.HeightAt(attacker.Hex) - s.HeightAt(target.Hex)) <= 1 + card.Climb;
-        return distance <= card.Range && LineOfSight.Has(s, attacker.Hex, target.Hex);
+            return attacker.Footprint.Any(a => target.Footprint.Any(t =>
+                a.DistanceTo(t) == 1 && Math.Abs(s.HeightAt(a) - s.HeightAt(t)) <= 1 + card.Climb));
+        return attacker.DistanceTo(target) <= card.Range && LineOfSight.Between(s, attacker, target);
     }
 
     /// <summary>Where each attack die comes from: base, then higher ground, then the attacker's ability bonus, then held Ember shrines.</summary>
@@ -18,7 +19,7 @@ public static class Combat
     {
         var card = s.CardOf(attacker);
         var mods = new List<DiceModifier> { new(ModifierKind.Base, card.Attack) };
-        if (s.HeightAt(attacker.Hex) > s.HeightAt(target.Hex)) mods.Add(new(ModifierKind.HigherGround, Constants.HeightBonusDice));
+        if (s.HeightOf(attacker) > s.HeightOf(target)) mods.Add(new(ModifierKind.HigherGround, Constants.HeightBonusDice));
         foreach (var (name, dice) in Abilities.AttackBonuses(s, attacker, target)) mods.Add(new(ModifierKind.Ability, dice, name));
         int ember = Shrines.Bonus(s, s.OwnerOf(attacker), Shrine.Ember);
         if (ember > 0) mods.Add(new(ModifierKind.Shrine, ember, Shrine: Shrine.Ember));
@@ -33,7 +34,7 @@ public static class Combat
     {
         var card = s.CardOf(defender);
         var mods = new List<DiceModifier> { new(ModifierKind.Base, card.Defense) };
-        if (s.HeightAt(defender.Hex) > s.HeightAt(attacker.Hex) && !Abilities.IgnoresHeightDefense(s.CardOf(attacker)))
+        if (s.HeightOf(defender) > s.HeightOf(attacker) && !Abilities.IgnoresHeightDefense(s.CardOf(attacker)))
             mods.Add(new(ModifierKind.HigherGround, Constants.HeightBonusDice));
         foreach (var (name, dice) in Abilities.DefenseBonuses(s, attacker, defender)) mods.Add(new(ModifierKind.Ability, dice, name));
         if (Abilities.BellFor(s, defender) is { } bell) mods.Add(new(ModifierKind.Ability, Constants.AuraBonus, s.CardOf(bell).Get(Abilities.GaolBell)!.Name));

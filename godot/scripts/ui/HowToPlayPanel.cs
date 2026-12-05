@@ -101,6 +101,12 @@ public partial class HowToPlayPanel : Control
             "figure of one of your common squads back onto a hex beside the caster, at full life (the squad that has lost " +
             "the most comes first; heroes never return). A figure arriving this way burns on lava, opens a coffer and holds " +
             "a shrine, as if it had moved there.\n\n" +
+            H("Large figures") +
+            "A few figures, such as Old Tether the Gaol Ox, stand on a long base over two hexes: a head and a tail. Moving, the " +
+            "head steps from hex to hex and the tail follows onto the hex the head left, so a large figure turns as it goes; " +
+            "it can't step back onto its own tail, and both hexes it ends on must be clear. Anything that measures to it, " +
+            "attacks, sight, disengaging, auras, measures from the nearer of its two hexes, and it stands as high as the " +
+            "higher one. Either hex opens a coffer or holds a shrine. It is too heavy to drag, carry, swap or blink.\n\n" +
             H("Carrying") +
             "A carrier, such as Brakka Haulbreaker, can take a few friendly figures of the kinds its card names along when it " +
             "moves. Click its destination once, then click a lit figure beside it and a lit hex beside the destination to " +

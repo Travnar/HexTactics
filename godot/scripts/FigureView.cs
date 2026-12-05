@@ -21,7 +21,17 @@ public partial class FigureView : Node3D
     /// take clicks meant for the hex behind. The label still sits over the model's true top.
     /// </summary>
     private const float HeroPickHeight = 1.2f, SquadPickHeight = 0.85f;
+    /// <summary>How much bigger a large figure's model is than its card's ordinary one.</summary>
+    private const float LargeScale = 1.45f;
+    /// <summary>A large figure's long base: each end's radius, and its thickness.</summary>
+    private const float LongBaseRadius = 0.6f, LongBaseThickness = 0.06f;
+
     public int FigureId { get; private set; }
+    /// <summary>The hex under the figure's head, as playback has shown it so far (a large figure's tail follows it).</summary>
+    public Hex Head { get; set; }
+    /// <summary>The hex under a large figure's tail, as playback has shown it; null for a figure on one hex.</summary>
+    public Hex? Tail { get; set; }
+    public bool IsLarge => Tail is not null;
     /// <summary>The top of the model above the figure's origin (where the label sits, less its margin).</summary>
     public float Height { get; private set; }
     /// <summary>The miniature itself (turned to face, toppled when destroyed), or null for a scene that isn't a Node3D.</summary>
@@ -31,6 +41,9 @@ public partial class FigureView : Node3D
     private Color[] _baseColors = Array.Empty<Color>();
     private Node3D? _bob;
     private Node3D? _model;
+    private Node3D? _longBase;
+    /// <summary>How the rings are stretched (across, along): 1 by 1 for a round base, an ellipse for a long one.</summary>
+    private Vector2 _ringShape = Vector2.One;
     private float _phase;
     private float _time;
     private Label3D _markers = null!;
@@ -54,7 +67,7 @@ public partial class FigureView : Node3D
 
     public static FigureView Create(Figure figure, UnitCard card, int seat)
     {
-        var view = new FigureView { FigureId = figure.Id, Name = $"Figure{figure.Id}" };
+        var view = new FigureView { FigureId = figure.Id, Name = $"Figure{figure.Id}", Head = figure.Hex, Tail = figure.Tail };
         view._ownerColor = VisualCatalog.PlayerColor(seat);
         // A fixed phase per figure id, so the figures don't bob in step and every run looks the same.
         var rng = new RandomNumberGenerator { Seed = (ulong)(figure.Id + 1) * 2654435761UL };
@@ -80,6 +93,13 @@ public partial class FigureView : Node3D
             view._baseColors = model.Materials.Select(m => m.AlbedoColor).ToArray();
             view._bob = model.Root.GetNodeOrNull<Node3D>(FigureModels.BodyName);
             view._animator = model.Animator;
+        }
+
+        if (figure.IsLarge && view._model is not null)
+        {
+            view._model.Scale *= LargeScale;
+            radius *= LargeScale;
+            height *= LargeScale;
         }
 
         var pick = new StaticBody3D();
@@ -109,8 +129,12 @@ public partial class FigureView : Node3D
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
         };
         view._activeRing = Ring(radius + 0.07f, radius + 0.16f, view._activeMaterial);
-        view.AddChild(view._selectedRing);
-        view.AddChild(view._activeRing);
+        if (figure.IsLarge) view.AddLongBase(radius);
+        else
+        {
+            view.AddChild(view._selectedRing);
+            view.AddChild(view._activeRing);
+        }
 
         view._name = new Label3D
         {
@@ -158,7 +182,7 @@ public partial class FigureView : Node3D
         {
             float pulse = 0.5f + 0.5f * Mathf.Sin(_time * Mathf.Tau / Pacing.ActiveRingPulse);
             float s = 1f + 0.08f * pulse;
-            _activeRing.Scale = new Vector3(s, 0.35f, s);
+            _activeRing.Scale = new Vector3(s * _ringShape.X, 0.35f, s * _ringShape.Y);
             _activeMaterial.AlbedoColor = _activeMaterial.AlbedoColor with { A = 0.6f + 0.4f * pulse };
         }
     }
@@ -175,9 +199,55 @@ public partial class FigureView : Node3D
     /// camera, so the figure shows its front three-quarters rather than its side; turning to face a target or the way
     /// it is moving passes <paramref name="leanToCamera"/> false to face the point squarely.
     /// </summary>
+    /// <summary>
+    /// A large figure's long base: a stadium in a darker owner color, reaching from the tail's hex to the head's, with the
+    /// rings stretched along it. It turns with <see cref="Align"/>.
+    /// </summary>
+    private void AddLongBase(float radius)
+    {
+        float span = BoardView.HexSize * Mathf.Sqrt(3f); // centre to centre of neighbouring hexes
+        var material = new StandardMaterial3D { AlbedoColor = _ownerColor.Darkened(0.45f), Roughness = 0.8f };
+        _longBase = new Node3D { Name = "LongBase" };
+        foreach (float z in new[] { -span / 2f, span / 2f })
+            _longBase.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = LongBaseRadius, BottomRadius = LongBaseRadius, Height = LongBaseThickness, RadialSegments = 24 },
+                MaterialOverride = material,
+                Position = new Vector3(0, LongBaseThickness / 2f, z),
+            });
+        _longBase.AddChild(new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = new Vector3(2f * LongBaseRadius, LongBaseThickness, span) },
+            MaterialOverride = material,
+            Position = new Vector3(0, LongBaseThickness / 2f, 0),
+        });
+        // The rings go round the whole base: an ellipse, as long as the base and as wide as an end.
+        float stretch = (span / 2f + LongBaseRadius + 0.1f) / (radius + 0.2f);
+        float widen = (LongBaseRadius + 0.1f) / (radius + 0.2f);
+        _ringShape = new Vector2(widen, stretch);
+        foreach (var ring in new[] { _selectedRing, _activeRing })
+        {
+            ring.Scale = new Vector3(widen, 0.35f, stretch);
+            _longBase.AddChild(ring);
+        }
+        AddChild(_longBase);
+    }
+
+    /// <summary>Turns a large figure's base and model to lie from its tail (at <paramref name="tail"/>) to its head.</summary>
+    public void Align(Vector3 head, Vector3 tail)
+    {
+        var along = head - tail;
+        along.Y = 0;
+        if (along.LengthSquared() < 0.0001f) return;
+        float yaw = Mathf.Atan2(along.X, along.Z);
+        if (_longBase is not null) _longBase.Rotation = new Vector3(0, yaw, 0);
+        if (_model is not null) _model.Rotation = new Vector3(0, yaw, 0);
+    }
+
+    /// <summary>Turns the model to face a point; a large figure always faces along its long base instead.</summary>
     public void FaceToward(Vector3 point, bool leanToCamera = true)
     {
-        if (_model is null) return;
+        if (_model is null || IsLarge) return;
         var to = point - Position;
         to.Y = 0;
         if (to.LengthSquared() < 0.0001f) return;

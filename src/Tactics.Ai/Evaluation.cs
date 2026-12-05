@@ -15,7 +15,7 @@ internal static class Evaluation
         int atk = Combat.AttackDice(s, attacker, target), def = Combat.DefenseDice(s, attacker, target);
         var (e, kill) = Odds.Against(atk, def, RemainingLife(s, target));
         double score = (e + KillBonus * kill) * WardLeft(s, target);
-        if (s.CardOf(target).Has(Abilities.Spite) && attacker.Hex.DistanceTo(target.Hex) == 1)
+        if (s.CardOf(target).Has(Abilities.Spite) && attacker.DistanceTo(target) == 1)
         {
             // Spite: the attacker may be wounded back, and destroyed if that's its last life
             double p = Odds.MoreBlocksThanHits(atk, def);
@@ -78,7 +78,7 @@ internal static class Evaluation
             int reach = ability.Settings.Int("radius", 0);
             var enemies = Enemies(s, me).ToList();
             foreach (var target in SpecialAttacks.Targets(s, f, ability))
-                if (enemies.Any(e => e.Hex.DistanceTo(target) <= reach + ability.Settings.Int("length", 0)))
+                if (enemies.Any(e => e.DistanceTo(target) <= reach + ability.Settings.Int("length", 0)))
                     best = Math.Max(best, SpecialScore(s, f, ability, target, me));
         }
         return best;
@@ -93,9 +93,9 @@ internal static class Evaluation
         foreach (var e in Enemies(s, me))
         {
             var ec = s.CardOf(e);
-            if (e.Hex.DistanceTo(f.Hex) > ec.Move + ec.Range) continue;
-            int atk = ec.Attack + (s.HeightAt(e.Hex) > s.HeightAt(f.Hex) ? Constants.HeightBonusDice : 0);
-            bool heightDie = s.HeightAt(f.Hex) > s.HeightAt(e.Hex) && !Abilities.IgnoresHeightDefense(ec);
+            if (e.DistanceTo(f) > ec.Move + ec.Range) continue;
+            int atk = ec.Attack + (s.HeightOf(e) > s.HeightOf(f) ? Constants.HeightBonusDice : 0);
+            bool heightDie = s.HeightOf(f) > s.HeightOf(e) && !Abilities.IgnoresHeightDefense(ec);
             int def = Math.Max(0, card.Defense + (heightDie ? Constants.HeightBonusDice : 0)
                 + Combat.FootingDefense(s, f.Hex) + (Abilities.BellFor(s, f) is not null ? Constants.AuraBonus : 0));
             threat += Odds.Against(atk, def, life).Expected;
@@ -106,10 +106,14 @@ internal static class Evaluation
     public static int DistanceToNearestEnemy(GameState s, Hex h, PlayerId me)
     {
         int best = int.MaxValue;
-        foreach (var e in Enemies(s, me)) best = Math.Min(best, e.Hex.DistanceTo(h));
+        foreach (var e in Enemies(s, me)) best = Math.Min(best, e.DistanceTo(h));
         return best == int.MaxValue ? 0 : best;
     }
 
-    public static GameState WithFigureAt(GameState s, int figureId, Hex h) =>
-        s with { Figures = s.Figures.SetItem(figureId, s.Figures[figureId] with { Hex = h }) };
+    /// <summary>The state with the figure's head moved to <paramref name="h"/>; a large figure's tail to <paramref name="tail"/>.</summary>
+    public static GameState WithFigureAt(GameState s, int figureId, Hex h, Hex? tail = null)
+    {
+        var f = s.Figures[figureId];
+        return s with { Figures = s.Figures.SetItem(figureId, f with { Hex = h, Tail = f.IsLarge ? tail ?? f.Tail : null }) };
+    }
 }

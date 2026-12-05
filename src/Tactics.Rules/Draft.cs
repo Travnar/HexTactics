@@ -7,9 +7,9 @@ public static class Draft
     public static int Cost(IReadOnlyDictionary<string, UnitCard> cards, IReadOnlyList<string> cardIds) =>
         cardIds.Sum(id => cards[id].Points);
 
-    /// <summary>Total figures the given cards put on the board. Every id must be a known card.</summary>
+    /// <summary>Start-zone hexes the given cards need: one per figure, two for a large one. Every id must be a known card.</summary>
     public static int Figures(IReadOnlyDictionary<string, UnitCard> cards, IReadOnlyList<string> cardIds) =>
-        cardIds.Sum(id => cards[id].FigureCount);
+        cardIds.Sum(id => cards[id].Hexes);
 
     /// <summary>Null when the army is legal; otherwise the first reason it is not.</summary>
     public static string? Validate(IReadOnlyDictionary<string, UnitCard> cards, IReadOnlyList<string> cardIds, int budget, int zoneSize)

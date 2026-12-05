@@ -2,7 +2,29 @@ using System.Collections.Immutable;
 
 namespace Tactics.Rules;
 
-public sealed record Figure(int Id, string UnitId, Hex Hex, int Wounds);
+/// <summary>
+/// A figure on the board. A large figure (a card of <see cref="UnitCard.Size"/> 2) also stands on <see cref="Tail"/>, a hex
+/// beside <see cref="Hex"/> (its head): its <see cref="Footprint"/> is both. Distances to a large figure count from the
+/// nearer of its hexes.
+/// </summary>
+public sealed record Figure(int Id, string UnitId, Hex Hex, int Wounds)
+{
+    /// <summary>The second hex of a large figure, beside <see cref="Hex"/>; null for a figure on one hex.</summary>
+    public Hex? Tail { get; init; }
+
+    public bool IsLarge => Tail is not null;
+
+    /// <summary>Every hex the figure stands on: its head, then its tail if it has one.</summary>
+    public IReadOnlyList<Hex> Footprint => Tail is { } t ? [Hex, t] : [Hex];
+
+    public bool StandsOn(Hex h) => h == Hex || h == Tail;
+
+    /// <summary>Hexes from the nearer of the figure's hexes to <paramref name="h"/>.</summary>
+    public int DistanceTo(Hex h) => Tail is { } t ? Math.Min(Hex.DistanceTo(h), t.DistanceTo(h)) : Hex.DistanceTo(h);
+
+    /// <summary>Hexes between the nearest pair of the two figures' hexes.</summary>
+    public int DistanceTo(Figure other) => other.Tail is { } t ? Math.Min(DistanceTo(other.Hex), DistanceTo(t)) : DistanceTo(other.Hex);
+}
 
 /// <summary>A unit instance: one card owned by one player, with 1 or more figures. Id is "{seat}:{cardId}".</summary>
 public sealed record Unit(string Id, string CardId, PlayerId Owner, ImmutableArray<int> FigureIds);
@@ -70,7 +92,10 @@ public sealed record GameState(
 
     public int HeightAt(Hex h) => Board.TryGetTile(h, out var t) ? t.Height : 0;
 
-    public Figure? FigureAt(Hex h) => Figures.Values.FirstOrDefault(f => f.Hex == h);
+    public Figure? FigureAt(Hex h) => Figures.Values.FirstOrDefault(f => f.StandsOn(h));
+
+    /// <summary>A figure's height: the higher of its hexes for a large figure.</summary>
+    public int HeightOf(Figure f) => f.Tail is { } t ? Math.Max(HeightAt(f.Hex), HeightAt(t)) : HeightAt(f.Hex);
 
     public UnitCard CardOf(Figure f) => Cards[Units[f.UnitId].CardId];
 

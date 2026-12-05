@@ -106,7 +106,7 @@ public sealed class HumanTurnController
         _hud.SetMessage(ready.Count > 0
             ? "Your turn: click a highlighted figure to act with it."
             : "Nothing left to do: press End activation.");
-        _board.Highlight(ready.Select(f => f.Hex), VisualCatalog.SelectHighlight);
+        _board.Highlight(ready.SelectMany(f => f.Footprint), VisualCatalog.SelectHighlight);
     }
 
     /// <summary>The selected figure, if any.</summary>
@@ -202,7 +202,7 @@ public sealed class HumanTurnController
         var ability = State.CardOf(f).Get(aim.AbilityId)!;
         var targets = AimTargets();
         _board.ClearHighlights();
-        _board.Highlight(new[] { f.Hex }, VisualCatalog.SelectHighlight);
+        _board.Highlight(f.Footprint, VisualCatalog.SelectHighlight);
         _board.Highlight(targets, VisualCatalog.SpecialHighlight);
         if (focus is not Hex at || !targets.Contains(at))
         {
@@ -272,9 +272,9 @@ public sealed class HumanTurnController
         _board.ClearHighlights();
         var legal = Legal();
         var f = State.Figures[figureId];
-        _board.Highlight(new[] { f.Hex }, VisualCatalog.SelectHighlight);
+        _board.Highlight(f.Footprint, VisualCatalog.SelectHighlight);
         _board.Highlight(legal.OfType<MoveFigure>().Where(m => m.FigureId == figureId).Select(m => m.Destination), VisualCatalog.MoveHighlight);
-        _board.Highlight(legal.OfType<AttackFigure>().Where(a => a.AttackerId == figureId).Select(a => State.Figures[a.TargetId].Hex), VisualCatalog.AttackHighlight);
+        _board.Highlight(legal.OfType<AttackFigure>().Where(a => a.AttackerId == figureId).SelectMany(a => State.Figures[a.TargetId].Footprint), VisualCatalog.AttackHighlight);
     }
 
     /// <summary>Esc during a match, before it pauses: cancels an attack preview, else unpins a move. False if neither was up.</summary>
@@ -309,8 +309,9 @@ public sealed class HumanTurnController
         var hit = Pick(click.Position);
         if (hit is null) return;
 
-        int? figureId = FigureView.FigureOf(hit);
         Hex? hex = BoardView.HexOf(hit);
+        // A click on the hex under a large figure's tail counts as a click on the figure.
+        int? figureId = FigureView.FigureOf(hit) ?? (hex is Hex under && State.FigureAt(under) is { IsLarge: true } big ? big.Id : null);
         // A carrier's pinned move: clicks on the figures beside it, and on where to set them down, build its load.
         Hex? clicked = figureId is int cid && State.Figures.TryGetValue(cid, out var clickedFig) ? clickedFig.Hex : hex;
         if (clicked is Hex loadHex && _move.ClickLoad(loadHex)) return;

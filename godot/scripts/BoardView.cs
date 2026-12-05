@@ -89,6 +89,20 @@ public partial class BoardView : Node3D
         return c;
     }
 
+    /// <summary>
+    /// Where a figure's view stands: <see cref="TopCenter"/> of its hex, or for a large figure halfway between its head and
+    /// tail, at the higher of the two tops.
+    /// </summary>
+    public Vector3 FigureSpot(Hex head, Hex? tail)
+    {
+        var a = TopCenter(head);
+        if (tail is not { } t) return a;
+        var b = TopCenter(t);
+        var mid = (a + b) / 2f;
+        mid.Y = Mathf.Max(a.Y, b.Y);
+        return mid;
+    }
+
     private static float LandTop(int height) => (height + 1) * LevelHeight;
     private static float TopY(Tile t) => LandTop(t.Height) - (t.Terrain == Terrain.Water ? VisualCatalog.WaterDrop : 0f);
 

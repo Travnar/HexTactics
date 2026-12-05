@@ -35,10 +35,10 @@ public static class SpecialAttacks
             Abilities.AreaAttack =>
                 s.Board.Tiles.Keys.Where(h => h != f.Hex && h.DistanceTo(f.Hex) <= settings.Int("range", 0) && LineOfSight.Has(s, f.Hex, h)),
             Abilities.OmenStrike =>
-                s.Figures.Values.Where(e => s.AreEnemies(s.OwnerOf(e), s.OwnerOf(f)) && e.Hex.DistanceTo(f.Hex) <= settings.Int("range", 0)
-                                            && LineOfSight.Has(s, f.Hex, e.Hex)).Select(e => e.Hex),
+                s.Figures.Values.Where(e => s.AreEnemies(s.OwnerOf(e), s.OwnerOf(f)) && f.DistanceTo(e) <= settings.Int("range", 0)
+                                            && LineOfSight.Between(s, f, e)).Select(e => e.Hex),
             Abilities.Exchange =>
-                s.Figures.Values.Where(o => o.Id != f.Id && !s.AreEnemies(s.OwnerOf(o), s.OwnerOf(f))
+                s.Figures.Values.Where(o => o.Id != f.Id && !o.IsLarge && !s.AreEnemies(s.OwnerOf(o), s.OwnerOf(f))
                                             && o.Hex.DistanceTo(f.Hex) <= settings.Int("range", 0) && LineOfSight.Has(s, f.Hex, o.Hex)).Select(o => o.Hex),
             Abilities.Blink =>
                 s.Board.Tiles.Values.Where(t => t.Hex != f.Hex && t.Hex.DistanceTo(f.Hex) <= settings.Int("range", 0)
@@ -87,7 +87,7 @@ public static class SpecialAttacks
     {
         var owner = s.OwnerOf(f);
         return s.Units.Values
-            .Where(u => u.Owner == owner && !s.Cards[u.CardId].Unique)
+            .Where(u => u.Owner == owner && !s.Cards[u.CardId].Unique && s.Cards[u.CardId].Size == 1)
             .Select(u => (u.Id, Fallen: u.FigureIds.Count(id => !s.Figures.ContainsKey(id))))
             .Where(x => x.Fallen > 0)
             .OrderByDescending(x => x.Fallen).ThenBy(x => x.Id, StringComparer.Ordinal)
@@ -98,7 +98,7 @@ public static class SpecialAttacks
     public static IReadOnlyList<Figure> Victims(GameState s, Figure f, CardAbility a, Hex target)
     {
         var area = Area(s, f, a, target).ToHashSet();
-        return s.Figures.Values.Where(v => v.Id != f.Id && area.Contains(v.Hex)).OrderBy(v => v.Id).ToList();
+        return s.Figures.Values.Where(v => v.Id != f.Id && v.Footprint.Any(area.Contains)).OrderBy(v => v.Id).ToList();
     }
 
     internal static (GameState, string?) Do(GameState s, UseSpecialAttack c, List<GameEvent> events)

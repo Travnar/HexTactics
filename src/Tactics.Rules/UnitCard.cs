@@ -17,6 +17,12 @@ public sealed record UnitCard(
     ImmutableArray<CardAbility> Abilities, string VisualId, int Points,
     bool Unique = false, string Kin = "", string Calling = "")
 {
+    /// <summary>Hexes each figure stands on: 1, or 2 for a large figure on a long base.</summary>
+    public int Size { get; init; } = 1;
+
+    /// <summary>Start-zone hexes the unit's figures need.</summary>
+    public int Hexes => FigureCount * Size;
+
     public bool Has(string abilityId) => Abilities.Any(a => a.Id == abilityId);
 
     /// <summary>The card's first ability with this id, or null.</summary>

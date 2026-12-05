@@ -35,14 +35,14 @@ public static class ArmyDrafter
                 var options = ids.Where(id =>
                 {
                     var c = cards[id];
-                    return cost + c.Points <= budget && figures + c.FigureCount <= zoneSize && !(c.Unique && pick.Contains(id));
+                    return cost + c.Points <= budget && figures + c.Hexes <= zoneSize && !(c.Unique && pick.Contains(id));
                 }).ToList();
                 if (options.Count == 0) break;
                 (int i, rng) = rng.NextInt(options.Count);
                 var card = cards[options[i]];
                 pick.Add(card.Id);
                 cost += card.Points;
-                figures += card.FigureCount;
+                figures += card.Hexes;
             }
             if (pick.Count == 0) continue;
             pick.Sort(StringComparer.Ordinal);
