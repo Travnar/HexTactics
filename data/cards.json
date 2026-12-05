@@ -14,7 +14,7 @@
   { "id": "gallows_kite", "name": "Gallows Kite", "faction": "Ironbound", "kind": "Hero", "figureCount": 1,
     "life": 4, "move": 5, "range": 1, "attack": 3, "defense": 2, "climb": 0,
     "abilityId": "flying", "abilityName": "Flying",
-    "abilityText": "Moves over height, water, figures and terrain pieces; every step costs 1 and it never falls. Struck only by enemies it takes off beside.", "points": 95 },
+    "abilityText": "Moves over height, water, figures and terrain pieces; every step costs 1 and it never falls. Struck only by enemies it takes off beside.", "points": 80 },
   { "id": "kesh_brokenchain", "name": "Kesh Brokenchain", "faction": "Unfettered", "kind": "Hero", "figureCount": 1,
     "life": 6, "move": 5, "range": 1, "attack": 4, "defense": 2, "climb": 2,
     "abilityId": "leap", "abilityName": "Leap",
