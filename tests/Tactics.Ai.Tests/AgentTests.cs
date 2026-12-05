@@ -165,6 +165,21 @@ public class AgentTests
     }
 
     [Fact]
+    public void Agent_PlacesAFeint_OnAUnitWithNoRealOrderWhenThereIsOne()
+    {
+        var s = TwoPlayer(2);
+        for (ulong seed = 1; seed <= 10; seed++)
+        {
+            var c = Assert.IsType<AssignOrders>(new GreedyAgent(seed).Decide(PlayerView.For(s, P(1)), P(1)));
+            Assert.NotNull(c.Feint);
+            Assert.Equal(P(1), s.Units[c.Feint!].Owner);
+            bool idleExists = s.Units.Values.Any(u => u.Owner == P(1) && !c.UnitIds.Contains(u.Id));
+            if (idleExists) Assert.DoesNotContain(c.Feint, c.UnitIds);
+            Assert.True(GameRules.Apply(s, c).Ok);
+        }
+    }
+
+    [Fact]
     [Trait("Category", "Slow")]
     public void Smoke_200SeededAiVsAiMatches_AllTerminate()
     {

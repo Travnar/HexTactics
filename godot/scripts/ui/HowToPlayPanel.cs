@@ -46,8 +46,10 @@ public partial class HowToPlayPanel : Control
             $"is still standing after round {Constants.MaxRounds}, the team with the most life left wins.\n\n" +
             H("Orders") +
             $"Each round begins with every player secretly placing {Constants.OrdersPerRound} numbered order markers " +
-            "(I, II and III) on their own units. A unit may hold more than one. Your opponent sees only that a marker exists, " +
-            "not where it sits, until it is revealed on its turn.\n\n" +
+            "(I, II and III) on their own units, and a Feint marker (F) as well. A unit may hold more than one. Once turns begin, " +
+            "everyone sees where the face-down markers sit (a ? on the roster for each) but not which is which, until each " +
+            "order is revealed on its turn. The Feint is never revealed and does nothing: it is there to keep the other side " +
+            "guessing which unit will move.\n\n" +
             H("Initiative") +
             $"Once orders are placed, every player rolls a d{Constants.InitiativeDieSides}; the highest goes first and ties roll again. " +
             "Turns then run Order I for every player in initiative order, then Order II, then Order III.\n\n" +

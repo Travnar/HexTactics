@@ -4,7 +4,11 @@ namespace Tactics.Rules;
 public abstract record Command(PlayerId Player);
 
 /// <summary>Secretly places Order markers I, II, III (index 0 = Order I). The same unit may appear more than once.</summary>
-public sealed record AssignOrders(PlayerId Player, IReadOnlyList<string> UnitIds) : Command(Player);
+/// <summary>
+/// Order markers I, II and III, in that order, on the player's units. <paramref name="Feint"/>, if given, is the unit under a
+/// fourth marker that is never revealed and does nothing: it only keeps opponents guessing.
+/// </summary>
+public sealed record AssignOrders(PlayerId Player, IReadOnlyList<string> UnitIds, string? Feint = null) : Command(Player);
 
 public sealed record MoveFigure(PlayerId Player, int FigureId, Hex Destination, bool UseLeap = false) : Command(Player);
 

@@ -38,7 +38,16 @@ public static class GameRules
             if (!s.Units.TryGetValue(id, out var u) || u.Owner != a.Player) return (s, $"'{id}' is not one of your units.");
             if (!s.LivingFigures(u).Any()) return (s, $"'{id}' has no figures left.");
         }
-        s = s with { Orders = s.Orders.SetItem(a.Player, a.UnitIds.ToImmutableArray()) };
+        if (a.Feint is { } feint)
+        {
+            if (!s.Units.TryGetValue(feint, out var fu) || fu.Owner != a.Player) return (s, $"The Feint must go on one of your units, not '{feint}'.");
+            if (!s.LivingFigures(fu).Any()) return (s, $"'{feint}' has no figures left to hold the Feint.");
+        }
+        s = s with
+        {
+            Orders = s.Orders.SetItem(a.Player, a.UnitIds.ToImmutableArray()),
+            Feints = a.Feint is { } f ? s.Feints.SetItem(a.Player, f) : s.Feints.Remove(a.Player),
+        };
         events.Add(new OrdersCommitted(a.Player));
 
         var living = s.Players.Where(p => !s.IsEliminated(p.Id)).Select(p => p.Id).ToList();
@@ -126,6 +135,7 @@ public static class GameRules
             Round = s.Round + 1,
             Phase = Phase.AssignOrders,
             Orders = ImmutableDictionary<PlayerId, ImmutableArray<string>>.Empty,
+            Feints = ImmutableDictionary<PlayerId, string>.Empty,
             Current = null,
             TurnIndex = 0,
             RevealedCount = s.Players.ToImmutableDictionary(p => p.Id, _ => 0),

@@ -47,6 +47,9 @@ public sealed record GameState(
     TeamId? WinningTeam,
     bool IsDraw)
 {
+    /// <summary>Each player's Feint marker this round (see <see cref="AssignOrders.Feint"/>), if they placed one.</summary>
+    public ImmutableDictionary<PlayerId, string> Feints { get; init; } = ImmutableDictionary<PlayerId, string>.Empty;
+
     public int PlayerCount => Players.Length;
 
     /// <summary>Turns this round: every player in <see cref="TurnOrder"/> takes one turn per Order marker.</summary>

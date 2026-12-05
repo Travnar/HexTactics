@@ -2,7 +2,10 @@ using Tactics.Rules;
 
 namespace Tactics.Ai;
 
-/// <summary>Chooses which units get Order markers I, II and III.</summary>
+/// <summary>
+/// Chooses which units get Order markers I, II and III, and where the Feint goes: on a unit with no real order when there
+/// is one, so the face-down markers suggest a unit that won't act, picked at random.
+/// </summary>
 public static class OrderPlanner
 {
     public const double ExposureWeight = 0.5;
@@ -36,6 +39,10 @@ public static class OrderPlanner
             ids.AddRange(new[] { scored[0].UnitId, scored[0].UnitId, scored[1].UnitId });
         else
             for (int k = 0; k < Constants.OrdersPerRound; k++) ids.Add(scored[k < scored.Count ? k : 0].UnitId);
-        return (new AssignOrders(me, ids.Take(Constants.OrdersPerRound).ToList()), rng);
+        ids = ids.Take(Constants.OrdersPerRound).ToList();
+        var idle = scored.Select(x => x.UnitId).Where(id => !ids.Contains(id)).OrderBy(id => id, StringComparer.Ordinal).ToList();
+        var pool = idle.Count > 0 ? idle : ids.Distinct().OrderBy(id => id, StringComparer.Ordinal).ToList();
+        (int pick, rng) = rng.NextInt(pool.Count);
+        return (new AssignOrders(me, ids, pool[pick]), rng);
     }
 }

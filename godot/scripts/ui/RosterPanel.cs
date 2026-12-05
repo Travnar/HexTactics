@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
 using System.Text;
 using Godot;
@@ -30,6 +31,12 @@ public partial class RosterPanel : PanelContainer
     // What the order numerals are drawn from: each player's visible orders (null entries are hidden or unplaced),
     // the turn order and the turn being played. Playback moves the turn on ahead of the settled state (ShowTurn).
     private readonly Dictionary<PlayerId, string?[]> _orders = new();
+    // The viewer's own Feint (shown as ×), and every other player's markers still face down (shown as ?, one per marker;
+    // where they sit is open to all once turns begin, which is which is not). Kept as each player's true orders, Feint and
+    // revealed count, so playback can turn markers up ahead of the settled state; only the counts are ever drawn.
+    private PlayerId _viewer;
+    private string? _ownFeint;
+    private readonly Dictionary<PlayerId, (ImmutableArray<string> Orders, string? Feint, int Revealed)> _hidden = new();
     private readonly List<(Unit Unit, RichTextLabel Marks)> _marks = new();
     private IReadOnlyList<PlayerId> _turnOrder = Array.Empty<PlayerId>();
     private bool _turns;
@@ -65,6 +72,8 @@ public partial class RosterPanel : PanelContainer
     {
         foreach (var child in _list.GetChildren()) { _list.RemoveChild(child); child.QueueFree(); }
         _orders.Clear();
+        _hidden.Clear();
+        _ownFeint = null;
         _marks.Clear();
         Visible = false;
     }
@@ -82,6 +91,9 @@ public partial class RosterPanel : PanelContainer
         _turns = state.Phase == Phase.Turns;
         _turnIndex = state.TurnIndex;
         _playing = state.Current is not null;
+        _viewer = viewer;
+        _ownFeint = state.Feints.GetValueOrDefault(viewer) ?? (draft is not null && draft.Count > Constants.OrdersPerRound ? draft[Constants.OrdersPerRound] : null);
+        if (_turns) KeepHidden(state);
         foreach (var slot in state.Players)
         {
             var p = slot.Id;
@@ -89,7 +101,7 @@ public partial class RosterPanel : PanelContainer
             if (view.Orders.TryGetValue(p, out var committed))
                 _orders[p] = committed.Select(id => id == PlayerView.Hidden ? null : id).ToArray();
             else if (p == viewer && draft is not null)
-                _orders[p] = draft.ToArray();
+                _orders[p] = draft.Take(Constants.OrdersPerRound).ToArray();
             foreach (var unit in state.Units.Values.Where(u => u.Owner == p).OrderBy(u => u.FigureIds.Min()))
                 _list.AddChild(Row(state, unit, own: p == viewer));
         }
@@ -97,8 +109,10 @@ public partial class RosterPanel : PanelContainer
     }
 
     /// <summary>Initiative was just rolled in playback: this round's turn order, nothing played yet.</summary>
-    public void ShowInitiative(IReadOnlyList<PlayerId> turnOrder)
+    public void ShowInitiative(IReadOnlyList<PlayerId> turnOrder, GameState state)
     {
+        KeepHidden(state);
+        foreach (var p in _hidden.Keys.ToList()) _hidden[p] = _hidden[p] with { Revealed = 0 };
         _turnOrder = turnOrder;
         _turns = true;
         _turnIndex = -1;
@@ -116,9 +130,19 @@ public partial class RosterPanel : PanelContainer
         if (!_turns || seat < 0) return;
         if (!_orders.TryGetValue(player, out var orders)) _orders[player] = orders = new string?[Constants.OrdersPerRound];
         if (orderIndex < orders.Length) orders[orderIndex] = unitId;
+        if (_hidden.TryGetValue(player, out var h)) _hidden[player] = h with { Revealed = Math.Max(h.Revealed, orderIndex + 1) };
         _turnIndex = orderIndex * _turnOrder.Count + seat;
         _playing = playing;
         RedrawOrders();
+    }
+
+    /// <summary>Takes every other player's orders and Feint this round from the true state (see <see cref="_hidden"/>).</summary>
+    private void KeepHidden(GameState state)
+    {
+        _hidden.Clear();
+        foreach (var (p, orders) in state.Orders)
+            if (p != _viewer)
+                _hidden[p] = (orders, state.Feints.GetValueOrDefault(p), state.RevealedCount.GetValueOrDefault(p));
     }
 
     private int IndexOf(PlayerId p)
@@ -225,8 +249,14 @@ public partial class RosterPanel : PanelContainer
     /// <summary>The numerals of the orders on this unit that may be shown: pending in gold, playing bold and underlined, played faded.</summary>
     private string Orders(Unit unit)
     {
-        if (!_orders.TryGetValue(unit.Owner, out var orders)) return "";
         var sb = new StringBuilder("[right]");
+        if (_turns && _hidden.TryGetValue(unit.Owner, out var hidden))
+        {
+            int down = hidden.Orders.Skip(hidden.Revealed).Count(id => id == unit.Id) + (hidden.Feint == unit.Id ? 1 : 0);
+            for (int i = 0; i < down; i++) sb.Append($"[color=#{Ui.Hex(UiTheme.TextColor)}]?[/color] ");
+        }
+        if (unit.Owner == _viewer && _ownFeint == unit.Id) sb.Append($"[color=#{Ui.Hex(UiTheme.DisabledTextColor)}]{Hud.FeintMark}[/color] ");
+        if (!_orders.TryGetValue(unit.Owner, out var orders)) return sb.Append("[/right]").ToString();
         int seat = IndexOf(unit.Owner);
         for (int k = 0; k < orders.Length; k++)
         {

@@ -1,10 +1,11 @@
 using System;
 using Godot;
+using Tactics.Rules;
 
 namespace Tactics.Game.UI;
 
 /// <summary>
-/// The order chips I, II and III. Pressing a chip raises <see cref="ChipPressed"/> (GameController picks it up in the
+/// The order chips I, II and III, and the Feint, which is never revealed. Pressing a chip raises <see cref="ChipPressed"/> (GameController picks it up in the
 /// <see cref="OrderDraft"/>); clicking one of your figures places it. <b>Confirm orders</b> is enabled once every chip is placed.
 /// </summary>
 public partial class OrderTray : Control
@@ -27,7 +28,8 @@ public partial class OrderTray : Control
         var title = Ui.Label("Assign your orders", 20);
         title.HorizontalAlignment = HorizontalAlignment.Center;
         box.AddChild(title);
-        var hint = Ui.Label("Pick an order, then click one of your figures. A unit can take more than one.", 14);
+        var hint = Ui.Label($"Pick an order, then click one of your figures. A unit can take more than one. The Feint is never revealed: put it where it keeps them guessing.", 14);
+        hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         hint.HorizontalAlignment = HorizontalAlignment.Center;
         box.AddChild(hint);
         _chipRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
@@ -57,6 +59,7 @@ public partial class OrderTray : Control
             {
                 int slot = i;
                 _chips[i] = Ui.Button("", () => ChipPressed?.Invoke(slot));
+                if (i >= Constants.OrdersPerRound) _chips[i].TooltipText = "The Feint: never revealed, it does nothing but keep your opponents guessing.";
                 _chips[i].CustomMinimumSize = new Vector2(130, 40);
                 _chipRow.AddChild(_chips[i]);
             }
@@ -72,11 +75,13 @@ public partial class OrderTray : Control
         for (int i = 0; i < _chips.Length; i++)
         {
             var placed = _draft[i];
-            _chips[i].Text = placed is { } p ? $"{Hud.Numeral(i)}: {UnitName(p.UnitId)}" : Hud.Numeral(i);
+            _chips[i].Text = placed is { } p ? $"{ChipName(i)}: {UnitName(p.UnitId)}" : ChipName(i);
             _chips[i].Modulate = _draft.Picked == i ? VisualCatalog.MarkerColor : Colors.White;
         }
         _confirm.Disabled = !_draft.Complete;
     }
+
+    private static string ChipName(int slot) => slot >= Constants.OrdersPerRound ? "Feint" : Hud.Numeral(slot);
 
     public void Close() => Visible = false;
 }

@@ -191,7 +191,9 @@ public partial class MatchScript : Node
             {
                 _hud.Orders.Close();
                 _markers.Draft = null;
-                _submit(new AssignOrders(_human, Enumerable.Repeat(unitId, Constants.OrdersPerRound).ToList()));
+                string feint = s.Units.Values.Where(u => u.Owner == _human && u.Id != unitId && s.LivingFigures(u).Any())
+                    .Select(u => u.Id).FirstOrDefault(unitId);
+                _submit(new AssignOrders(_human, Enumerable.Repeat(unitId, Constants.OrdersPerRound).ToList(), feint));
             }
             return false;
         }

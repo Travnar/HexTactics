@@ -204,6 +204,12 @@ public partial class Hud : CanvasLayer
 
     public static string Numeral(int index) => index switch { 0 => "I", 1 => "II", 2 => "III", _ => (index + 1).ToString() };
 
+    /// <summary>The Feint marker's face where room is short (over a figure, on the roster): never revealed, it stands for no order.</summary>
+    public const string FeintMark = "F";
+
+    /// <summary>An order tray slot's label: I, II and III, then the Feint.</summary>
+    public static string MarkerLabel(int slot) => slot >= Constants.OrdersPerRound ? FeintMark : Numeral(slot);
+
     public static string ShortName(GameState s, string unitId) =>
         s.Units.TryGetValue(unitId, out var u) ? s.Cards[u.CardId].Name.Split(' ')[^1] + CopySuffix(s, u) : unitId;
 

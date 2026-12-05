@@ -38,7 +38,7 @@ public sealed class OrderMarkers
     /// <summary>Opens the tray with nothing placed (or with this round's draft, if a submit was rejected).</summary>
     public void OpenOrderTray()
     {
-        Draft ??= new OrderDraft(Constants.OrdersPerRound);
+        Draft ??= new OrderDraft(Constants.OrdersPerRound + 1); // I, II, III and the Feint
         _hud.Dice.Dismiss();
         _hud.Orders.Open(Draft);
         _hud.SetMessage("Pick an order, then click one of your figures to give it that order.");
@@ -61,7 +61,8 @@ public sealed class OrderMarkers
     {
         // The tray hides itself before raising Confirmed.
         if (Draft is not { Complete: true } || State.Phase != Phase.AssignOrders || State.Orders.ContainsKey(_human)) return;
-        _submit(new AssignOrders(_human, Draft.UnitIds()));
+        var ids = Draft.UnitIds();
+        _submit(new AssignOrders(_human, ids.Take(Constants.OrdersPerRound).ToList(), ids[Constants.OrdersPerRound]));
     }
 
     /// <summary>A click on the board while the tray is open: your figure takes an order, any other just shows its card.</summary>
@@ -88,7 +89,7 @@ public sealed class OrderMarkers
     public void RefreshMarkers()
     {
         foreach (var (id, view) in _figures)
-            view.SetMarkers(Draft is null ? "" : string.Join(" · ", Draft.SlotsOnFigure(id).Select(Hud.Numeral)));
+            view.SetMarkers(Draft is null ? "" : string.Join(" · ", Draft.SlotsOnFigure(id).Select(Hud.MarkerLabel)));
     }
 
     /// <summary>Takes markers off as their orders play out, in step with the banners.</summary>

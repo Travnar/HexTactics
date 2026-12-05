@@ -506,7 +506,7 @@ public partial class GameController : Node
         {
             case InitiativeRolled i:
                 _hud.Turns.Build(i.TurnOrder, _naming.PlayerTag);
-                _hud.Roster.ShowInitiative(i.TurnOrder);
+                _hud.Roster.ShowInitiative(i.TurnOrder, State);
                 break;
             case TurnStarted t:
                 ShowActiveRings(t.UnitId);
