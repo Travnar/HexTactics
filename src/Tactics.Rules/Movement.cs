@@ -4,6 +4,13 @@ public static class Movement
 {
     public static int StepCost(int fromHeight, int toHeight) => 1 + Math.Max(0, toHeight - fromHeight);
 
+    /// <summary>
+    /// Fall dice for one step: one per level dropped beyond <see cref="Constants.SafeDrop"/>, at most
+    /// <see cref="Constants.MaxFallDice"/>; 0 for a gentle drop or a climb.
+    /// </summary>
+    public static int FallDice(int fromHeight, int toHeight) =>
+        Math.Clamp(fromHeight - toHeight - Constants.SafeDrop, 0, Constants.MaxFallDice);
+
     /// <summary>Whether the hex is lava: a figure that ends a move there, or is pulled there, is wounded.</summary>
     public static bool IsLava(GameState s, Hex h) => s.Board.TryGetTile(h, out var t) && t.Terrain == Terrain.Lava;
 
@@ -24,7 +31,8 @@ public static class Movement
 
     /// <summary>
     /// Every hex the figure can end its move on, mapped to the best path there (excluding the start hex).
-    /// "Best" means fewest disengage strikes, then fewest move points, then no Leap, with ties broken by lower (Q, R).
+    /// "Best" means fewest risk dice (disengage strikes plus fall dice), then fewest move points, then no Leap, with ties
+    /// broken by lower (Q, R).
     /// With <paramref name="useLeap"/>, at most one step on the path may ignore climb cost and the Climb limit.
     /// </summary>
     public static IReadOnlyDictionary<Hex, IReadOnlyList<Hex>> Reachable(GameState s, int figureId, bool useLeap)
@@ -54,7 +62,8 @@ public static class Movement
                 {
                     var to = node.Hex + dir;
                     if (!s.Board.TryGetTile(to, out var tile)) continue;
-                    int stepStrikes = countStrikes ? Disengage.StrikersForStep(s, f, node.Hex, to).Count : 0;
+                    int stepStrikes = (countStrikes ? Disengage.StrikersForStep(s, f, node.Hex, to).Count : 0)
+                        + FallDice(fromH, tile.Height);
                     if (CanStep(s, f, node.Hex, to, leapStep: false))
                         Relax(new Node(to, node.LeapUsed, c + StepCost(fromH, tile.Height)), node, stepStrikes);
                     if (useLeap && !node.LeapUsed && CanStep(s, f, node.Hex, to, leapStep: true))
@@ -102,7 +111,7 @@ public static class Movement
         if (!Reachable(s, figureId, useLeap).TryGetValue(destination, out var path)) return null;
         var f = s.Figures[figureId];
         bool ignores = Abilities.IgnoresDisengage(s.CardOf(f));
-        int cost = 0, steepest = 0;
+        int cost = 0, steepest = 0, fallDice = 0;
         var strikers = new List<int>();
         var at = f.Hex;
         foreach (var step in path)
@@ -111,10 +120,11 @@ public static class Movement
             cost += stepCost;
             steepest = Math.Max(steepest, stepCost - 1);
             if (!ignores) strikers.AddRange(Disengage.StrikersForStep(s, f, at, step));
+            fallDice += FallDice(s.HeightAt(at), s.HeightAt(step));
             at = step;
         }
         if (useLeap) cost -= steepest; // the one leap step ignores climb cost; it is always the steepest
-        return new MovePreview(figureId, destination, useLeap, path, cost, strikers, IsLava(s, destination));
+        return new MovePreview(figureId, destination, useLeap, path, cost, strikers, IsLava(s, destination), fallDice);
     }
 
     private static bool Better(Node a, int aStrikes, Node b, int bStrikes)
@@ -130,8 +140,9 @@ public static class Movement
 /// <summary>
 /// The outcome of a move before it is committed (see <see cref="Movement.Preview"/>). <see cref="EndsOnLava"/> means
 /// the figure takes <see cref="Constants.LavaWounds"/> on arrival, if it survives any disengage strikes.
+/// <see cref="FallDice"/> is the total fall dice rolled for hard landings along the path.
 /// </summary>
-public sealed record MovePreview(int FigureId, Hex Destination, bool UseLeap, IReadOnlyList<Hex> Path, int Cost, IReadOnlyList<int> Strikers, bool EndsOnLava);
+public sealed record MovePreview(int FigureId, Hex Destination, bool UseLeap, IReadOnlyList<Hex> Path, int Cost, IReadOnlyList<int> Strikers, bool EndsOnLava, int FallDice = 0);
 
 public static class Disengage
 {

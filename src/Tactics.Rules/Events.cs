@@ -22,6 +22,12 @@ public sealed record FigureWounded(int FigureId, int Wounds, int RemainingLife) 
 
 public sealed record FigureDestroyed(int FigureId) : GameEvent;
 
+/// <summary>
+/// The figure dropped <paramref name="Levels"/> levels in one step onto <paramref name="At"/> and landed hard: it rolled
+/// fall dice with no defense, and each hit is a wound (which follows as <see cref="FigureWounded"/>).
+/// </summary>
+public sealed record FigureFell(int FigureId, Hex At, int Levels, IReadOnlyList<DieFace> Faces, int Wounds) : GameEvent;
+
 public sealed record FigurePulled(int FigureId, Hex From, Hex To) : GameEvent;
 
 /// <summary>The figure was hurt by the ground it stands on (lava). The wound itself follows as <see cref="FigureWounded"/>.</summary>

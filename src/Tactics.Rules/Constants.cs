@@ -9,6 +9,10 @@ public static class Constants
     public const int DisengageDice = 1;
     /// <summary>Wounds a figure takes when it ends a move on lava or is pulled onto it.</summary>
     public const int LavaWounds = 1;
+    /// <summary>How many levels a figure can drop in one step and land safely. Each level beyond this rolls a fall die.</summary>
+    public const int SafeDrop = 2;
+    /// <summary>The most fall dice one hard landing rolls.</summary>
+    public const int MaxFallDice = 3;
     /// <summary>Defense dice a figure standing on ice loses.</summary>
     public const int IceDefensePenalty = 1;
     public const int InitiativeDieSides = 20;

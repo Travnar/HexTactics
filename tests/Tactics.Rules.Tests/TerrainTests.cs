@@ -162,6 +162,100 @@ public class TerrainTests
         Assert.DoesNotContain(Combat.DefenseModifiers(ice, ice.Figures[6], ice.Figures[1]), m => m.Kind == ModifierKind.Terrain);
     }
 
+    // ---------- falling ----------
+
+    /// <summary>Halveth alone (vs. a far-off Kesh), standing on a column of <paramref name="startHeight"/> in flat ground.</summary>
+    private static GameState OnColumn(int startHeight, ulong seed = 1, string unit = "warden_halveth", int figure = 1) =>
+        ActiveTurn(Game(Map(heights: (c, r) => (c, r) == (2, 5) ? startHeight : 0), seed), P(0), unit, "kesh_brokenchain")
+            .Only(figure, 6).Place(figure, 2, 5).Place(6, 13, 0);
+
+    [Theory]
+    [InlineData(3, 1)]
+    [InlineData(4, 2)]
+    [InlineData(5, 3)]
+    [InlineData(6, 3)] // capped
+    public void Fall_PastSafeDrop_RollsOneDiePerExtraLevel(int height, int dice)
+    {
+        Assert.Equal(dice, Movement.FallDice(height, 0));
+        var s = OnColumn(height);
+        var events = Do(ref s, new MoveFigure(P(0), 1, H(3, 5), false));
+        var fell = Assert.Single(events.OfType<FigureFell>());
+        Assert.Equal(1, fell.FigureId);
+        Assert.Equal(H(3, 5), fell.At);
+        Assert.Equal(height, fell.Levels);
+        Assert.Equal(dice, fell.Faces.Count);
+        Assert.Equal(Dice.Blades(fell.Faces), fell.Wounds);
+        Assert.Equal(fell.Wounds, s.Figures[1].Wounds);
+        Assert.Equal(H(3, 5), s.Figures[1].Hex);
+        Assert.IsType<FigureMoved>(events[0]); // the figure reaches the hex before it lands hard
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Fall_WithinSafeDrop_NoRoll(int height)
+    {
+        Assert.Equal(0, Movement.FallDice(height, 0));
+        var s = OnColumn(height);
+        var events = Do(ref s, new MoveFigure(P(0), 1, H(3, 5), false));
+        Assert.Empty(events.OfType<FigureFell>());
+        Assert.Equal(0, s.Figures[1].Wounds);
+    }
+
+    [Fact]
+    public void Fall_GoingUp_NeverFalls() => Assert.Equal(0, Movement.FallDice(0, 6));
+
+    [Fact]
+    public void Fall_KillsFigure_MoveStopsThere()
+    {
+        bool sawKill = false, sawSurvive = false;
+        for (ulong seed = 1; seed < 200 && !(sawKill && sawSurvive); seed++)
+        {
+            // a 1-life sentinel jumps off a height-6 column and keeps going to (5,5)
+            var s = OnColumn(6, seed, "gaol_sentinels", 3);
+            var events = Do(ref s, new MoveFigure(P(0), 3, H(5, 5), false));
+            var fell = events.OfType<FigureFell>().Single();
+            if (fell.Wounds > 0)
+            {
+                sawKill = true;
+                Assert.False(s.Figures.ContainsKey(3));
+                Assert.IsType<FigureMoved>(Assert.Single(events, e => e is FigureMoved));
+                Assert.Contains(events, e => e is FigureDestroyed);
+            }
+            else
+            {
+                sawSurvive = true;
+                Assert.Equal(H(5, 5), s.Figures[3].Hex);
+                Assert.Equal(2, events.OfType<FigureMoved>().Count()); // before and after the landing
+            }
+        }
+        Assert.True(sawKill && sawSurvive, "expected seeds with both a deadly and a safe landing");
+    }
+
+    [Fact]
+    public void Fall_Preview_CountsFallDice()
+    {
+        var s = OnColumn(6);
+        Assert.Equal(3, Movement.Preview(s, 1, H(3, 5), useLeap: false)!.FallDice);
+        Assert.Equal(0, Movement.Preview(OnColumn(2), 1, H(3, 5), useLeap: false)!.FallDice);
+    }
+
+    [Fact]
+    public void Fall_PathPrefersTheGentlerDescent()
+    {
+        // From a height-4 column, any destination two steps away can be reached through a height-2 ledge
+        // (two safe drops) instead of a straight jump (2 fall dice); the move takes the ledge.
+        var start = H(2, 5);
+        var dest = start.Neighbors().SelectMany(n => n.Neighbors()).First(h => h.DistanceTo(start) == 2
+            && h.Neighbors().Count(n => n.DistanceTo(start) == 1) == 2);
+        var ledge = dest.Neighbors().Where(n => n.DistanceTo(start) == 1).OrderBy(n => n.Q).ThenBy(n => n.R).Last();
+        var board = Map(heights: (c, r) => Hex.FromOffsetOddR(c, r) == start ? 4 : Hex.FromOffsetOddR(c, r) == ledge ? 2 : 0);
+        var s = ActiveTurn(Game(board), P(0), "warden_halveth", "kesh_brokenchain").Only(1, 6).Place(1, start).Place(6, 13, 0);
+        var preview = Movement.Preview(s, 1, dest, useLeap: false)!;
+        Assert.Equal(new[] { ledge, dest }, preview.Path);
+        Assert.Equal(0, preview.FallDice);
+    }
+
     // ---------- lava ----------
 
     [Fact]

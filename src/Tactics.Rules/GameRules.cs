@@ -207,6 +207,18 @@ public static class GameRules
             }
             s = s with { Figures = s.Figures.SetItem(fig.Id, s.Figures[fig.Id] with { Hex = step }) };
             segment.Add(step);
+            int fallDice = Movement.FallDice(s.HeightAt(at), s.HeightAt(step));
+            if (fallDice > 0)
+            {
+                events.Add(new FigureMoved(fig.Id, segment.ToList()));
+                segment.Clear();
+                var (faces, rng) = Dice.Roll(s.Rng, fallDice);
+                s = s with { Rng = rng };
+                int wounds = Dice.Blades(faces);
+                events.Add(new FigureFell(fig.Id, step, s.HeightAt(at) - s.HeightAt(step), faces, wounds));
+                s = ApplyWounds(s, fig.Id, wounds, events);
+                if (!s.Figures.ContainsKey(fig.Id) || s.Phase == Phase.GameOver) return (s, null);
+            }
             at = step;
         }
         if (segment.Count > 0) events.Add(new FigureMoved(fig.Id, segment));

@@ -66,6 +66,10 @@ public partial class HowToPlayPanel : Control
             H("Disengaging") +
             $"Moving a figure away from an enemy standing next to it gives that enemy a free disengage strike: {Constants.DisengageDice} " +
             "attack die with no defense roll. Some abilities let a figure slip away without one.\n\n" +
+            H("Falling") +
+            $"Climbing down is free, but a figure can only drop {Constants.SafeDrop} levels in one step and land safely. Each level " +
+            $"beyond that rolls a fall die (at most {Constants.MaxFallDice}) with no defense, and every hit is a wound. A moving figure " +
+            "takes the gentlest way down it can.\n\n" +
             H("Controls") +
             "Click a highlighted figure to choose it. Blue hexes are moves: click once to preview the path, again to move. " +
             "Red hexes are targets: click one to see the odds, then Roll. Right-drag orbits the camera, middle-drag or WASD pans, " +

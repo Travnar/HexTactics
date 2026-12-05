@@ -33,7 +33,7 @@ public static class ActivationPlanner
                 foreach (var (dest, path, useLeap) in options.OrderBy(o => o.Dest.Q).ThenBy(o => o.Dest.R))
                 {
                     var moved = Evaluation.WithFigureAt(view, f.Id, dest);
-                    double value = PositionValue(moved, moved.Figures[f.Id], me) - DisengageCost * DisengageCount(view, f, path)
+                    double value = PositionValue(moved, moved.Figures[f.Id], me) - DisengageCost * RiskDice(view, f, path)
                         - Evaluation.TerrainLoss(view, f, dest);
                     double gain = value - stay;
                     if (gain > bestGain)
@@ -72,14 +72,16 @@ public static class ActivationPlanner
         + HeightWeight * s.HeightAt(f.Hex)
         - ApproachWeight * Evaluation.DistanceToNearestEnemy(s, f.Hex, me);
 
-    private static int DisengageCount(GameState s, Figure f, IReadOnlyList<Hex> path)
+    /// <summary>Dice the move risks along its path: one per disengage strike, plus fall dice for hard landings.</summary>
+    private static int RiskDice(GameState s, Figure f, IReadOnlyList<Hex> path)
     {
-        if (Abilities.IgnoresDisengage(s.CardOf(f))) return 0;
+        bool strikes = !Abilities.IgnoresDisengage(s.CardOf(f));
         int n = 0;
         var at = f.Hex;
         foreach (var step in path)
         {
-            n += Disengage.StrikersForStep(s, f, at, step).Count;
+            if (strikes) n += Disengage.StrikersForStep(s, f, at, step).Count;
+            n += Movement.FallDice(s.HeightAt(at), s.HeightAt(step));
             at = step;
         }
         return n;

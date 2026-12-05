@@ -214,6 +214,18 @@ public partial class EventPlayer : Node
             case TerrainWounded t:
                 ShowBurn(t);
                 return;
+            case FigureFell fall:
+            {
+                var faller = FigureLookup(fall.FigureId);
+                Hud.Dice.Play($"{FigureName(fall.FigureId)} falls {fall.Levels} levels", fall.Faces, null, fall.Wounds,
+                    waitForDefenseClick: false,
+                    done: Guard(() =>
+                    {
+                        Hud.Log($"{FigureName(fall.FigureId)} lands hard after a {fall.Levels}-level drop: {fall.Wounds} wound(s).");
+                        ShowHit(faller, fall.Wounds);
+                    }));
+                return;
+            }
             case FigureWounded w:
                 ShowWound(w);
                 return;
