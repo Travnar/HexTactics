@@ -17,6 +17,15 @@ public class TwinShotTests
     }
 
     [Fact]
+    public void RealCard_Wrenna_TwinQuarrels()
+    {
+        var card = Cards["wrenna_twin_quarrels"];
+        Assert.Equal(Abilities.TwinShot, card.AbilityId);
+        Assert.Equal(UnitKind.Hero, card.Kind);
+        Assert.Equal(2, Abilities.AttacksPerActivation(card));
+    }
+
+    [Fact]
     public void AttacksPerActivation_TwoWithTwinQuarrels()
     {
         var orra = Cards["chainspeaker_orra"];

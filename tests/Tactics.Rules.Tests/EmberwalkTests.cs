@@ -21,6 +21,15 @@ public class EmberwalkTests
     }
 
     [Fact]
+    public void RealCard_CinderbornRaiders_Emberwalk()
+    {
+        var card = Cards["cinderborn_raiders"];
+        Assert.Equal(Abilities.Emberwalk, card.AbilityId);
+        Assert.Equal(UnitKind.Squad, card.Kind);
+        Assert.Equal("Unfettered", card.Faction);
+    }
+
+    [Fact]
     public void EndingAMoveOnLava_DoesNotBurn()
     {
         var s = WithAbility(Ready(LavaAt(4, 5), "warden_halveth"), "warden_halveth", Abilities.Emberwalk)
