@@ -25,11 +25,13 @@ public static class BoardWriter
         var heights = new List<string>();
         var terrain = new List<string>();
         var features = new List<string>();
+        var shrines = new List<string>();
         for (int r = 0; r < height; r++)
         {
             var hs = new StringBuilder(width);
             var ts = new StringBuilder(width);
             var fs = new StringBuilder(width);
+            var ss = new StringBuilder(width);
             for (int c = 0; c < width; c++)
             {
                 if (board.TryGetTile(Hex.FromOffsetOddR(c + minCol, r + minRow), out var tile))
@@ -37,17 +39,20 @@ public static class BoardWriter
                     hs.Append((char)('0' + tile.Height));
                     ts.Append(BoardLoader.TerrainLetter(tile.Terrain));
                     fs.Append(BoardLoader.FeatureLetter(tile.Feature));
+                    ss.Append(BoardLoader.ShrineLetter(tile.Shrine));
                 }
                 else
                 {
                     hs.Append('.');
                     ts.Append('.');
                     fs.Append('.');
+                    ss.Append('.');
                 }
             }
             heights.Add(hs.ToString());
             terrain.Add(ts.ToString());
             features.Add(fs.ToString());
+            shrines.Add(ss.ToString());
         }
 
         var sb = new StringBuilder();
@@ -60,6 +65,11 @@ public static class BoardWriter
         if (board.Tiles.Values.Any(t => t.Feature != Feature.None))
         {
             AppendRows(sb, "features", features);
+            sb.Append(",\n");
+        }
+        if (board.Tiles.Values.Any(t => t.Shrine != Shrine.None))
+        {
+            AppendRows(sb, "shrines", shrines);
             sb.Append(",\n");
         }
         sb.Append(" \"startZones\": [");

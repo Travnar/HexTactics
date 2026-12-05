@@ -122,7 +122,7 @@ public sealed class MovePreviewController
 
     private string MoveText(int figureId, MovePreview p, bool leapOnly)
     {
-        var text = $"Cost {p.Cost} of {State.CardOf(State.Figures[figureId]).Move}";
+        var text = $"Cost {p.Cost} of {Movement.MovePoints(State, State.Figures[figureId])}";
         foreach (var striker in p.Strikers) text += $" · disengage strike from {_figureName(striker)}";
         if (p.FallDice > 0) text += $" · hard landing: {p.FallDice} fall {(p.FallDice == 1 ? "die" : "dice")}";
         if (leapOnly) text += " · uses Leap";

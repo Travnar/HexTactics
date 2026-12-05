@@ -40,6 +40,24 @@ public static class VisualCatalog
     /// Its strength pulses between <see cref="LavaGlowMin"/> and <see cref="LavaGlowMax"/> (period in Pacing).
     /// </summary>
     public static readonly Color LavaEmission = new(1f, 0.36f, 0.06f);
+
+    /// <summary>A shrine's display name, for the log, the dice breakdown and How to play.</summary>
+    public static string ShrineName(Shrine shrine) => shrine switch
+    {
+        Shrine.Ember => "Ember Shrine",
+        Shrine.Iron => "Iron Shrine",
+        Shrine.Wind => "Wind Shrine",
+        _ => "",
+    };
+
+    /// <summary>The glow of a shrine's rune on its hex: ember orange, cold iron blue, pale wind green.</summary>
+    public static Color ShrineColor(Shrine shrine) => shrine switch
+    {
+        Shrine.Ember => new Color(1f, 0.42f, 0.12f),
+        Shrine.Iron => new Color(0.55f, 0.7f, 1f),
+        Shrine.Wind => new Color(0.55f, 1f, 0.7f),
+        _ => Colors.White,
+    };
     public const float LavaGlowMin = 0.75f;
     public const float LavaGlowMax = 1.35f;
     /// <summary>Ice roughness: glossy, so the sun glints off it.</summary>

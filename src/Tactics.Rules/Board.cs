@@ -5,7 +5,13 @@ public enum Terrain { Ground, Rock, Water, Lava, Ice }
 /// <summary>A piece standing on a hex and filling it: a tree, a boulder or a mountain peak.</summary>
 public enum Feature { None, Tree, Boulder, Mountain }
 
-public readonly record struct Tile(Hex Hex, int Height, Terrain Terrain, Feature Feature = Feature.None);
+/// <summary>
+/// A shrine set into a hex. The team with a figure standing on it holds it, and each shrine held gives every figure of
+/// that team <see cref="Constants.ShrineBonus"/>: Ember an attack die, Iron a defense die, Wind a move point.
+/// </summary>
+public enum Shrine { None, Ember, Iron, Wind }
+
+public readonly record struct Tile(Hex Hex, int Height, Terrain Terrain, Feature Feature = Feature.None, Shrine Shrine = Shrine.None);
 
 /// <summary>A player seat, 0-based. Any count from 2 to <see cref="Constants.MaxPlayers"/>.</summary>
 public readonly record struct PlayerId(int Index)

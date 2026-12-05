@@ -8,6 +8,8 @@ public static class ActivationPlanner
     public const double ThreatWeight = 0.6;
     public const double HeightWeight = 0.2;
     public const double ApproachWeight = 0.15;
+    /// <summary>Standing on a shrine: its die or move point helps every figure on the team, so it's worth about a die.</summary>
+    public const double ShrineWeight = 1.0;
     public const double DisengageCost = 0.5;
     public const double MinImprovement = 0.05;
 
@@ -70,7 +72,8 @@ public static class ActivationPlanner
         Evaluation.BestAttackFrom(s, f, me)
         - ThreatWeight * Evaluation.ThreatAt(s, f, me)
         + HeightWeight * s.HeightAt(f.Hex)
-        - ApproachWeight * Evaluation.DistanceToNearestEnemy(s, f.Hex, me);
+        - ApproachWeight * Evaluation.DistanceToNearestEnemy(s, f.Hex, me)
+        + (s.Board.TryGetTile(f.Hex, out var t) && t.Shrine != Shrine.None ? ShrineWeight : 0);
 
     /// <summary>Dice the move risks along its path: one per disengage strike, plus fall dice for hard landings.</summary>
     private static int RiskDice(GameState s, Figure f, IReadOnlyList<Hex> path)

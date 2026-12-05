@@ -15,6 +15,8 @@ public static class Constants
     public const int MaxFallDice = 3;
     /// <summary>Defense dice a figure standing on ice loses.</summary>
     public const int IceDefensePenalty = 1;
+    /// <summary>What each held shrine gives its team: an attack die (Ember), a defense die (Iron) or a move point (Wind).</summary>
+    public const int ShrineBonus = 1;
     public const int InitiativeDieSides = 20;
     public const int MinPlayers = 2;
     public const int MaxPlayers = 8;

@@ -67,6 +67,7 @@ public static class Abilities
         if (DragDownDestination(s, attacker, target) is not { } to) return s;
         events.Add(new FigurePulled(target.Id, target.Hex, to));
         s = s with { Figures = s.Figures.SetItem(target.Id, target with { Hex = to }) };
-        return GameRules.BurnIfOnLava(s, target.Id, events);
+        s = GameRules.BurnIfOnLava(s, target.Id, events);
+        return Shrines.ClaimIfOnShrine(s, target.Id, events);
     }
 }

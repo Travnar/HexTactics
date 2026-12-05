@@ -70,6 +70,10 @@ public partial class HowToPlayPanel : Control
             $"Climbing down is free, but a figure can only drop {Constants.SafeDrop} levels in one step and land safely. Each level " +
             $"beyond that rolls a fall die (at most {Constants.MaxFallDice}) with no defense, and every hit is a wound. A moving figure " +
             "takes the gentlest way down it can.\n\n" +
+            H("Shrines") +
+            "Some hexes hold a glowing shrine. While one of your figures stands on a shrine, your whole team holds it: " +
+            $"an Ember Shrine gives every attack {Constants.ShrineBonus} extra die, an Iron Shrine every defense {Constants.ShrineBonus} extra die, " +
+            $"and a Wind Shrine every figure {Constants.ShrineBonus} extra move point. Step off, or fall, and the shrine is free again.\n\n" +
             H("Controls") +
             "Click a highlighted figure to choose it. Blue hexes are moves: click once to preview the path, again to move. " +
             "Red hexes are targets: click one to see the odds, then Roll. Right-drag orbits the camera, middle-drag or WASD pans, " +

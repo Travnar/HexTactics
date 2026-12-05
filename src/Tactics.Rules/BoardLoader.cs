@@ -4,7 +4,8 @@ namespace Tactics.Rules;
 
 /// <summary>
 /// Loads a map from JSON. Rows are "odd-r" offset rows; "heights" holds digits 0-6 ('.' = hole),
-/// "terrain" holds G/R/W/L/I, the optional "features" holds ./T/B/M (none, tree, boulder, mountain),
+/// "terrain" holds G/R/W/L/I, the optional "features" holds ./T/B/M (none, tree, boulder, mountain), the optional
+/// "shrines" holds ./E/I/W (none, Ember, Iron, Wind),
 /// "startZones" is a list of zones, each a list of [col,row] pairs.
 /// </summary>
 public static class BoardLoader
@@ -17,6 +18,7 @@ public static class BoardLoader
         public List<string>? heights { get; set; }
         public List<string>? terrain { get; set; }
         public List<string>? features { get; set; }
+        public List<string>? shrines { get; set; }
         public List<List<int[]>>? startZones { get; set; }
     }
 
@@ -58,6 +60,24 @@ public static class BoardLoader
         _ => throw new ArgumentOutOfRangeException(nameof(f)),
     };
 
+    internal static Shrine? ShrineFromLetter(char c) => c switch
+    {
+        '.' => Shrine.None,
+        'E' => Shrine.Ember,
+        'I' => Shrine.Iron,
+        'W' => Shrine.Wind,
+        _ => null,
+    };
+
+    internal static char ShrineLetter(Shrine s) => s switch
+    {
+        Shrine.None => '.',
+        Shrine.Ember => 'E',
+        Shrine.Iron => 'I',
+        Shrine.Wind => 'W',
+        _ => throw new ArgumentOutOfRangeException(nameof(s)),
+    };
+
     public static Board FromJson(string json)
     {
         MapDto dto;
@@ -66,19 +86,24 @@ public static class BoardLoader
         var heights = dto.heights ?? throw new FormatException("Map has no heights.");
         var terrain = dto.terrain ?? throw new FormatException("Map has no terrain.");
         var features = dto.features;
+        var shrines = dto.shrines;
         if (heights.Count == 0 || heights.Count != terrain.Count)
             throw new FormatException("heights and terrain must have the same non-zero number of rows.");
         if (features != null && features.Count != heights.Count)
             throw new FormatException("features must have the same number of rows as heights.");
+        if (shrines != null && shrines.Count != heights.Count)
+            throw new FormatException("shrines must have the same number of rows as heights.");
         int width = heights[0].Length;
 
         var tiles = new Dictionary<Hex, Tile>();
         for (int row = 0; row < heights.Count; row++)
         {
-            if (heights[row] == null || terrain[row] == null || (features != null && features[row] == null))
+            if (heights[row] == null || terrain[row] == null || (features != null && features[row] == null)
+                || (shrines != null && shrines[row] == null))
                 throw new FormatException($"Row {row} is missing.");
             if (heights[row].Length != width || terrain[row].Length != width
-                || (features != null && features[row].Length != width))
+                || (features != null && features[row].Length != width)
+                || (shrines != null && shrines[row].Length != width))
                 throw new FormatException($"Row {row} has the wrong length.");
             for (int col = 0; col < width; col++)
             {
@@ -94,8 +119,14 @@ public static class BoardLoader
                     char fc = features[row][col];
                     f = FeatureFromLetter(fc) ?? throw new FormatException($"Bad feature '{fc}' at ({col},{row}).");
                 }
+                var sh = Shrine.None;
+                if (shrines != null)
+                {
+                    char sc = shrines[row][col];
+                    sh = ShrineFromLetter(sc) ?? throw new FormatException($"Bad shrine '{sc}' at ({col},{row}).");
+                }
                 var hex = Hex.FromOffsetOddR(col, row);
-                tiles[hex] = new Tile(hex, hc - '0', t, f);
+                tiles[hex] = new Tile(hex, hc - '0', t, f, sh);
             }
         }
 

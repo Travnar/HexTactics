@@ -2,6 +2,9 @@ namespace Tactics.Rules;
 
 public static class Movement
 {
+    /// <summary>The figure's move points this turn: its card's Move plus one per Wind shrine its team holds.</summary>
+    public static int MovePoints(GameState s, Figure f) => s.CardOf(f).Move + Shrines.Bonus(s, s.OwnerOf(f), Shrine.Wind);
+
     public static int StepCost(int fromHeight, int toHeight) => 1 + Math.Max(0, toHeight - fromHeight);
 
     /// <summary>
@@ -39,7 +42,7 @@ public static class Movement
     {
         var f = s.Figures[figureId];
         var card = s.CardOf(f);
-        int budget = card.Move;
+        int budget = MovePoints(s, f);
         bool countStrikes = !Abilities.IgnoresDisengage(card);
 
         // Labels are (hex, leap used, move points spent); each keeps the fewest strikes found and its predecessor.

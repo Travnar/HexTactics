@@ -28,6 +28,9 @@ public sealed record FigureDestroyed(int FigureId) : GameEvent;
 /// </summary>
 public sealed record FigureFell(int FigureId, Hex At, int Levels, IReadOnlyList<DieFace> Faces, int Wounds) : GameEvent;
 
+/// <summary>The figure arrived on a shrine, so its team holds it (see <see cref="Shrines"/>).</summary>
+public sealed record ShrineClaimed(int FigureId, Hex At, Shrine Shrine) : GameEvent;
+
 public sealed record FigurePulled(int FigureId, Hex From, Hex To) : GameEvent;
 
 /// <summary>The figure was hurt by the ground it stands on (lava). The wound itself follows as <see cref="FigureWounded"/>.</summary>

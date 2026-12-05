@@ -176,6 +176,9 @@ public partial class EventPlayer : Node
                 }
                 return;
             }
+            case ShrineClaimed c:
+                Hud.Log($"[color=#{VisualCatalog.ShrineColor(c.Shrine).ToHtml(false)}]{FigureName(c.FigureId)} holds the {VisualCatalog.ShrineName(c.Shrine)}.[/color]");
+                break;
             case FigurePulled p when FigureLookup(p.FigureId) is { } fig:
             {
                 Hud.Log($"{FigureName(p.FigureId)} is dragged down.");

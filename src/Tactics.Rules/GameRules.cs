@@ -222,7 +222,8 @@ public static class GameRules
             at = step;
         }
         if (segment.Count > 0) events.Add(new FigureMoved(fig.Id, segment));
-        return (BurnIfOnLava(s, fig.Id, events), null);
+        s = BurnIfOnLava(s, fig.Id, events);
+        return (Shrines.ClaimIfOnShrine(s, fig.Id, events), null);
     }
 
     /// <summary>

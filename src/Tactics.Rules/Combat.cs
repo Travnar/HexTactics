@@ -13,7 +13,7 @@ public static class Combat
         return distance <= card.Range && LineOfSight.Has(s, attacker.Hex, target.Hex);
     }
 
-    /// <summary>Where each attack die comes from: base, then higher ground, then the attacker's ability bonus.</summary>
+    /// <summary>Where each attack die comes from: base, then higher ground, then the attacker's ability bonus, then held Ember shrines.</summary>
     public static IReadOnlyList<DiceModifier> AttackModifiers(GameState s, Figure attacker, Figure target)
     {
         var card = s.CardOf(attacker);
@@ -21,6 +21,8 @@ public static class Combat
         if (s.HeightAt(attacker.Hex) > s.HeightAt(target.Hex)) mods.Add(new(ModifierKind.HigherGround, Constants.HeightBonusDice));
         int bonus = Abilities.AttackBonus(s, attacker, target);
         if (bonus > 0) mods.Add(new(ModifierKind.Ability, bonus, card.AbilityName));
+        int ember = Shrines.Bonus(s, s.OwnerOf(attacker), Shrine.Ember);
+        if (ember > 0) mods.Add(new(ModifierKind.Shrine, ember, Shrine: Shrine.Ember));
         return mods;
     }
 
@@ -35,6 +37,8 @@ public static class Combat
         if (s.HeightAt(defender.Hex) > s.HeightAt(attacker.Hex)) mods.Add(new(ModifierKind.HigherGround, Constants.HeightBonusDice));
         int bonus = Abilities.DefenseBonus(s, attacker, defender);
         if (bonus > 0) mods.Add(new(ModifierKind.Ability, bonus, card.AbilityName));
+        int iron = Shrines.Bonus(s, s.OwnerOf(defender), Shrine.Iron);
+        if (iron > 0) mods.Add(new(ModifierKind.Shrine, iron, Shrine: Shrine.Iron));
         int footing = FootingDefense(s, defender.Hex);
         if (footing != 0) mods.Add(new(ModifierKind.Terrain, footing));
         return mods;

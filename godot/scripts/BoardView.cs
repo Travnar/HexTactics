@@ -195,6 +195,8 @@ public partial class BoardView : Node3D
             column.AddChild(PickBody(tile.Hex, solid + piece.Height / 2f, piece.Radius, piece.Height, FeaturePickLayer));
         }
 
+        if (tile.Shrine != Shrine.None) column.AddChild(ShrineRune(tile.Shrine, solid));
+
         var highlight = new MeshInstance3D
         {
             Mesh = _highlightMesh,
@@ -333,6 +335,34 @@ public partial class BoardView : Node3D
         node.HasMeta(HexQMeta) ? new Hex(node.GetMeta(HexQMeta).AsInt32(), node.GetMeta(HexRMeta).AsInt32()) : null;
 
     /// <summary>A stable scrambled number per hex, for its tint jitter and its terrain piece's variation.</summary>
+    /// <summary>A shrine's mark on its hex top: a glowing ring around a dim rune disc, in the shrine's color.</summary>
+    private static Node3D ShrineRune(Shrine shrine, float top)
+    {
+        var color = VisualCatalog.ShrineColor(shrine);
+        var root = new Node3D { Name = "Shrine", Position = new Vector3(0, top + 0.012f, 0) };
+        root.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = HexSize * 0.5f, BottomRadius = HexSize * 0.5f, Height = 0.01f, RadialSegments = 32, Rings = 1 },
+            MaterialOverride = new StandardMaterial3D
+            {
+                AlbedoColor = color.Darkened(0.6f),
+                EmissionEnabled = true, Emission = color, EmissionEnergyMultiplier = 0.35f, Roughness = 0.6f,
+            },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
+        root.AddChild(new MeshInstance3D
+        {
+            Mesh = new TorusMesh { InnerRadius = HexSize * 0.52f, OuterRadius = HexSize * 0.62f, Rings = 32, RingSegments = 6 },
+            Scale = new Vector3(1f, 0.25f, 1f),
+            MaterialOverride = new StandardMaterial3D
+            {
+                AlbedoColor = color, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
+        return root;
+    }
+
     public static uint StableHash(Hex h)
     {
         unchecked
