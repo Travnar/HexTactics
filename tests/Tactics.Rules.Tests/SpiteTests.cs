@@ -10,14 +10,14 @@ public class SpiteTests
         var s = TwoPlayer(seed, Flat(14, 10));
         AllOrders(ref s, Three(unit0), Three("kesh_brokenchain"));
         EndUntilActive(ref s, P(0));
-        return s with { Cards = s.Cards.SetItem("kesh_brokenchain", s.Cards["kesh_brokenchain"] with { AbilityId = Abilities.Spite }) };
+        return s with { Cards = s.Cards.SetItem("kesh_brokenchain", s.Cards["kesh_brokenchain"].WithAbility(Abilities.Spite)) };
     }
 
     [Fact]
     public void RealCard_BrannocTheUnbowed_HasSpite()
     {
         var card = Cards["brannoc_unbowed"];
-        Assert.Equal(Abilities.Spite, card.AbilityId);
+        Assert.True(card.Has(Abilities.Spite));
         Assert.Equal("Unfettered", card.Faction);
     }
 

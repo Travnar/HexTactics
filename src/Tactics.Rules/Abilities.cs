@@ -1,6 +1,9 @@
 namespace Tactics.Rules;
 
-/// <summary>Unit abilities (spec section 7). All are passive or automatic except Leap, a flag on MoveFigure.</summary>
+/// <summary>
+/// Unit abilities. A card lists any number of them (<see cref="UnitCard.Abilities"/>); every rule here asks
+/// <see cref="UnitCard.Has"/>. All are passive or automatic except Leap, a flag on MoveFigure.
+/// </summary>
 public static class Abilities
 {
     public const string HoldFast = "hold_fast";
@@ -18,42 +21,51 @@ public static class Abilities
     public const string Undermine = "undermine";
 
     /// <summary>Undermine: higher ground gives a defender no extra die against this figure's attacks.</summary>
-    public static bool IgnoresHeightDefense(UnitCard attacker) => attacker.AbilityId == Undermine;
+    public static bool IgnoresHeightDefense(UnitCard attacker) => attacker.Has(Undermine);
 
-    public static int AttackBonus(GameState s, Figure attacker, Figure target)
+    /// <summary>The attacker's own ability dice against this target, one entry per ability that gives any, named as on its card.</summary>
+    public static IReadOnlyList<(string Name, int Dice)> AttackBonuses(GameState s, Figure attacker, Figure target)
     {
-        var card = s.CardOf(attacker);
-        if (card.AbilityId == Volley && s.Current is { } act && act.UnitId == attacker.UnitId
-            && act.AttackedTargets.Contains(target.Id) && !act.Attacked.Contains(attacker.Id))
-            return 1;
-        return 0;
+        var result = new List<(string, int)>();
+        foreach (var a in s.CardOf(attacker).Abilities)
+            if (a.Id == Volley && s.Current is { } act && act.UnitId == attacker.UnitId
+                && act.AttackedTargets.Contains(target.Id) && !act.Attacked.Contains(attacker.Id))
+                result.Add((a.Name, 1));
+        return result;
     }
 
-    public static int DefenseBonus(GameState s, Figure attacker, Figure defender)
+    /// <summary>The defender's own ability dice against this attacker, one entry per ability that gives any, named as on its card.</summary>
+    public static IReadOnlyList<(string Name, int Dice)> DefenseBonuses(GameState s, Figure attacker, Figure defender)
     {
-        var card = s.CardOf(defender);
-        switch (card.AbilityId)
+        var result = new List<(string, int)>();
+        foreach (var a in s.CardOf(defender).Abilities)
         {
-            case HoldFast:
+            int dice = a.Id switch
             {
-                var owner = s.OwnerOf(defender);
-                int h = s.HeightAt(defender.Hex);
-                var adjacentEnemies = s.Figures.Values
-                    .Where(e => e.Hex.DistanceTo(defender.Hex) == 1 && s.AreEnemies(s.OwnerOf(e), owner))
-                    .ToList();
-                return adjacentEnemies.Count > 0 && adjacentEnemies.All(e => s.HeightAt(e.Hex) < h) ? 1 : 0;
-            }
-            case ShieldWall:
-                return s.Figures.Values.Any(f => f.Id != defender.Id && f.UnitId == defender.UnitId && f.Hex.DistanceTo(defender.Hex) == 1) ? 1 : 0;
-            default:
-                return 0;
+                HoldFast => HoldsFast(s, defender) ? 1 : 0,
+                ShieldWall => s.Figures.Values.Any(f => f.Id != defender.Id && f.UnitId == defender.UnitId && f.Hex.DistanceTo(defender.Hex) == 1) ? 1 : 0,
+                _ => 0,
+            };
+            if (dice > 0) result.Add((a.Name, dice));
         }
+        return result;
     }
 
-    /// <summary>
-    /// The Gaol Bell: the living bellwarden nearest the defender (other than the defender itself) whose team is the
-    /// defender's and who stands within <see cref="Constants.AuraRange"/>, or null. One is enough; bells don't stack.
-    /// </summary>
+    public static int AttackBonus(GameState s, Figure attacker, Figure target) => AttackBonuses(s, attacker, target).Sum(b => b.Dice);
+
+    public static int DefenseBonus(GameState s, Figure attacker, Figure defender) => DefenseBonuses(s, attacker, defender).Sum(b => b.Dice);
+
+    /// <summary>Hold Fast: the defender stands higher than every enemy beside it (and has at least one).</summary>
+    private static bool HoldsFast(GameState s, Figure defender)
+    {
+        var owner = s.OwnerOf(defender);
+        int h = s.HeightAt(defender.Hex);
+        var adjacentEnemies = s.Figures.Values
+            .Where(e => e.Hex.DistanceTo(defender.Hex) == 1 && s.AreEnemies(s.OwnerOf(e), owner))
+            .ToList();
+        return adjacentEnemies.Count > 0 && adjacentEnemies.All(e => s.HeightAt(e.Hex) < h);
+    }
+
     /// <summary>
     /// Mend: when its unit's turn ends, each figure with Mend that made no attack this turn heals
     /// <see cref="Constants.MendHeal"/> wound from one friendly (same team) figure beside it, never itself: the most
@@ -66,7 +78,7 @@ public static class Abilities
         var healed = new HashSet<int>();
         foreach (var healer in s.LivingFigures(s.Units[act.UnitId]).OrderBy(f => f.Id))
         {
-            if (s.CardOf(healer).AbilityId != Mend || act.Attacked.Contains(healer.Id)) continue;
+            if (!s.CardOf(healer).Has(Mend) || act.Attacked.Contains(healer.Id)) continue;
             var owner = s.OwnerOf(healer);
             var patient = s.Figures.Values
                 .Where(f => f.Id != healer.Id && f.Wounds > 0 && !healed.Contains(f.Id) && f.Hex.DistanceTo(healer.Hex) == 1
@@ -80,11 +92,15 @@ public static class Abilities
         return result;
     }
 
+    /// <summary>
+    /// The Gaol Bell: the living bellwarden nearest the defender (other than the defender itself) whose team is the
+    /// defender's and who stands within <see cref="Constants.AuraRange"/>, or null. One is enough; bells don't stack.
+    /// </summary>
     public static Figure? BellFor(GameState s, Figure defender)
     {
         var owner = s.OwnerOf(defender);
         return s.Figures.Values
-            .Where(f => f.Id != defender.Id && s.CardOf(f).AbilityId == GaolBell && !s.AreEnemies(s.OwnerOf(f), owner))
+            .Where(f => f.Id != defender.Id && s.CardOf(f).Has(GaolBell) && !s.AreEnemies(s.OwnerOf(f), owner))
             .Where(f => f.Hex.DistanceTo(defender.Hex) <= Constants.AuraRange)
             .OrderBy(f => f.Hex.DistanceTo(defender.Hex)).ThenBy(f => f.Id)
             .FirstOrDefault();
@@ -95,14 +111,14 @@ public static class Abilities
     /// than the attack rolled hits, the attacker takes <see cref="Constants.SpiteWounds"/>.
     /// </summary>
     public static bool Provokes(GameState s, Figure attacker, Figure defender, IReadOnlyList<DieFace> attack, IReadOnlyList<DieFace> defense) =>
-        s.CardOf(defender).AbilityId == Spite && attacker.Hex.DistanceTo(defender.Hex) == 1 && Dice.Shields(defense) > Dice.Blades(attack);
+        s.CardOf(defender).Has(Spite) && attacker.Hex.DistanceTo(defender.Hex) == 1 && Dice.Shields(defense) > Dice.Blades(attack);
 
-    public static bool IgnoresDisengage(UnitCard c) => c.AbilityId == SlipAway;
+    public static bool IgnoresDisengage(UnitCard c) => c.Has(SlipAway);
 
-    public static bool HasLeap(UnitCard c) => c.AbilityId == Leap;
+    public static bool HasLeap(UnitCard c) => c.Has(Leap);
 
     /// <summary>How many attacks the figure may make in one activation: two with Twin Quarrels (at different targets), else one.</summary>
-    public static int AttacksPerActivation(UnitCard c) => c.AbilityId == TwinShot ? 2 : 1;
+    public static int AttacksPerActivation(UnitCard c) => c.Has(TwinShot) ? 2 : 1;
 
     /// <summary>Whether the figure has an attack left this activation.</summary>
     public static bool HasAttackLeft(Activation act, Figure attacker, UnitCard card) =>
@@ -114,13 +130,13 @@ public static class Abilities
         && !act.Shots.Contains((attacker.Id, target.Id));
 
     /// <summary>Emberwalk: lava never burns the figure, whether it ends a move there or is pulled there.</summary>
-    public static bool WalksOnEmbers(UnitCard c) => c.AbilityId == Emberwalk;
+    public static bool WalksOnEmbers(UnitCard c) => c.Has(Emberwalk);
 
     /// <summary>
     /// Flying: the figure moves over height, water, figures and terrain pieces; every step costs 1 and it never falls.
     /// It still can't end on a figure or a terrain piece, and only enemies beside where it takes off strike it.
     /// </summary>
-    public static bool Flies(UnitCard c) => c.AbilityId == Flying;
+    public static bool Flies(UnitCard c) => c.Has(Flying);
 
     /// <summary>
     /// Where Drag Down pulls the target: the open neighbor of the target's hex that is closest to the attacker
@@ -129,7 +145,7 @@ public static class Abilities
     public static Hex? DragDownDestination(GameState s, Figure attacker, Figure target)
     {
         var card = s.CardOf(attacker);
-        if (card.AbilityId != DragDown || card.Range <= 1) return null;
+        if (!card.Has(DragDown) || card.Range <= 1) return null;
         int now = target.Hex.DistanceTo(attacker.Hex);
         var best = target.Hex.Neighbors()
             .Where(n => s.Board.TryGetTile(n, out var t) && t.Feature == Feature.None && s.FigureAt(n) is null && n.DistanceTo(attacker.Hex) < now)

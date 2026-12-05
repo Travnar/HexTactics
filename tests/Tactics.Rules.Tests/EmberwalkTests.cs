@@ -10,7 +10,7 @@ public class EmberwalkTests
     private static Board LavaAt(int col, int row) => Flat(14, 10, terrainAt: (c, r) => (c, r) == (col, row) ? Terrain.Lava : Terrain.Ground);
 
     private static GameState WithAbility(GameState s, string cardId, string ability) =>
-        s with { Cards = s.Cards.SetItem(cardId, s.Cards[cardId] with { AbilityId = ability }) };
+        s with { Cards = s.Cards.SetItem(cardId, s.Cards[cardId].WithAbility(ability)) };
 
     private static GameState Ready(Board board, string unit0, ulong seed = 1)
     {
@@ -24,7 +24,7 @@ public class EmberwalkTests
     public void RealCard_CinderbornRaiders_Emberwalk()
     {
         var card = Cards["cinderborn_raiders"];
-        Assert.Equal(Abilities.Emberwalk, card.AbilityId);
+        Assert.True(card.Has(Abilities.Emberwalk));
         Assert.Equal(UnitKind.Squad, card.Kind);
         Assert.Equal("Unfettered", card.Faction);
     }

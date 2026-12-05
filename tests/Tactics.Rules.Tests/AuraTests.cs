@@ -6,7 +6,7 @@ public class AuraTests
 {
     // 1 Halveth, 2 Orra, 3-5 Sentinels | 6 Kesh, 7 Vell, 8-10 Skirmishers. Orra is given the Gaol Bell for these tests.
     private static GameState WithBell(GameState s) =>
-        s with { Cards = s.Cards.SetItem("chainspeaker_orra", s.Cards["chainspeaker_orra"] with { AbilityId = Abilities.GaolBell, AbilityName = "Gaol Bell" }) };
+        s with { Cards = s.Cards.SetItem("chainspeaker_orra", s.Cards["chainspeaker_orra"].WithAbility(Abilities.GaolBell, "Gaol Bell")) };
 
     private static GameState Game() => WithBell(TwoPlayer(1, Flat(14, 10)));
 
@@ -17,7 +17,7 @@ public class AuraTests
     public void RealCard_BellwardenMaud_RingsTheBell()
     {
         var card = Cards["bellwarden_maud"];
-        Assert.Equal(Abilities.GaolBell, card.AbilityId);
+        Assert.True(card.Has(Abilities.GaolBell));
         Assert.Equal("Ironbound", card.Faction);
     }
 
@@ -84,7 +84,7 @@ public class AuraTests
     {
         // Halveth also rings a bell; Sentinel 3 stands within two of both
         var s = Game();
-        s = s with { Cards = s.Cards.SetItem("warden_halveth", s.Cards["warden_halveth"] with { AbilityId = Abilities.GaolBell, AbilityName = "Gaol Bell" }) };
+        s = s with { Cards = s.Cards.SetItem("warden_halveth", s.Cards["warden_halveth"].WithAbility(Abilities.GaolBell, "Gaol Bell")) };
         s = s.Only(1, 2, 3, 6).Place(2, 3, 5).Place(1, 5, 5).Place(3, 4, 5).Place(6, 4, 6);
         Assert.Equal(Constants.AuraBonus, Combat.DefenseModifiers(s, s.Figures[6], s.Figures[3]).Where(m => m.AbilityName == "Gaol Bell").Sum(m => m.Dice));
     }

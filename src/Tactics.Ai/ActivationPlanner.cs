@@ -78,12 +78,12 @@ public static class ActivationPlanner
         + HeightWeight * s.HeightAt(f.Hex)
         - ApproachWeight * Evaluation.DistanceToNearestEnemy(s, f.Hex, me)
         + (s.Board.TryGetTile(f.Hex, out var t) && t.Shrine != Shrine.None ? ShrineWeight : 0)
-        + (s.CardOf(f).AbilityId == Abilities.GaolBell ? BellWeight * BellReach(s, f) : 0)
+        + (s.CardOf(f).Has(Abilities.GaolBell) ? BellWeight * BellReach(s, f) : 0)
         + MendValue(s, f);
 
     /// <summary>What a figure with Mend would heal where it stands: <see cref="MendWeight"/> if a friend beside it is wounded.</summary>
     private static double MendValue(GameState s, Figure f) =>
-        s.CardOf(f).AbilityId == Abilities.Mend
+        s.CardOf(f).Has(Abilities.Mend)
         && s.Figures.Values.Any(o => o.Id != f.Id && o.Wounds > 0 && o.Hex.DistanceTo(f.Hex) == 1 && !s.AreEnemies(s.OwnerOf(o), s.OwnerOf(f)))
             ? MendWeight : 0;
 

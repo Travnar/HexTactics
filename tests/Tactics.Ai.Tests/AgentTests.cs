@@ -296,7 +296,7 @@ public class AgentTests
         var s = TwoPlayer(1, Flat(14, 10));
         AllOrders(ref s, Three("chainspeaker_orra"), Three("kesh_brokenchain"));
         EndUntilActive(ref s, P(0));
-        s = s with { Cards = s.Cards.SetItem("chainspeaker_orra", s.Cards["chainspeaker_orra"] with { AbilityId = Abilities.Mend }) };
+        s = s with { Cards = s.Cards.SetItem("chainspeaker_orra", s.Cards["chainspeaker_orra"].WithAbility(Abilities.Mend)) };
         s = s.Only(1, 2, 6).Place(2, 4, 5).Place(1, 4, 6).Place(6, 8, 5);
         s = s with { Current = s.Current! with { Moved = ImmutableHashSet.Create(2) } };
         var unhurt = new GreedyAgent(1).Decide(PlayerView.For(s, P(0)), P(0));
@@ -315,7 +315,7 @@ public class AgentTests
         var s = TwoPlayer(1, new Board("Tree wall", tiles, flat.StartZones));
         AllOrders(ref s, Three("warden_halveth"), Three("kesh_brokenchain"));
         EndUntilActive(ref s, P(0));
-        s = s with { Cards = s.Cards.SetItem("warden_halveth", s.Cards["warden_halveth"] with { AbilityId = Abilities.Flying }) };
+        s = s with { Cards = s.Cards.SetItem("warden_halveth", s.Cards["warden_halveth"].WithAbility(Abilities.Flying)) };
         s = s.Only(1, 6).Place(1, 2, 5).Place(6, 6, 5);
         var move = Assert.IsType<MoveFigure>(new GreedyAgent(1).Decide(PlayerView.For(s, P(0)), P(0)));
         Assert.Equal(1, move.Destination.DistanceTo(Hex.FromOffsetOddR(6, 5)));

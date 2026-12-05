@@ -10,7 +10,7 @@ public class SetupTests
         Assert.Equal(13, c.Count);
         var kesh = c["kesh_brokenchain"];
         Assert.Equal((6, 5, 1, 4, 2, 2), (kesh.Life, kesh.Move, kesh.Range, kesh.Attack, kesh.Defense, kesh.Climb));
-        Assert.Equal("leap", kesh.AbilityId);
+        Assert.True(kesh.Has("leap"));
         var sk = c["ashmark_skirmishers"];
         Assert.Equal(UnitKind.Squad, sk.Kind);
         Assert.Equal(3, sk.FigureCount);

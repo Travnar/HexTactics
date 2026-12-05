@@ -15,7 +15,7 @@ internal static class Evaluation
         int atk = Combat.AttackDice(s, attacker, target), def = Combat.DefenseDice(s, attacker, target);
         var (e, kill) = Odds.Against(atk, def, RemainingLife(s, target));
         double score = e + KillBonus * kill;
-        if (s.CardOf(target).AbilityId == Abilities.Spite && attacker.Hex.DistanceTo(target.Hex) == 1)
+        if (s.CardOf(target).Has(Abilities.Spite) && attacker.Hex.DistanceTo(target.Hex) == 1)
         {
             // Spite: the attacker may be wounded back, and destroyed if that's its last life
             double p = Odds.MoreBlocksThanHits(atk, def);

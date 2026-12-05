@@ -223,7 +223,7 @@ public partial class DraftPanel : VBoxContainer
         text.Text =
             $"[b][color=#{color}]{card.Name}[/color][/b]  [i]{card.Faction} {kind}[/i]  ·  [b]{card.Points} points[/b]\n" +
             $"Life {card.Life} · Move {card.Move} · Range {card.Range} · Attack {card.Attack} · Defense {card.Defense}\n" +
-            $"[b]{card.AbilityName}:[/b] {card.AbilityText}";
+            UnitCardPanel.AbilityLines(card);
 
         var id = card.Id;
         var toggle = Ui.Button("Add", () => { if (!_picked.Remove(id)) _picked.Add(id); Refresh(); });

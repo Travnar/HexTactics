@@ -10,7 +10,7 @@ public class MendTests
         var s = TwoPlayer(seed, Flat(14, 10));
         AllOrders(ref s, Three("chainspeaker_orra"), Three("kesh_brokenchain"));
         EndUntilActive(ref s, P(0));
-        return s with { Cards = s.Cards.SetItem("chainspeaker_orra", s.Cards["chainspeaker_orra"] with { AbilityId = Abilities.Mend }) };
+        return s with { Cards = s.Cards.SetItem("chainspeaker_orra", s.Cards["chainspeaker_orra"].WithAbility(Abilities.Mend)) };
     }
 
     private static GameState Hurt(GameState s, int figureId, int wounds) =>
@@ -20,7 +20,7 @@ public class MendTests
     public void RealCard_SisterCorve_Mends()
     {
         var card = Cards["sister_corve"];
-        Assert.Equal(Abilities.Mend, card.AbilityId);
+        Assert.True(card.Has(Abilities.Mend));
         Assert.Equal(UnitKind.Hero, card.Kind);
         Assert.Equal("Ironbound", card.Faction);
     }
@@ -94,7 +94,7 @@ public class MendTests
         var s = GameSetup.Create(Flat(14, 10, zones: 3), Cards, Armies, slots, 1);
         AllOrders(ref s, Three("chainspeaker_orra"), Three("kesh_brokenchain"), Three("kesh_brokenchain"));
         EndUntilActive(ref s, P(0));
-        s = s with { Cards = s.Cards.SetItem("chainspeaker_orra", s.Cards["chainspeaker_orra"] with { AbilityId = Abilities.Mend }) };
+        s = s with { Cards = s.Cards.SetItem("chainspeaker_orra", s.Cards["chainspeaker_orra"].WithAbility(Abilities.Mend)) };
         var ally = s.LivingFigures(P(2)).First();
         s = Hurt(s.Place(2, 4, 5).Place(ally.Id, 5, 5), ally.Id, 1);
         var events = Do(ref s, new EndActivation(P(0)));

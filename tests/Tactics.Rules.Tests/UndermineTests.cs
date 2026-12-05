@@ -7,14 +7,14 @@ public class UndermineTests
     private static GameState Game(string unit = "warden_halveth")
     {
         var s = TwoPlayer(1, Flat(14, 10, heightAt: (c, _) => c == 5 ? 1 : 0));
-        return s with { Cards = s.Cards.SetItem(unit, s.Cards[unit] with { AbilityId = Abilities.Undermine, AbilityName = "Undermine" }) };
+        return s with { Cards = s.Cards.SetItem(unit, s.Cards[unit].WithAbility(Abilities.Undermine, "Undermine")) };
     }
 
     [Fact]
     public void RealCard_RampartHammers_Undermine()
     {
         var card = Cards["rampart_hammers"];
-        Assert.Equal(Abilities.Undermine, card.AbilityId);
+        Assert.True(card.Has(Abilities.Undermine));
         Assert.Equal(UnitKind.Squad, card.Kind);
         Assert.Equal("Ironbound", card.Faction);
     }
@@ -48,7 +48,7 @@ public class UndermineTests
     {
         // Kesh up high on ice-free ground, beside a bellwarden teammate: the bell die stays, only the height die goes.
         var s = Game();
-        s = s with { Cards = s.Cards.SetItem("vell_thornwise", s.Cards["vell_thornwise"] with { AbilityId = Abilities.GaolBell, AbilityName = "Gaol Bell" }) };
+        s = s with { Cards = s.Cards.SetItem("vell_thornwise", s.Cards["vell_thornwise"].WithAbility(Abilities.GaolBell, "Gaol Bell")) };
         s = s.Place(1, 4, 5).Place(6, 5, 5).Place(7, 5, 4);
         var mods = Combat.DefenseModifiers(s, s.Figures[1], s.Figures[6]);
         Assert.DoesNotContain(mods, m => m.Kind == ModifierKind.HigherGround);

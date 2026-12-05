@@ -8,7 +8,7 @@ public class FlyingTests
     private static Hex H(int c, int r) => Hex.FromOffsetOddR(c, r);
 
     private static GameState WithFlyingHalveth(GameState s) =>
-        s with { Cards = s.Cards.SetItem("warden_halveth", s.Cards["warden_halveth"] with { AbilityId = Abilities.Flying, Climb = 0 }) };
+        s with { Cards = s.Cards.SetItem("warden_halveth", s.Cards["warden_halveth"].WithAbility(Abilities.Flying) with { Climb = 0 }) };
 
     private static GameState Ready(Board board, ulong seed = 1)
     {
@@ -22,7 +22,7 @@ public class FlyingTests
     public void RealCard_GallowsKite_Flies()
     {
         var card = Cards["gallows_kite"];
-        Assert.Equal(Abilities.Flying, card.AbilityId);
+        Assert.True(card.Has(Abilities.Flying));
         Assert.True(Abilities.Flies(card));
         Assert.False(Abilities.Flies(Cards["warden_halveth"]));
     }

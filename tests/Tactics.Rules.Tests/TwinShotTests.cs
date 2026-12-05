@@ -10,7 +10,7 @@ public class TwinShotTests
         var s = TwoPlayer(1, Flat(14, 10));
         AllOrders(ref s, Three("chainspeaker_orra"), Three("kesh_brokenchain"));
         EndUntilActive(ref s, P(0));
-        s = s with { Cards = s.Cards.SetItem("chainspeaker_orra", s.Cards["chainspeaker_orra"] with { AbilityId = ability }) };
+        s = s with { Cards = s.Cards.SetItem("chainspeaker_orra", s.Cards["chainspeaker_orra"].WithAbility(ability)) };
         // Kesh and Vell both in range, with plenty of life so the first shot can't end the game
         s = withSkirmisher ? s.Only(2, 6, 7, 8).Place(8, 4, 2) : s.Only(2, 6, 7);
         return s.Place(2, 2, 5).Place(6, 5, 5).Place(7, 5, 3);
@@ -20,7 +20,7 @@ public class TwinShotTests
     public void RealCard_Wrenna_TwinQuarrels()
     {
         var card = Cards["wrenna_twin_quarrels"];
-        Assert.Equal(Abilities.TwinShot, card.AbilityId);
+        Assert.True(card.Has(Abilities.TwinShot));
         Assert.Equal(UnitKind.Hero, card.Kind);
         Assert.Equal(2, Abilities.AttacksPerActivation(card));
     }
@@ -30,7 +30,7 @@ public class TwinShotTests
     {
         var orra = Cards["chainspeaker_orra"];
         Assert.Equal(1, Abilities.AttacksPerActivation(orra));
-        Assert.Equal(2, Abilities.AttacksPerActivation(orra with { AbilityId = Abilities.TwinShot }));
+        Assert.Equal(2, Abilities.AttacksPerActivation(orra.WithAbility(Abilities.TwinShot)));
     }
 
     [Fact]

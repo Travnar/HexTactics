@@ -19,8 +19,7 @@ public static class Combat
         var card = s.CardOf(attacker);
         var mods = new List<DiceModifier> { new(ModifierKind.Base, card.Attack) };
         if (s.HeightAt(attacker.Hex) > s.HeightAt(target.Hex)) mods.Add(new(ModifierKind.HigherGround, Constants.HeightBonusDice));
-        int bonus = Abilities.AttackBonus(s, attacker, target);
-        if (bonus > 0) mods.Add(new(ModifierKind.Ability, bonus, card.AbilityName));
+        foreach (var (name, dice) in Abilities.AttackBonuses(s, attacker, target)) mods.Add(new(ModifierKind.Ability, dice, name));
         int ember = Shrines.Bonus(s, s.OwnerOf(attacker), Shrine.Ember);
         if (ember > 0) mods.Add(new(ModifierKind.Shrine, ember, Shrine: Shrine.Ember));
         return mods;
@@ -36,9 +35,8 @@ public static class Combat
         var mods = new List<DiceModifier> { new(ModifierKind.Base, card.Defense) };
         if (s.HeightAt(defender.Hex) > s.HeightAt(attacker.Hex) && !Abilities.IgnoresHeightDefense(s.CardOf(attacker)))
             mods.Add(new(ModifierKind.HigherGround, Constants.HeightBonusDice));
-        int bonus = Abilities.DefenseBonus(s, attacker, defender);
-        if (bonus > 0) mods.Add(new(ModifierKind.Ability, bonus, card.AbilityName));
-        if (Abilities.BellFor(s, defender) is { } bell) mods.Add(new(ModifierKind.Ability, Constants.AuraBonus, s.CardOf(bell).AbilityName));
+        foreach (var (name, dice) in Abilities.DefenseBonuses(s, attacker, defender)) mods.Add(new(ModifierKind.Ability, dice, name));
+        if (Abilities.BellFor(s, defender) is { } bell) mods.Add(new(ModifierKind.Ability, Constants.AuraBonus, s.CardOf(bell).Get(Abilities.GaolBell)!.Name));
         int iron = Shrines.Bonus(s, s.OwnerOf(defender), Shrine.Iron);
         if (iron > 0) mods.Add(new(ModifierKind.Shrine, iron, Shrine: Shrine.Iron));
         int footing = FootingDefense(s, defender.Hex);

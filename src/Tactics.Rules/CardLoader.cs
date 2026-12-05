@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -14,7 +16,9 @@ public static class CardLoader
     private sealed record CardDto(
         string Id, string Name, string Faction, UnitKind Kind, int FigureCount,
         int Life, int Move, int Range, int Attack, int Defense, int Climb,
-        string AbilityId, string? AbilityName, string AbilityText, string? VisualId, int Points);
+        List<AbilityDto>? Abilities, string? VisualId, int Points);
+
+    private sealed record AbilityDto(string Id, string? Name, string? Text, Dictionary<string, JsonElement>? Settings);
 
     public static IReadOnlyDictionary<string, UnitCard> FromJson(string json)
     {
@@ -26,10 +30,27 @@ public static class CardLoader
                 throw new FormatException($"Card '{d.Id}' has invalid stats.");
             if (d.Points < 1)
                 throw new FormatException($"Card '{d.Id}' must cost at least 1 point.");
+            var abilities = (d.Abilities ?? new List<AbilityDto>()).Select(a => ToAbility(d.Id, a)).ToImmutableArray();
+            foreach (var a in abilities) AbilityRegistry.Check(d.Id, a);
             result.Add(d.Id, new UnitCard(d.Id, d.Name, d.Faction, d.Kind, d.FigureCount, d.Life, d.Move, d.Range,
-                d.Attack, d.Defense, d.Climb, d.AbilityId, d.AbilityName ?? d.AbilityId, d.AbilityText, d.VisualId ?? d.Id, d.Points));
+                d.Attack, d.Defense, d.Climb, abilities, d.VisualId ?? d.Id, d.Points));
         }
         return result;
+    }
+
+    private static CardAbility ToAbility(string cardId, AbilityDto a)
+    {
+        if (string.IsNullOrWhiteSpace(a.Id)) throw new FormatException($"Card '{cardId}' has an ability with no id.");
+        var settings = ImmutableDictionary.CreateBuilder<string, string>();
+        foreach (var (key, value) in a.Settings ?? new Dictionary<string, JsonElement>())
+            settings[key] = value.ValueKind switch
+            {
+                JsonValueKind.Number => value.GetRawText(),
+                JsonValueKind.String => value.GetString()!,
+                JsonValueKind.True or JsonValueKind.False => value.GetRawText(),
+                _ => throw new FormatException($"Card '{cardId}', ability '{a.Id}': setting '{key}' must be a number, word or true/false."),
+            };
+        return new CardAbility(a.Id, a.Name ?? a.Id, a.Text ?? "", new AbilitySettings(settings.ToImmutable()));
     }
 }
 

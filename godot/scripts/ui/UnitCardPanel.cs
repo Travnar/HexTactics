@@ -30,7 +30,11 @@ public partial class UnitCardPanel : Control
             $"Life {life}\n" +
             $"Move {card.Move}   Range {card.Range}   Climb {card.Climb}\n" +
             $"Attack {card.Attack}   Defense {card.Defense}\n" +
-            $"[b]{card.AbilityName}:[/b] {card.AbilityText}";
+            AbilityLines(card);
         Visible = true;
     }
+
+    /// <summary>The card's abilities as BBCode, one "[b]Name:[/b] text" line each, or "No abilities." for a plain card.</summary>
+    public static string AbilityLines(UnitCard card) =>
+        card.Abilities.Length == 0 ? "[i]No abilities.[/i]" : string.Join("\n", card.Abilities.Select(a => $"[b]{a.Name}:[/b] {a.Text}"));
 }
