@@ -39,7 +39,7 @@ public static class BoardWriter
                     hs.Append((char)('0' + tile.Height));
                     ts.Append(BoardLoader.TerrainLetter(tile.Terrain));
                     fs.Append(BoardLoader.FeatureLetter(tile.Feature));
-                    ss.Append(BoardLoader.ShrineLetter(tile.Shrine));
+                    ss.Append(tile.Coffer ? BoardLoader.CofferLetter : BoardLoader.ShrineLetter(tile.Shrine));
                 }
                 else
                 {
@@ -67,7 +67,7 @@ public static class BoardWriter
             AppendRows(sb, "features", features);
             sb.Append(",\n");
         }
-        if (board.Tiles.Values.Any(t => t.Shrine != Shrine.None))
+        if (board.Tiles.Values.Any(t => t.Shrine != Shrine.None || t.Coffer))
         {
             AppendRows(sb, "shrines", shrines);
             sb.Append(",\n");

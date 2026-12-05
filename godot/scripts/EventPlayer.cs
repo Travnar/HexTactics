@@ -19,6 +19,8 @@ public partial class EventPlayer : Node
     public event Action? Drained;
 
     public BoardView Board { get; set; } = null!;
+    /// <summary>The rules board now, to rebuild a hex whose tile changed (a coffer opened).</summary>
+    public Func<Board> RulesBoard { get; set; } = () => null!;
     public Hud Hud { get; set; } = null!;
     public Func<int, FigureView?> FigureLookup { get; set; } = _ => null;
     /// <summary>Every figure on the board, for <see cref="Reset"/> to snap back.</summary>
@@ -198,6 +200,35 @@ public partial class EventPlayer : Node
             case ShrineClaimed c:
                 Hud.Log($"[color=#{VisualCatalog.ShrineColor(c.Shrine).ToHtml(false)}]{FigureName(c.FigureId)} holds the {VisualCatalog.ShrineName(c.Shrine)}.[/color]");
                 break;
+            case CofferOpened co:
+            {
+                string what = VisualCatalog.CofferFaceName(co.Face);
+                var color = co.Face switch
+                {
+                    CofferFace.Ember or CofferFace.Iron or CofferFace.Wind => VisualCatalog.ShrineColor(Coffers.ShrineOf(co.Face)),
+                    CofferFace.Salve => VisualCatalog.MendColor,
+                    CofferFace.Snare => VisualCatalog.SnareColor,
+                    _ => VisualCatalog.CofferGlow,
+                };
+                Hud.Log($"[color=#{Ui.Hex(color)}]{Capitalize(FigureName(co.FigureId))} breaks open a sealed coffer: {what}.[/color]");
+                SoundBank.Play(Sfx.Block);
+                Board.Refresh(RulesBoard(), new[] { co.At });
+                if (FigureLookup(co.FigureId) is { } opener)
+                {
+                    opener.Flash(color);
+                    TrackEffect(FloatingText.Spawn(Effects, TextAbove(opener), Capitalize(what), color));
+                }
+                After(Pacing.Coffer);
+                return;
+            }
+            case FigureHealed fh:
+            {
+                Hud.Log($"[color=#{Ui.Hex(VisualCatalog.MendColor)}]{Capitalize(FigureName(fh.FigureId))} heals {fh.Healed} wound(s).[/color]");
+                if (FigureLookup(fh.FigureId) is { } healed)
+                    TrackEffect(FloatingText.Spawn(Effects, TextAbove(healed), $"+{fh.Healed}", VisualCatalog.MendColor));
+                After(Pacing.WoundFlash);
+                return;
+            }
             case FigurePulled p when FigureLookup(p.FigureId) is { } fig:
             {
                 Hud.Log($"{FigureName(p.FigureId)} is dragged down.");

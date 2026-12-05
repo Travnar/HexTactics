@@ -12,6 +12,11 @@ public static class ActivationPlanner
     public const double ShrineWeight = 1.0;
     /// <summary>What a bellwarden values per friendly figure within reach of its Gaol Bell.</summary>
     public const double BellWeight = 0.25;
+    /// <summary>
+    /// Ending on an unopened coffer: half the faces are shrine stones worth <see cref="ShrineWeight"/>, two in six a salve,
+    /// one in six a snare. A figure the snare would destroy leaves it alone.
+    /// </summary>
+    public const double CofferWeight = 0.5;
     /// <summary>A mender beside a wounded friend: the wound it heals at the end of the turn, if it doesn't attack.</summary>
     public const double MendWeight = 1.0;
     public const double DisengageCost = 0.5;
@@ -92,6 +97,7 @@ public static class ActivationPlanner
         + HeightWeight * s.HeightAt(f.Hex)
         - ApproachWeight * Evaluation.DistanceToNearestEnemy(s, f.Hex, me)
         + (s.Board.TryGetTile(f.Hex, out var t) && t.Shrine != Shrine.None ? ShrineWeight : 0)
+        + (s.Coffers.ContainsKey(f.Hex) && s.CardOf(f).Life - f.Wounds > Constants.CofferSnare ? CofferWeight : 0)
         + (s.CardOf(f).Has(Abilities.GaolBell) ? BellWeight * BellReach(s, f) : 0)
         + MendValue(s, f);
 

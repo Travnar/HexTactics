@@ -78,6 +78,6 @@ public static class GameSetup
             Current: null,
             Rng: new Rng(seed),
             WinningTeam: null,
-            IsDraw: false);
+            IsDraw: false) { Coffers = Rules.Coffers.Deal(board, seed) };
     }
 }

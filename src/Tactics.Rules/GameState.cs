@@ -50,6 +50,9 @@ public sealed record GameState(
     /// <summary>Each player's Feint marker this round (see <see cref="AssignOrders.Feint"/>), if they placed one.</summary>
     public ImmutableDictionary<PlayerId, string> Feints { get; init; } = ImmutableDictionary<PlayerId, string>.Empty;
 
+    /// <summary>The sealed coffers not yet opened, by hex, and what each holds (see <see cref="Rules.Coffers"/>).</summary>
+    public ImmutableDictionary<Hex, CofferFace> Coffers { get; init; } = ImmutableDictionary<Hex, CofferFace>.Empty;
+
     public int PlayerCount => Players.Length;
 
     /// <summary>Turns this round: every player in <see cref="TurnOrder"/> takes one turn per Order marker.</summary>

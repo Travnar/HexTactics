@@ -109,6 +109,11 @@ public partial class HowToPlayPanel : Control
             "Some hexes hold a glowing shrine. While one of your figures stands on a shrine, your whole team holds it: " +
             $"an Ember Shrine gives every attack {Constants.ShrineBonus} extra die, an Iron Shrine every defense {Constants.ShrineBonus} extra die, " +
             $"and a Wind Shrine every figure {Constants.ShrineBonus} extra move point. Step off, or fall, and the shrine is free again.\n\n" +
+            H("Sealed coffers") +
+            "Some hexes hold a small iron-bound chest. Nobody knows what is inside until a figure stops on it (or is dragged " +
+            "onto it) and breaks it open; passing over does nothing. Half hold a shrine stone, and the hex becomes that shrine " +
+            $"for good. A salve heals the figure up to {Constants.CofferSalve} wounds; a snare deals it {Constants.CofferSnare} " +
+            "wound with no defense roll. Each coffer opens once.\n\n" +
             H("Controls") +
             "Click a highlighted figure to choose it. Blue hexes are moves: click once to preview the path, again to move. " +
             "Red hexes are targets: click one to see the odds, then Roll. Right-drag orbits the camera, middle-drag or WASD pans, " +

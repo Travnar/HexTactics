@@ -197,6 +197,7 @@ public partial class BoardView : Node3D
         }
 
         if (tile.Shrine != Shrine.None) column.AddChild(ShrineRune(tile.Shrine, solid));
+        if (tile.Coffer) column.AddChild(CofferChest(solid, StableHash(tile.Hex)));
 
         var highlight = new MeshInstance3D
         {
@@ -365,6 +366,40 @@ public partial class BoardView : Node3D
                 AlbedoColor = color, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             },
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
+        return root;
+    }
+
+    /// <summary>
+    /// A sealed coffer: a small iron-bound chest on the hex top, turned a little per hex, with a faint glow at its lock. It is
+    /// low enough that a figure can stand on it once it is open (the cell is rebuilt without it).
+    /// </summary>
+    private static Node3D CofferChest(float top, uint hash)
+    {
+        var root = new Node3D { Name = "Coffer", Position = new Vector3(0, top, 0), RotationDegrees = new Vector3(0, hash % 60, 0) };
+        var wood = new StandardMaterial3D { AlbedoColor = VisualCatalog.CofferWood, Roughness = 0.85f };
+        var iron = new StandardMaterial3D { AlbedoColor = VisualCatalog.CofferIron, Metallic = 0.7f, Roughness = 0.45f };
+        const float w = 0.46f, d = 0.32f, h = 0.24f;
+        root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(w, h, d) }, Position = new Vector3(0, h / 2, 0), MaterialOverride = wood });
+        // A rounded lid: half a cylinder lying along the chest's width.
+        root.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = d / 2, BottomRadius = d / 2, Height = w, RadialSegments = 12 },
+            Position = new Vector3(0, h, 0), RotationDegrees = new Vector3(0, 0, 90), Scale = new Vector3(1f, 1f, 0.55f), MaterialOverride = wood,
+        });
+        foreach (float x in new[] { -w * 0.3f, w * 0.3f })
+            root.AddChild(new MeshInstance3D
+            {
+                Mesh = new BoxMesh { Size = new Vector3(0.05f, h + 0.1f, d + 0.02f) }, Position = new Vector3(x, (h + 0.1f) / 2, 0), MaterialOverride = iron,
+            });
+        root.AddChild(new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = new Vector3(0.07f, 0.08f, 0.02f) },
+            Position = new Vector3(0, h * 0.8f, d / 2 + 0.01f),
+            MaterialOverride = new StandardMaterial3D
+            {
+                AlbedoColor = VisualCatalog.CofferGlow, EmissionEnabled = true, Emission = VisualCatalog.CofferGlow, EmissionEnergyMultiplier = 1.5f,
+            },
         });
         return root;
     }

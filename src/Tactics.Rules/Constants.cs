@@ -17,6 +17,10 @@ public static class Constants
     public const int IceDefensePenalty = 1;
     /// <summary>What each held shrine gives its team: an attack die (Ember), a defense die (Iron) or a move point (Wind).</summary>
     public const int ShrineBonus = 1;
+    /// <summary>Wounds a coffer's salve heals on the figure that opens it.</summary>
+    public const int CofferSalve = 2;
+    /// <summary>Wounds a coffer's snare deals, with no defense roll.</summary>
+    public const int CofferSnare = 1;
     /// <summary>Defense dice the Gaol Bell gives each friendly figure within <see cref="AuraRange"/> of a bellwarden (never more, however many ring).</summary>
     public const int AuraBonus = 1;
     /// <summary>How far, in hexes, a bellwarden's Gaol Bell carries.</summary>

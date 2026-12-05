@@ -59,4 +59,6 @@ public static class Pacing
 
     /// <summary>How long an omen die result shows before playback goes on.</summary>
     public static float Omen => Scaled(0.6f);
+    /// <summary>The hold after a sealed coffer breaks open, so its contents can be read.</summary>
+    public static float Coffer => Scaled(0.7f);
 }

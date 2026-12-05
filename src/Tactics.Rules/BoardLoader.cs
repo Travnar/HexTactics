@@ -5,7 +5,7 @@ namespace Tactics.Rules;
 /// <summary>
 /// Loads a map from JSON. Rows are "odd-r" offset rows; "heights" holds digits 0-6 ('.' = hole),
 /// "terrain" holds G/R/W/L/I, the optional "features" holds ./T/B/M (none, tree, boulder, mountain), the optional
-/// "shrines" holds ./E/I/W (none, Ember, Iron, Wind),
+/// "shrines" holds ./E/I/W/C (none, Ember, Iron, Wind, a sealed coffer),
 /// "startZones" is a list of zones, each a list of [col,row] pairs.
 /// </summary>
 public static class BoardLoader
@@ -59,6 +59,9 @@ public static class BoardLoader
         Feature.Mountain => 'M',
         _ => throw new ArgumentOutOfRangeException(nameof(f)),
     };
+
+    /// <summary>A sealed coffer's letter in the "shrines" rows.</summary>
+    internal const char CofferLetter = 'C';
 
     internal static Shrine? ShrineFromLetter(char c) => c switch
     {
@@ -120,13 +123,15 @@ public static class BoardLoader
                     f = FeatureFromLetter(fc) ?? throw new FormatException($"Bad feature '{fc}' at ({col},{row}).");
                 }
                 var sh = Shrine.None;
+                bool coffer = false;
                 if (shrines != null)
                 {
                     char sc = shrines[row][col];
-                    sh = ShrineFromLetter(sc) ?? throw new FormatException($"Bad shrine '{sc}' at ({col},{row}).");
+                    coffer = sc == CofferLetter;
+                    if (!coffer) sh = ShrineFromLetter(sc) ?? throw new FormatException($"Bad shrine '{sc}' at ({col},{row}).");
                 }
                 var hex = Hex.FromOffsetOddR(col, row);
-                tiles[hex] = new Tile(hex, hc - '0', t, f, sh);
+                tiles[hex] = new Tile(hex, hc - '0', t, f, sh, coffer);
             }
         }
 

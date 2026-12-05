@@ -205,6 +205,23 @@ public static class VisualCatalog
     public static readonly Color WoundColor = new(1f, 0.25f, 0.2f);
     /// <summary>Mend: the healed figure's flash and its "+N".</summary>
     public static readonly Color MendColor = new(0.55f, 0.9f, 0.6f);
+
+    // A sealed coffer: dark wood bound in iron, with a pale glow at the lock.
+    public static readonly Color CofferWood = new(0.28f, 0.17f, 0.1f);
+    public static readonly Color CofferIron = new(0.32f, 0.32f, 0.34f);
+    public static readonly Color CofferGlow = new(0.95f, 0.8f, 0.45f);
+    public static readonly Color SnareColor = new(0.85f, 0.35f, 0.3f);
+
+    /// <summary>What a coffer held, for the log and the floating text.</summary>
+    public static string CofferFaceName(CofferFace face) => face switch
+    {
+        CofferFace.Ember => $"an {ShrineName(Shrine.Ember)} stone",
+        CofferFace.Iron => $"an {ShrineName(Shrine.Iron)} stone",
+        CofferFace.Wind => $"a {ShrineName(Shrine.Wind)} stone",
+        CofferFace.Salve => "a salve",
+        CofferFace.Snare => "a snare",
+        _ => "nothing",
+    };
     /// <summary>The omen die: the roller's flash and its "Omen N".</summary>
     public static readonly Color OmenColor = new(0.75f, 0.6f, 1f);
     /// <summary>The floating "Blocked" over a figure that took no wounds.</summary>

@@ -244,6 +244,7 @@ public static class GameRules
         }
         if (segment.Count > 0) events.Add(new FigureMoved(fig.Id, segment));
         s = BurnIfOnLava(s, fig.Id, events);
+        s = Coffers.OpenIfOnCoffer(s, fig.Id, events);
         return (Shrines.ClaimIfOnShrine(s, fig.Id, events), null);
     }
 

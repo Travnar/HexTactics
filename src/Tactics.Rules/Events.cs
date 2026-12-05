@@ -47,6 +47,12 @@ public sealed record ShrineClaimed(int FigureId, Hex At, Shrine Shrine) : GameEv
 
 public sealed record FigurePulled(int FigureId, Hex From, Hex To) : GameEvent;
 
+/// <summary>The figure arrived on a sealed coffer and broke it open, showing <see cref="Face"/> (see <see cref="Coffers"/>).</summary>
+public sealed record CofferOpened(int FigureId, Hex At, CofferFace Face) : GameEvent;
+
+/// <summary>The figure healed <see cref="Healed"/> wounds from a coffer's salve.</summary>
+public sealed record FigureHealed(int FigureId, int Healed, int RemainingLife) : GameEvent;
+
 /// <summary>The figure was hurt by the ground it stands on (lava). The wound itself follows as <see cref="FigureWounded"/>.</summary>
 public sealed record TerrainWounded(int FigureId, Terrain Terrain) : GameEvent;
 

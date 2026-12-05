@@ -84,7 +84,10 @@ public sealed class EditableMap
     public bool SetFeature(Hex hex, Feature feature) => Update(hex, t => t with { Feature = feature });
 
     /// <summary>Sets a hex's shrine (or clears it with <see cref="Shrine.None"/>); the validator reports one on bad ground.</summary>
-    public bool SetShrine(Hex hex, Shrine shrine) => Update(hex, t => t with { Shrine = shrine });
+    public bool SetShrine(Hex hex, Shrine shrine) => Update(hex, t => t with { Shrine = shrine, Coffer = shrine == Shrine.None && t.Coffer });
+
+    /// <summary>Puts a sealed coffer on a hex (taking any shrine off it), or takes one away; the validator reports one on bad ground.</summary>
+    public bool SetCoffer(Hex hex, bool coffer) => Update(hex, t => t with { Coffer = coffer, Shrine = coffer ? Shrine.None : t.Shrine });
 
     /// <summary>Adds a hex of flat ground (height 0) where there is none.</summary>
     public bool AddHex(Hex hex)

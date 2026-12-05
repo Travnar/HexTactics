@@ -222,6 +222,7 @@ public partial class GameController : Node
         {
             Name = "EventPlayer",
             Board = _board,
+            RulesBoard = () => State.Board,
             Hud = _hud,
             FigureLookup = id => _figures.TryGetValue(id, out var f) ? f : null,
             AllFigures = () => _figures.Values,

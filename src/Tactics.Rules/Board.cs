@@ -11,7 +11,15 @@ public enum Feature { None, Tree, Boulder, Mountain }
 /// </summary>
 public enum Shrine { None, Ember, Iron, Wind }
 
-public readonly record struct Tile(Hex Hex, int Height, Terrain Terrain, Feature Feature = Feature.None, Shrine Shrine = Shrine.None);
+/// <summary>
+/// What a sealed coffer holds (see <see cref="Coffers"/>): a shrine stone (the hex becomes that shrine), a salve (heals the
+/// figure that opens it) or a snare (wounds it). <see cref="Unknown"/> is how every unopened coffer looks to the players.
+/// </summary>
+public enum CofferFace { Unknown, Ember, Iron, Wind, Salve, Snare }
+
+/// <summary>One hex. <see cref="Coffer"/> marks a sealed coffer (never on a shrine); its face is dealt per game.</summary>
+public readonly record struct Tile(Hex Hex, int Height, Terrain Terrain, Feature Feature = Feature.None, Shrine Shrine = Shrine.None,
+    bool Coffer = false);
 
 /// <summary>A player seat, 0-based. Any count from 2 to <see cref="Constants.MaxPlayers"/>.</summary>
 public readonly record struct PlayerId(int Index)
@@ -37,4 +45,7 @@ public sealed class Board
     public IReadOnlyList<IReadOnlyList<Hex>> StartZones { get; }
 
     public bool TryGetTile(Hex hex, out Tile tile) => Tiles.TryGetValue(hex, out tile);
+
+    /// <summary>A copy of the board with one tile replaced.</summary>
+    public Board With(Tile tile) => new(Name, new Dictionary<Hex, Tile>(Tiles) { [tile.Hex] = tile }, StartZones);
 }

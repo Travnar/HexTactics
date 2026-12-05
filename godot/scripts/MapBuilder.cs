@@ -7,7 +7,7 @@ using Tactics.Rules;
 
 namespace Tactics.Game;
 
-public enum BrushKind { Height, Terrain, Feature, Shrine, AddHex, RemoveHex, Zone }
+public enum BrushKind { Height, Terrain, Feature, Shrine, Coffer, AddHex, RemoveHex, Zone }
 
 /// <summary>One tool in the map builder's palette. <see cref="ScriptName"/> names it in a --builder-script.</summary>
 public sealed record Brush(string Label, string Group, BrushKind Kind, string Hint, string ScriptName,
@@ -35,7 +35,10 @@ public sealed record Brush(string Label, string Group, BrushKind Kind, string Hi
                 $"Click or drag to set an {VisualCatalog.ShrineName(shrine)}. The team standing on it gets +{Constants.ShrineBonus} " +
                 (shrine switch { Shrine.Ember => "attack die", Shrine.Iron => "defense die", _ => "move point" }) + ". Needs open ground.",
                 shrine.ToString().ToLowerInvariant(), Shrine: shrine));
-        all.Add(new("Clear shrine", "Shrines", BrushKind.Shrine, "Click or drag to remove shrines.", "clearshrine"));
+        all.Add(new("Coffer", "Shrines", BrushKind.Coffer,
+            "Click or drag to set a sealed coffer: each game deals it a shrine stone, a salve or a snare, hidden until a figure " +
+            "stops on it. Needs open ground outside the start zones.", "coffer"));
+        all.Add(new("Clear shrine", "Shrines", BrushKind.Shrine, "Click or drag to remove shrines and coffers.", "clearshrine"));
         all.Add(new("Add hex", "Hexes", BrushKind.AddHex, "Click a faint hex around the edge (or in a hole) to add it.", "add"));
         all.Add(new("Remove hex", "Hexes", BrushKind.RemoveHex, "Click or drag to remove hexes. A removed hex leaves its start zone.", "remove"));
         for (int z = 0; z < ZoneBrushes; z++)
@@ -324,7 +327,8 @@ public partial class MapBuilder : Node
             BrushKind.Height => lower ? Map.Lower(hex) : Map.Raise(hex),
             BrushKind.Terrain => Map.SetTerrain(hex, Brush.Terrain),
             BrushKind.Feature => Map.SetFeature(hex, Brush.Feature),
-            BrushKind.Shrine => Map.SetShrine(hex, Brush.Shrine),
+            BrushKind.Shrine => Brush.Shrine == Shrine.None ? Map.SetShrine(hex, Shrine.None) | Map.SetCoffer(hex, false) : Map.SetShrine(hex, Brush.Shrine),
+            BrushKind.Coffer => Map.SetCoffer(hex, true),
             BrushKind.AddHex => Map.AddHex(hex),
             BrushKind.RemoveHex => Map.RemoveHex(hex),
             BrushKind.Zone => Map.SetZone(hex, Brush.Zone),

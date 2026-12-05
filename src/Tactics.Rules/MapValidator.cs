@@ -48,6 +48,12 @@ public static class MapValidator
         if (board.Tiles.Values.Any(t => t.Shrine != Shrine.None && !IsStartable(t)))
             problems.Add("A shrine stands on water, lava or a tree, boulder or mountain peak; it must be on open ground.");
 
+        if (board.Tiles.Values.Any(t => t.Coffer && !IsStartable(t)))
+            problems.Add("A coffer stands on water, lava or a tree, boulder or mountain peak; it must be on open ground.");
+
+        if (board.Tiles.Values.Any(t => t.Coffer && zones.Any(z => z.Contains(t.Hex))))
+            problems.Add("A coffer stands in a start zone; figures would start on it unopened.");
+
         // Connection: every zone with an open (feature-free) hex must share an open region with the
         // first such zone. Zones with no open hex are skipped; their tile problem is already reported.
         int seed = -1;

@@ -174,6 +174,7 @@ public static class Abilities
         events.Add(new FigurePulled(target.Id, target.Hex, to));
         s = s with { Figures = s.Figures.SetItem(target.Id, target with { Hex = to }) };
         s = GameRules.BurnIfOnLava(s, target.Id, events);
+        s = Coffers.OpenIfOnCoffer(s, target.Id, events);
         return Shrines.ClaimIfOnShrine(s, target.Id, events);
     }
 }
