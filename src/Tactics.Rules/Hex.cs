@@ -14,6 +14,8 @@ public readonly record struct Hex(int Q, int R)
 
     public static Hex operator +(Hex a, Hex b) => new(a.Q + b.Q, a.R + b.R);
 
+    public static Hex operator -(Hex a, Hex b) => new(a.Q - b.Q, a.R - b.R);
+
     public IEnumerable<Hex> Neighbors()
     {
         foreach (var d in Directions) yield return this + d;
