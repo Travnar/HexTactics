@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://j7eshfqf8jc5"
-path="res://.godot/imported/Mage_mage_texture.png-e586c099daab60f59e52ed5db9215807.ctex"
+path.s3tc="res://.godot/imported/Mage_mage_texture.png-e586c099daab60f59e52ed5db9215807.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b1207aa319eb415e8237eb1997986ef5"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/free/kaykit/Mage_mage_texture.png"
-dest_files=["res://.godot/imported/Mage_mage_texture.png-e586c099daab60f59e52ed5db9215807.ctex"]
+dest_files=["res://.godot/imported/Mage_mage_texture.png-e586c099daab60f59e52ed5db9215807.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
