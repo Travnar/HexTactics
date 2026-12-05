@@ -56,11 +56,12 @@ internal static class Evaluation
     /// <summary>
     /// What ending a move on <paramref name="dest"/> costs the figure through the ground itself: on lava, one certain
     /// wound (capped at its remaining life), plus <see cref="KillBonus"/> when that wound destroys it, the same
-    /// weighting <see cref="AttackScore"/> gives a kill. Works for any path, with or without Leap.
+    /// weighting <see cref="AttackScore"/> gives a kill. Works for any path, with or without Leap. A large figure burns
+    /// once whether its head, its <paramref name="tail"/> or both stand on lava.
     /// </summary>
-    public static double TerrainLoss(GameState s, Figure f, Hex dest)
+    public static double TerrainLoss(GameState s, Figure f, Hex dest, Hex? tail = null)
     {
-        if (!Movement.Burns(s, f, dest)) return 0;
+        if (!Movement.Burns(s, f, dest) && !(tail is { } t && Movement.Burns(s, f, t))) return 0;
         int life = RemainingLife(s, f);
         return Math.Min(Constants.LavaWounds, life) + (Constants.LavaWounds >= life ? KillBonus : 0);
     }

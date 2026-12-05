@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Tactics.Rules\Tactics.Rules.csproj" />
+    <InternalsVisibleTo Include="Tactics.Ai.Tests" />
   </ItemGroup>
 
   <PropertyGroup>

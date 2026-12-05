@@ -46,11 +46,10 @@ public static class ActivationPlanner
                 foreach (var (dest, path, useLeap) in options.OrderBy(o => o.Dest.Q).ThenBy(o => o.Dest.R))
                 {
                     // It lands facing what it means to attack, else away from the least threat.
-                    int? facing = FacingPlanner.Best(view, f, dest, FacingPlanner.PlannedTarget(view, f, dest, me), me, path);
-                    if (facing is not { } fc) continue;
-                    var moved = Evaluation.WithFigureAt(view, f.Id, dest, f.IsLarge ? Movement.TailFor(dest, fc) : null, fc);
+                    if (FacingPlanner.FacingFor(view, f, dest, me, path) is not { } fc) continue;
+                    var moved = FacingPlanner.WithFacing(view, f, dest, fc);
                     double value = PositionValue(moved, moved.Figures[f.Id], me) - DisengageCost * RiskDice(view, f, path, fc)
-                        - Evaluation.TerrainLoss(view, f, dest);
+                        - Evaluation.TerrainLoss(view, f, dest, f.IsLarge ? Movement.TailFor(dest, fc) : null);
                     double gain = value - stay;
                     if (gain > bestGain)
                     {
@@ -103,10 +102,11 @@ public static class ActivationPlanner
 
     /// <summary>
     /// Whether a figure that isn't moving should turn in place, and which way (see <see cref="FacingPlanner.Best"/>): when
-    /// turning lets it attack something worth more than its best attack now, or when an enemy that could reach it next
-    /// turn stands behind it and some facing leaves less threat behind. Null to stay as it is.
+    /// turning lets it attack something worth more than its best attack now, after what a large figure's pivot costs
+    /// (disengage strikes it draws, lava under the swung tail); or when an enemy that could reach it next turn stands
+    /// behind it and some facing leaves less threat behind at no such cost. Null to stay as it is.
     /// </summary>
-    private static TurnFigure? TurnFor(GameState s, Figure f, PlayerId me)
+    internal static TurnFigure? TurnFor(GameState s, Figure f, PlayerId me)
     {
         Figure? current = null;
         double now = 0;
@@ -119,14 +119,27 @@ public static class ActivationPlanner
         {
             var turned = Evaluation.WithFigureAt(s, f.Id, f.Hex, f.IsLarge ? Movement.TailFor(f.Hex, toward) : null, toward);
             var tf = turned.Figures[f.Id];
-            if (Combat.CanAttack(turned, tf, wanted) && Evaluation.AttackScore(turned, tf, wanted) > now)
+            if (Combat.CanAttack(turned, tf, wanted) && Abilities.MayAttack(turned, tf, wanted)
+                && Evaluation.AttackScore(turned, tf, wanted) - PivotCost(s, f, toward) > now)
                 return new TurnFigure(me, f.Id, toward);
         }
 
         bool threatBehind = Evaluation.Enemies(s, me).Any(e => e.DistanceTo(f) <= s.CardOf(e).Move + 1 && !Facings.Sees(s, f, e));
-        if (threatBehind && FacingPlanner.Best(s, f, f.Hex, current, me) is { } safer && safer != f.Facing)
+        if (threatBehind && FacingPlanner.Best(s, f, f.Hex, current, me) is { } safer && safer != f.Facing && PivotCost(s, f, safer) == 0)
             return new TurnFigure(me, f.Id, safer);
         return null;
+    }
+
+    /// <summary>
+    /// What turning a large figure in place to <paramref name="facing"/> risks: <see cref="DisengageCost"/> per strike the
+    /// pivot draws, plus any lava under the swung tail. 0 for a figure on one hex.
+    /// </summary>
+    private static double PivotCost(GameState s, Figure f, int facing)
+    {
+        if (f.Tail is not { } old) return 0;
+        var swung = Movement.TailFor(f.Hex, facing);
+        int strikes = Abilities.IgnoresDisengage(s.CardOf(f)) ? 0 : Disengage.Strikers(s, f, [f.Hex, old], [f.Hex, swung]).Count;
+        return DisengageCost * strikes + (Movement.Burns(s, f, swung) ? Evaluation.TerrainLoss(s, f, f.Hex, swung) : 0);
     }
 
     /// <summary>

@@ -22,14 +22,7 @@ public static class OrderPlanner
             double offense = 0, exposure = 0;
             foreach (var f in figs)
             {
-                double best = Evaluation.BestAttackFrom(view, f, me);
-                // Lava is ignored here: this only ranks units for Order markers; ActivationPlanner prices lava when it picks a move.
-                foreach (var (dest, path) in Movement.Reachable(view, f.Id, Abilities.HasLeap(view.CardOf(f))))
-                {
-                    var moved = Evaluation.WithFigureAt(view, f.Id, dest, Movement.TailAfter(view, f, path));
-                    best = Math.Max(best, Evaluation.BestAttackFrom(moved, moved.Figures[f.Id], me));
-                }
-                offense += best;
+                offense += Offense(view, f, me);
                 exposure += Evaluation.ThreatAt(view, f, me);
             }
             (int j, rng) = rng.NextInt(1000);
@@ -47,5 +40,27 @@ public static class OrderPlanner
         var pool = idle.Count > 0 ? idle : ids.Distinct().OrderBy(id => id, StringComparer.Ordinal).ToList();
         (int pick, rng) = rng.NextInt(pool.Count);
         return (new AssignOrders(me, ids, pool[pick]), rng);
+    }
+
+    /// <summary>
+    /// The best attack the figure could make this activation: from where it stands (turning in place if that helps), or
+    /// from anywhere it can move, landing facing the way the opponent would.
+    /// </summary>
+    internal static double Offense(GameState view, Figure f, PlayerId me)
+    {
+        double best = Evaluation.BestAttackFrom(view, f, me);
+        if (FacingPlanner.FacingFor(view, f, f.Hex, me) is { } turn && turn != f.Facing)
+        {
+            var turned = FacingPlanner.WithFacing(view, f, f.Hex, turn);
+            best = Math.Max(best, Evaluation.BestAttackFrom(turned, turned.Figures[f.Id], me));
+        }
+        // Lava is ignored here: this only ranks units for Order markers; ActivationPlanner prices lava when it picks a move.
+        foreach (var (dest, path) in Movement.Reachable(view, f.Id, Abilities.HasLeap(view.CardOf(f))))
+        {
+            if (FacingPlanner.FacingFor(view, f, dest, me, path) is not { } fc) continue;
+            var moved = FacingPlanner.WithFacing(view, f, dest, fc);
+            best = Math.Max(best, Evaluation.BestAttackFrom(moved, moved.Figures[f.Id], me));
+        }
+        return best;
     }
 }
