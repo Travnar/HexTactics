@@ -231,4 +231,19 @@ public class EditableMapTests
         var normal = EditableMap.New(6, 6);
         Assert.Equal(new Hex(0, 0), normal.Rebase());
     }
+
+    [Fact]
+    public void SetShrine_SetsAndClears_AndSurvivesToBoard()
+    {
+        var map = EditableMap.New(8, 8);
+        var hex = Hex.FromOffsetOddR(3, 3);
+        Assert.True(map.SetShrine(hex, Shrine.Ember));
+        Assert.False(map.SetShrine(hex, Shrine.Ember));
+        Assert.Equal(Shrine.Ember, map.ToBoard().Tiles[hex].Shrine);
+        Assert.True(map.SetTerrain(hex, Terrain.Rock));
+        Assert.Equal(Shrine.Ember, map.Tiles[hex].Shrine); // painting terrain keeps the shrine
+        Assert.True(map.SetShrine(hex, Shrine.None));
+        Assert.Equal(Shrine.None, map.ToBoard().Tiles[hex].Shrine);
+    }
 }
+

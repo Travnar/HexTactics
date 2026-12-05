@@ -11,7 +11,7 @@ namespace Tactics.Game;
 /// The --builder-script dev option: replays map builder commands from a file, one per line, a few frames apart, through
 /// the same calls the builder's buttons and mouse use. Blank lines and lines starting with '#' are skipped. Hexes are
 /// "col,row" in the map's offset rows and columns. Commands:
-/// new W H · load &lt;id&gt; · brush &lt;height|grass|rock|water|lava|ice|tree|boulder|mountain|clear|add|remove|zone1..zone4|erase&gt; ·
+/// new W H · load &lt;id&gt; · brush &lt;height|grass|rock|water|lava|ice|tree|boulder|mountain|clear|ember|iron|wind|clearshrine|add|remove|zone1..zone4|erase&gt; ·
 /// click C,R · drag C,R C,R ... (one stroke) · rclick C,R · undo · name &lt;text&gt; · save · loadlist · newprompt (open those
 /// prompts, as the Load and New buttons do) · ok · cancel (answer the open
 /// prompt) · back · testplay · checkpicks (clicks every piece through the camera and checks it picks its own hex) ·

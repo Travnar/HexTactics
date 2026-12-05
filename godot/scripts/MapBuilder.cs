@@ -7,11 +7,11 @@ using Tactics.Rules;
 
 namespace Tactics.Game;
 
-public enum BrushKind { Height, Terrain, Feature, AddHex, RemoveHex, Zone }
+public enum BrushKind { Height, Terrain, Feature, Shrine, AddHex, RemoveHex, Zone }
 
 /// <summary>One tool in the map builder's palette. <see cref="ScriptName"/> names it in a --builder-script.</summary>
 public sealed record Brush(string Label, string Group, BrushKind Kind, string Hint, string ScriptName,
-    Terrain Terrain = Terrain.Ground, Feature Feature = Feature.None, int? Zone = null)
+    Terrain Terrain = Terrain.Ground, Feature Feature = Feature.None, int? Zone = null, Shrine Shrine = Shrine.None)
 {
     /// <summary>The number of start zone brushes (zones 1 to 4); maps from files may have more, up to Constants.MaxPlayers.</summary>
     public const int ZoneBrushes = 4;
@@ -30,6 +30,12 @@ public sealed record Brush(string Label, string Group, BrushKind Kind, string Hi
             all.Add(new(label, "Pieces", BrushKind.Feature, $"Click or drag to place a {label.ToLowerInvariant()}. Pieces fill their hex and block movement and sight.",
                 label.ToLowerInvariant(), Feature: feature));
         all.Add(new("Clear feature", "Pieces", BrushKind.Feature, "Click or drag to clear trees, boulders and mountains.", "clear"));
+        foreach (var shrine in new[] { Shrine.Ember, Shrine.Iron, Shrine.Wind })
+            all.Add(new(VisualCatalog.ShrineName(shrine), "Shrines", BrushKind.Shrine,
+                $"Click or drag to set an {VisualCatalog.ShrineName(shrine)}. The team standing on it gets +{Constants.ShrineBonus} " +
+                (shrine switch { Shrine.Ember => "attack die", Shrine.Iron => "defense die", _ => "move point" }) + ". Needs open ground.",
+                shrine.ToString().ToLowerInvariant(), Shrine: shrine));
+        all.Add(new("Clear shrine", "Shrines", BrushKind.Shrine, "Click or drag to remove shrines.", "clearshrine"));
         all.Add(new("Add hex", "Hexes", BrushKind.AddHex, "Click a faint hex around the edge (or in a hole) to add it.", "add"));
         all.Add(new("Remove hex", "Hexes", BrushKind.RemoveHex, "Click or drag to remove hexes. A removed hex leaves its start zone.", "remove"));
         for (int z = 0; z < ZoneBrushes; z++)
@@ -318,6 +324,7 @@ public partial class MapBuilder : Node
             BrushKind.Height => lower ? Map.Lower(hex) : Map.Raise(hex),
             BrushKind.Terrain => Map.SetTerrain(hex, Brush.Terrain),
             BrushKind.Feature => Map.SetFeature(hex, Brush.Feature),
+            BrushKind.Shrine => Map.SetShrine(hex, Brush.Shrine),
             BrushKind.AddHex => Map.AddHex(hex),
             BrushKind.RemoveHex => Map.RemoveHex(hex),
             BrushKind.Zone => Map.SetZone(hex, Brush.Zone),

@@ -83,6 +83,9 @@ public sealed class EditableMap
     /// <summary>Sets a hex's feature, even on a start zone hex (the validator then reports the zone).</summary>
     public bool SetFeature(Hex hex, Feature feature) => Update(hex, t => t with { Feature = feature });
 
+    /// <summary>Sets a hex's shrine (or clears it with <see cref="Shrine.None"/>); the validator reports one on bad ground.</summary>
+    public bool SetShrine(Hex hex, Shrine shrine) => Update(hex, t => t with { Shrine = shrine });
+
     /// <summary>Adds a hex of flat ground (height 0) where there is none.</summary>
     public bool AddHex(Hex hex)
     {
