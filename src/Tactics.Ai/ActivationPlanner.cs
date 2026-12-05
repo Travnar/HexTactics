@@ -60,6 +60,10 @@ public static class ActivationPlanner
                 }
             }
             if (bestMove is not null) return WithLoad(view, bestMove, me);
+
+            // 1b. A figure that isn't moving may turn in place: to attack something better, or to face a threat.
+            foreach (var f in figures.Where(f => !act.Moved.Contains(f.Id)))
+                if (TurnFor(view, f, me) is { } turn) return turn;
         }
 
         // 2. Best attack available now.
@@ -95,6 +99,34 @@ public static class ActivationPlanner
 
         // 3. Nothing worth doing.
         return new EndActivation(me);
+    }
+
+    /// <summary>
+    /// Whether a figure that isn't moving should turn in place, and which way (see <see cref="FacingPlanner.Best"/>): when
+    /// turning lets it attack something worth more than its best attack now, or when an enemy that could reach it next
+    /// turn stands behind it and some facing leaves less threat behind. Null to stay as it is.
+    /// </summary>
+    private static TurnFigure? TurnFor(GameState s, Figure f, PlayerId me)
+    {
+        Figure? current = null;
+        double now = 0;
+        foreach (var e in Evaluation.Enemies(s, me).OrderBy(e => e.Id))
+            if (Abilities.MayAttack(s, f, e) && Combat.CanAttack(s, f, e) && Evaluation.AttackScore(s, f, e) is var sc && sc > now)
+                (current, now) = (e, sc);
+
+        if (FacingPlanner.PlannedTarget(s, f, f.Hex, me) is { } wanted && wanted.Id != current?.Id
+            && FacingPlanner.Best(s, f, f.Hex, wanted, me) is { } toward && toward != f.Facing)
+        {
+            var turned = Evaluation.WithFigureAt(s, f.Id, f.Hex, f.IsLarge ? Movement.TailFor(f.Hex, toward) : null, toward);
+            var tf = turned.Figures[f.Id];
+            if (Combat.CanAttack(turned, tf, wanted) && Evaluation.AttackScore(turned, tf, wanted) > now)
+                return new TurnFigure(me, f.Id, toward);
+        }
+
+        bool threatBehind = Evaluation.Enemies(s, me).Any(e => e.DistanceTo(f) <= s.CardOf(e).Move + 1 && !Facings.Sees(s, f, e));
+        if (threatBehind && FacingPlanner.Best(s, f, f.Hex, current, me) is { } safer && safer != f.Facing)
+            return new TurnFigure(me, f.Id, safer);
+        return null;
     }
 
     /// <summary>
