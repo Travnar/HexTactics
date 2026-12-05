@@ -38,6 +38,18 @@ public static class Facings
         return null;
     }
 
+    /// <summary>
+    /// Whether <paramref name="viewer"/> sees the hex: it lies in the front half from the viewer's head (a large figure
+    /// looks from its head; its tail is its back).
+    /// </summary>
+    public static bool SeesHex(GameState s, Figure viewer, Hex h) => InFront(viewer.Hex, viewer.Facing, h);
+
+    /// <summary>Whether <paramref name="viewer"/> sees <paramref name="target"/>: either of the target's hexes is in its front half.</summary>
+    public static bool Sees(GameState s, Figure viewer, Figure target) => target.Footprint.Any(h => SeesHex(s, viewer, h));
+
+    /// <summary>An attack comes from behind when the defender doesn't see the attacker.</summary>
+    public static bool IsBehind(GameState s, Figure attacker, Figure defender) => !Sees(s, defender, attacker);
+
     public static int Clockwise(int facing) => (facing + 5) % 6;
     public static int CounterClockwise(int facing) => (facing + 1) % 6;
     public static int Opposite(int facing) => (facing + 3) % 6;
