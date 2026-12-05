@@ -126,6 +126,7 @@ public sealed class MovePreviewController
         foreach (var striker in p.Strikers) text += $" · disengage strike from {_figureName(striker)}";
         if (p.FallDice > 0) text += $" · hard landing: {p.FallDice} fall {(p.FallDice == 1 ? "die" : "dice")}";
         if (leapOnly) text += " · uses Leap";
+        if (Abilities.Flies(State.CardOf(State.Figures[figureId]))) text += " · flying";
         return text;
     }
 

@@ -182,13 +182,16 @@ public static class GameRules
 
         s = s with { Current = act with { Moved = act.Moved.Add(fig.Id) } };
         bool ignores = Abilities.IgnoresDisengage(s.CardOf(fig));
+        bool flies = Abilities.Flies(s.CardOf(fig));
         var segment = new List<Hex>();
         var at = fig.Hex;
         foreach (var step in path)
         {
-            if (!ignores)
+            if (!ignores && (!flies || at == fig.Hex))
             {
-                var strikers = Disengage.StrikersForStep(s, s.Figures[fig.Id], at, step);
+                var strikers = flies
+                    ? Disengage.TakeOffStrikers(s, s.Figures[fig.Id], m.Destination)
+                    : Disengage.StrikersForStep(s, s.Figures[fig.Id], at, step);
                 if (strikers.Count > 0 && segment.Count > 0)
                 {
                     events.Add(new FigureMoved(fig.Id, segment.ToList()));
@@ -207,7 +210,7 @@ public static class GameRules
             }
             s = s with { Figures = s.Figures.SetItem(fig.Id, s.Figures[fig.Id] with { Hex = step }) };
             segment.Add(step);
-            int fallDice = Movement.FallDice(s.HeightAt(at), s.HeightAt(step));
+            int fallDice = flies ? 0 : Movement.FallDice(s.HeightAt(at), s.HeightAt(step));
             if (fallDice > 0)
             {
                 events.Add(new FigureMoved(fig.Id, segment.ToList()));

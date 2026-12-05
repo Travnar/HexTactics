@@ -9,6 +9,7 @@ public static class Abilities
     public const string Leap = "leap";
     public const string SlipAway = "slip_away";
     public const string Volley = "volley";
+    public const string Flying = "flying";
 
     public static int AttackBonus(GameState s, Figure attacker, Figure target)
     {
@@ -43,6 +44,12 @@ public static class Abilities
     public static bool IgnoresDisengage(UnitCard c) => c.AbilityId == SlipAway;
 
     public static bool HasLeap(UnitCard c) => c.AbilityId == Leap;
+
+    /// <summary>
+    /// Flying: the figure moves over height, water, figures and terrain pieces; every step costs 1 and it never falls.
+    /// It still can't end on a figure or a terrain piece, and only enemies beside where it takes off strike it.
+    /// </summary>
+    public static bool Flies(UnitCard c) => c.AbilityId == Flying;
 
     /// <summary>
     /// Where Drag Down pulls the target: the open neighbor of the target's hex that is closest to the attacker

@@ -44,6 +44,7 @@ public static class Movement
         var card = s.CardOf(f);
         int budget = MovePoints(s, f);
         bool countStrikes = !Abilities.IgnoresDisengage(card);
+        bool flies = Abilities.Flies(card);
 
         // Labels are (hex, leap used, move points spent); each keeps the fewest strikes found and its predecessor.
         // Steps always cost at least 1, so processing labels in order of points spent is exact.
@@ -58,13 +59,19 @@ public static class Movement
         {
             foreach (var node in byCost[c].OrderBy(n => n.Hex.Q).ThenBy(n => n.Hex.R).ThenBy(n => n.LeapUsed))
             {
-                // Entering water ends movement.
-                if (node != start && s.Board.Tiles[node.Hex].Terrain == Terrain.Water) continue;
+                // Entering water ends movement, unless flying.
+                if (node != start && !flies && s.Board.Tiles[node.Hex].Terrain == Terrain.Water) continue;
                 int fromH = s.HeightAt(node.Hex);
                 foreach (var dir in Hex.Directions)
                 {
                     var to = node.Hex + dir;
                     if (!s.Board.TryGetTile(to, out var tile)) continue;
+                    if (flies)
+                    {
+                        // flight: every step costs 1 over anything; take-off strikes depend only on the destination
+                        Relax(new Node(to, false, c + 1), node, 0);
+                        continue;
+                    }
                     int stepStrikes = (countStrikes ? Disengage.StrikersForStep(s, f, node.Hex, to).Count : 0)
                         + FallDice(fromH, tile.Height);
                     if (CanStep(s, f, node.Hex, to, leapStep: false))
@@ -91,6 +98,7 @@ public static class Movement
             if (node.Hex == f.Hex) continue;
             var occupant = s.FigureAt(node.Hex);
             if (occupant is not null && occupant.Id != f.Id) continue; // can pass, not end
+            if (flies && s.Board.Tiles[node.Hex].Feature != Feature.None) continue; // flew over it, can't land on it
             if (!best.TryGetValue(node.Hex, out var b) || Better(node, n, b, strikes[b])) best[node.Hex] = node;
         }
 
@@ -113,7 +121,11 @@ public static class Movement
     {
         if (!Reachable(s, figureId, useLeap).TryGetValue(destination, out var path)) return null;
         var f = s.Figures[figureId];
-        bool ignores = Abilities.IgnoresDisengage(s.CardOf(f));
+        var card = s.CardOf(f);
+        if (Abilities.Flies(card))
+            return new MovePreview(figureId, destination, false, path, path.Count,
+                Abilities.IgnoresDisengage(card) ? Array.Empty<int>() : Disengage.TakeOffStrikers(s, f, destination), IsLava(s, destination));
+        bool ignores = Abilities.IgnoresDisengage(card);
         int cost = 0, steepest = 0, fallDice = 0;
         var strikers = new List<int>();
         var at = f.Hex;
@@ -149,6 +161,13 @@ public sealed record MovePreview(int FigureId, Hex Destination, bool UseLeap, IR
 
 public static class Disengage
 {
+    /// <summary>
+    /// A flying figure's strikers: enemies beside where it takes off that it doesn't land beside, ascending. Nothing it
+    /// flies past on the way strikes it.
+    /// </summary>
+    public static IReadOnlyList<int> TakeOffStrikers(GameState s, Figure mover, Hex destination) =>
+        StrikersForStep(s, mover, mover.Hex, destination);
+
     /// <summary>Ids of enemy figures adjacent to <paramref name="from"/> but not to <paramref name="to"/>, ascending.</summary>
     public static IReadOnlyList<int> StrikersForStep(GameState s, Figure mover, Hex from, Hex to)
     {

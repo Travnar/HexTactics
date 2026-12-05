@@ -79,6 +79,8 @@ public static class ActivationPlanner
     private static int RiskDice(GameState s, Figure f, IReadOnlyList<Hex> path)
     {
         bool strikes = !Abilities.IgnoresDisengage(s.CardOf(f));
+        if (Abilities.Flies(s.CardOf(f))) // flyers never fall, and only take-off strikes count
+            return strikes && path.Count > 0 ? Disengage.TakeOffStrikers(s, f, path[^1]).Count : 0;
         int n = 0;
         var at = f.Hex;
         foreach (var step in path)

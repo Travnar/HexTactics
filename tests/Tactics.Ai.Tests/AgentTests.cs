@@ -288,4 +288,19 @@ public class AgentTests
             return c;
         }
     }
+
+    [Fact]
+    public void Agent_FlyerCrossesAWallToReachAnEnemy()
+    {
+        // a row of trees down column 4; Kesh waits behind it. A flying Halveth goes straight over.
+        var flat = Flat(14, 10);
+        var tiles = flat.Tiles.ToDictionary(kv => kv.Key, kv => kv.Value.Hex.ToOffsetOddR().col == 4 ? kv.Value with { Feature = Feature.Tree } : kv.Value);
+        var s = TwoPlayer(1, new Board("Tree wall", tiles, flat.StartZones));
+        AllOrders(ref s, Three("warden_halveth"), Three("kesh_brokenchain"));
+        EndUntilActive(ref s, P(0));
+        s = s with { Cards = s.Cards.SetItem("warden_halveth", s.Cards["warden_halveth"] with { AbilityId = Abilities.Flying }) };
+        s = s.Only(1, 6).Place(1, 2, 5).Place(6, 6, 5);
+        var move = Assert.IsType<MoveFigure>(new GreedyAgent(1).Decide(PlayerView.For(s, P(0)), P(0)));
+        Assert.Equal(1, move.Destination.DistanceTo(Hex.FromOffsetOddR(6, 5)));
+    }
 }
