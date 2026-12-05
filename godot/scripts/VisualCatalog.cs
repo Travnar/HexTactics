@@ -15,11 +15,11 @@ public static class VisualCatalog
     /// </summary>
     public static Color TerrainTop(Terrain terrain) => terrain switch
     {
-        Terrain.Rock => new Color(0.42f, 0.41f, 0.40f),
-        Terrain.Water => new Color(0.18f, 0.42f, 0.66f, 0.75f),
+        Terrain.Rock => new Color(0.40f, 0.38f, 0.36f),
+        Terrain.Water => new Color(0.16f, 0.33f, 0.46f, 0.78f),
         Terrain.Lava => new Color(0.42f, 0.12f, 0.05f),
         Terrain.Ice => new Color(0.80f, 0.90f, 0.97f),
-        _ => new Color(0.27f, 0.49f, 0.17f),
+        _ => new Color(0.24f, 0.35f, 0.16f), // a muted moss green, after the logo's earthy palette
     };
 
     /// <summary>
@@ -129,7 +129,7 @@ public static class VisualCatalog
     public static readonly Color AttackHighlight = new(1f, 0.25f, 0.2f, 0.6f);
     public static readonly Color SelectHighlight = new(1f, 0.9f, 0.3f, 0.6f);
     /// <summary>Gold, for the order markers floating over your figures and the picked order chip.</summary>
-    public static readonly Color MarkerColor = new(1f, 0.82f, 0.25f);
+    public static readonly Color MarkerColor = new(0.86f, 0.68f, 0.36f); // tarnished gold, the UI accent too
     /// <summary>The ring at the base of the selected figure.</summary>
     public static readonly Color SelectedRing = new(1f, 0.84f, 0.3f);
 
@@ -143,10 +143,10 @@ public static class VisualCatalog
     public static readonly Color FloatingTextOutline = new(0, 0, 0, 0.85f);
 
     /// <summary>The procedural sky: a blue zenith, a pale horizon and a dark brown ground below it.</summary>
-    public static readonly Color SkyTop = new(0.30f, 0.45f, 0.70f);
-    public static readonly Color SkyHorizon = new(0.68f, 0.72f, 0.76f);
+    public static readonly Color SkyTop = new(0.16f, 0.19f, 0.25f);
+    public static readonly Color SkyHorizon = new(0.62f, 0.47f, 0.33f);
     public static readonly Color GroundBottom = new(0.12f, 0.10f, 0.08f);
-    public static readonly Color GroundHorizon = new(0.45f, 0.42f, 0.38f);
+    public static readonly Color GroundHorizon = new(0.36f, 0.28f, 0.21f);
     /// <summary>The sun: a slightly warm white.</summary>
-    public static readonly Color SunColor = new(1f, 0.95f, 0.86f);
+    public static readonly Color SunColor = new(1f, 0.88f, 0.72f); // warm, late-afternoon gold
 }

@@ -10,9 +10,12 @@ config_version=5
 
 [application]
 
-config/name="Champions of Shackle"
+config/name="Shackle: The Realm of Battle"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Godot/app_userdata/Champions of Shackle"
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
+config/icon="res://assets/ui/icon.png"
 
 [display]
 

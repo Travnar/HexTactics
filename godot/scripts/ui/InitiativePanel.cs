@@ -126,8 +126,8 @@ public partial class InitiativePanel : Control
         var label = Ui.Label("?", 18);
         label.AutowrapMode = TextServer.AutowrapMode.Off;
         label.HorizontalAlignment = HorizontalAlignment.Center;
-        label.AddThemeColorOverride("font_color", new Color(0.08f, 0.09f, 0.11f));
-        var panel = Ui.Panel(label, new Color("e8e2d0"));
+        Ui.Ink(label);
+        var panel = Ui.Panel(label, UiTheme.Parchment);
         var style = (StyleBoxFlat)panel.GetThemeStylebox("panel");
         style.ContentMarginLeft = style.ContentMarginRight = 8;
         style.ContentMarginTop = style.ContentMarginBottom = 4;

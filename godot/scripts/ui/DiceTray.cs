@@ -47,10 +47,10 @@ public partial class DiceTray : Control
     /// <summary>The color of a face. Faces that don't count for this roll (a Shield on attack, a Blade on defense) are grey.</summary>
     public static Color FaceColor(DieFace f, bool attack) => f switch
     {
-        DieFace.Blade when attack => new Color("ff7060"),
-        DieFace.Shield when !attack => new Color("70a0ff"),
-        DieFace.Crest => new Color("ffd060"),
-        _ => new Color("777777"),
+        DieFace.Blade when attack => new Color("d8644a"),   // blood-red iron
+        DieFace.Shield when !attack => new Color("86a2c4"), // cold steel blue
+        DieFace.Crest => new Color("d6af5e"),               // tarnished gold
+        _ => new Color("6e675f"),                           // dull gunmetal
     };
 
     /// <summary>A face as colored BBCode text.</summary>
@@ -161,7 +161,7 @@ public partial class DiceTray : Control
         var label = Ui.Label(f.ToString(), 15);
         label.AutowrapMode = TextServer.AutowrapMode.Off;
         label.HorizontalAlignment = HorizontalAlignment.Center;
-        label.AddThemeColorOverride("font_color", new Color(0.08f, 0.09f, 0.11f));
+        Ui.Ink(label);
         label.MouseFilter = MouseFilterEnum.Ignore;
         var panel = Ui.Panel(label, FaceColor(f, attack));
         panel.MouseFilter = MouseFilterEnum.Ignore;

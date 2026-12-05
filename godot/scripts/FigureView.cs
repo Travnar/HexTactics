@@ -117,6 +117,7 @@ public partial class FigureView : Node3D
             Text = card.Name.Split(' ')[^1],
             Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
             Position = new Vector3(0, height + 0.2f, 0),
+            Font = UI.UiTheme.BodyBold,
             FontSize = 48,
             PixelSize = 0.0045f,
             OutlineSize = 10,
@@ -127,6 +128,7 @@ public partial class FigureView : Node3D
         {
             Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
             Position = new Vector3(0, height + 0.6f, 0),
+            Font = UI.UiTheme.BodyBold,
             FontSize = 64,
             PixelSize = 0.009f,
             OutlineSize = 16,

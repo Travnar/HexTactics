@@ -127,6 +127,7 @@ public partial class Hud : CanvasLayer
         layer.AddChild(_message);
 
         _bannerText = Ui.Label("", 30);
+        UiTheme.StyleHeading(_bannerText, 28);
         _bannerText.AutowrapMode = TextServer.AutowrapMode.Off;
         _bannerText.HorizontalAlignment = HorizontalAlignment.Center;
         _banner = Ui.Panel(_bannerText);

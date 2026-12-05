@@ -17,18 +17,25 @@ internal static class Ui
         return panel;
     }
 
+    /// <summary>
+    /// EB Garamond sets smaller than a sans at the same pixel size, so body text gets this many pixels more than callers
+    /// ask for (sizes were chosen for the old default font).
+    /// </summary>
+    public const int BodyBoost = 2;
+
     public static Label Label(string text = "", int size = 16)
     {
         var l = new Label { Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        l.AddThemeFontSizeOverride("font_size", size);
+        l.AddThemeFontSizeOverride("font_size", size + BodyBoost);
         return l;
     }
 
     public static RichTextLabel Rich(int size = 15)
     {
         var r = new RichTextLabel { BbcodeEnabled = true, FitContent = true, ScrollActive = false };
-        r.AddThemeFontSizeOverride("normal_font_size", size);
+        r.AddThemeFontSizeOverride("normal_font_size", size + BodyBoost);
         r.AddThemeFontSizeOverride("bold_font_size", size);
+        r.AddThemeFontSizeOverride("italics_font_size", size + BodyBoost);
         return r;
     }
 
@@ -61,13 +68,13 @@ internal static class Ui
         host.AddChild(center);
     }
 
-    /// <summary>A large heading in the accent color.</summary>
+    /// <summary>A large heading: Cinzel in the accent gold (see <see cref="UiTheme.StyleHeading"/>).</summary>
     public static Label Heading(string text, int size = 30)
     {
         var l = Label(text, size);
         l.AutowrapMode = TextServer.AutowrapMode.Off;
         l.HorizontalAlignment = HorizontalAlignment.Center;
-        l.AddThemeColorOverride("font_color", UiTheme.Accent);
+        UiTheme.StyleHeading(l, size);
         return l;
     }
 
@@ -75,10 +82,20 @@ internal static class Ui
     public static Button MenuButton(string text, System.Action onPressed)
     {
         var b = Button(text, onPressed);
-        b.CustomMinimumSize = new Vector2(260, 44);
+        b.CustomMinimumSize = new Vector2(260, 46);
+        b.AddThemeFontSizeOverride("font_size", 20);
         b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         return b;
     }
 
     public static string Hex(Color c) => c.ToHtml(false);
+
+    /// <summary>Dark ink for a label on a light face (a die, a parchment chip): no outline or shadow to muddy it.</summary>
+    public static void Ink(Label label)
+    {
+        label.AddThemeColorOverride("font_color", new Color(0.09f, 0.06f, 0.04f));
+        label.AddThemeConstantOverride("outline_size", 0);
+        label.AddThemeColorOverride("font_shadow_color", Colors.Transparent);
+        label.AddThemeFontOverride("font", UiTheme.Display);
+    }
 }

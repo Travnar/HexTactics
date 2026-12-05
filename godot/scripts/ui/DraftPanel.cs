@@ -20,8 +20,8 @@ public partial class DraftPanel : VBoxContainer
     /// <summary>Raised with a map id when the player picks a playable map other than the current one.</summary>
     public event Action<string>? MapPicked;
 
-    private static readonly Color RowColor = new(0.14f, 0.15f, 0.18f, 0.9f);
-    private static readonly Color PickedRowColor = new(0.18f, 0.27f, 0.20f, 0.95f);
+    private static readonly Color RowColor = new(0.12f, 0.10f, 0.085f, 0.92f);       // worn leather
+    private static readonly Color PickedRowColor = new(0.27f, 0.17f, 0.08f, 0.95f);  // warm bronze: in your army
 
     private IReadOnlyDictionary<string, UnitCard> _cards = new Dictionary<string, UnitCard>();
     private int _zoneSize;
