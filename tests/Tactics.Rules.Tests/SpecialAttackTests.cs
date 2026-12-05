@@ -196,7 +196,7 @@ public class SpecialAttackTests
         var cards = Cards;
         Assert.True(cards["ruinmaw"].Has(Abilities.Flying) && cards["ruinmaw"].Has(Abilities.AreaAttack));
         Assert.Equal("burst", cards["master_grell"].Get(Abilities.AreaAttack)!.Settings.Text("shape", ""));
-        Assert.Equal(11, cards["sibyl_vash"].Get(Abilities.OmenStrike)!.Settings.Int("needed", 0));
+        Assert.Equal(13, cards["sibyl_vash"].Get(Abilities.OmenStrike)!.Settings.Int("needed", 0));
         Assert.Equal(15, cards["linkward_guard"].Get(Abilities.OmenWard)!.Settings.Int("needed", 0));
     }
 
