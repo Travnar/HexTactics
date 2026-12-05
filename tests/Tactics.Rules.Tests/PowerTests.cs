@@ -16,7 +16,7 @@ public class PowerTests
         new(id, name, "", new AbilitySettings(settings.ToDictionary(x => x.Item1, x => x.Item2).ToImmutableDictionary()));
 
     /// <summary>Halveth has the power and is acting at (5,4); Sentinels at (5,6),(6,6),(7,6); Kesh far off at (12,8).</summary>
-    private static GameState Ready(CardAbility power)
+    internal static GameState Ready(CardAbility power)
     {
         var cards = Cards.ToDictionary(kv => kv.Key, kv => kv.Value);
         cards["warden_halveth"] = cards["warden_halveth"].AddAbility(power);
@@ -27,9 +27,9 @@ public class PowerTests
             .Place(6, 12, 8).Place(7, 13, 9).Place(8, 11, 9).Place(9, 10, 9).Place(10, 9, 9);
     }
 
-    private static CardAbility Exchange => Power(Abilities.Exchange, "Chain Exchange", ("range", "4"));
-    private static CardAbility Blink => Power(Abilities.Blink, "Slip the Chain", ("range", "3"));
-    private static CardAbility Raise => Power(Abilities.Raise, "Rekindle");
+    internal static CardAbility Exchange => Power(Abilities.Exchange, "Chain Exchange", ("range", "4"));
+    internal static CardAbility Blink => Power(Abilities.Blink, "Slip the Chain", ("range", "3"));
+    internal static CardAbility Raise => Power(Abilities.Raise, "Rekindle");
 
     [Fact]
     public void Registry_KnowsThePowers()

@@ -26,7 +26,7 @@ public static class OrderPlanner
                 // Lava is ignored here: this only ranks units for Order markers; ActivationPlanner prices lava when it picks a move.
                 foreach (var (dest, path) in Movement.Reachable(view, f.Id, Abilities.HasLeap(view.CardOf(f))))
                 {
-                    var moved = Evaluation.WithFigureAt(view, f.Id, dest, Movement.TailAfter(f, path));
+                    var moved = Evaluation.WithFigureAt(view, f.Id, dest, Movement.TailAfter(view, f, path));
                     best = Math.Max(best, Evaluation.BestAttackFrom(moved, moved.Figures[f.Id], me));
                 }
                 offense += best;

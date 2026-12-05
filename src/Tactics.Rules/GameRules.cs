@@ -198,6 +198,9 @@ public static class GameRules
         var reach = Movement.Reachable(s, fig.Id, m.UseLeap);
         if (!reach.TryGetValue(m.Destination, out var path)) return (s, "That hex can't be reached.");
         if (Carrying.Problem(s, fig, m.Destination, m.Carried) is { } carryErr) return (s, carryErr);
+        if (m.Facing is { } chosen && !Movement.LandingFacings(s, fig, m.Destination).Contains(chosen))
+            return (s, "It can't face that way there.");
+        int facing = m.Facing ?? Movement.DefaultFacing(s, fig, path);
 
         s = s with { Current = act with { Moved = act.Moved.Add(fig.Id) } };
         bool ignores = Abilities.IgnoresDisengage(s.CardOf(fig));
@@ -217,16 +220,7 @@ public static class GameRules
                     events.Add(new FigureMoved(fig.Id, segment.ToList()));
                     segment.Clear();
                 }
-                foreach (var strikerId in strikers)
-                {
-                    if (!s.Figures.ContainsKey(strikerId)) continue;
-                    var (faces, rng) = Dice.Roll(s.Rng, Constants.DisengageDice);
-                    s = s with { Rng = rng };
-                    int wounds = Dice.Blades(faces);
-                    events.Add(new DisengageStruck(strikerId, fig.Id, faces, wounds));
-                    s = ApplyWounds(s, fig.Id, wounds, events);
-                    if (!s.Figures.ContainsKey(fig.Id) || s.Phase == Phase.GameOver) return (s, null);
-                }
+                if (!Strike(strikers)) return (s, null);
             }
             // A large figure's tail follows onto the hex its head left.
             if (tail is not null) tail = at;
@@ -247,11 +241,35 @@ public static class GameRules
             at = step;
         }
         if (segment.Count > 0) events.Add(new FigureMoved(fig.Id, segment));
+        // On landing it turns to its facing; a large figure pivots on its head so its tail sits behind it, which can draw
+        // disengage strikes from enemies only its old tail stood beside.
+        Hex? endTail = tail is null ? null : Movement.TailFor(m.Destination, facing);
+        if (tail is { } walked && endTail != walked && !ignores
+            && !Strike(Disengage.Strikers(s, s.Figures[fig.Id], Movement.Footprint(at, walked), Movement.Footprint(at, endTail))))
+            return (s, null);
+        s = s with { Figures = s.Figures.SetItem(fig.Id, s.Figures[fig.Id] with { Facing = facing, Tail = endTail }) };
+        events.Add(new FigureTurned(fig.Id, facing, endTail));
         // Carried figures come down once the carrier's path is done; if a strike or fall stopped it above, they never left.
         s = Carrying.SetDown(s, fig.Id, m.Carried, events);
         s = BurnIfOnLava(s, fig.Id, events);
         s = Coffers.OpenIfOnCoffer(s, fig.Id, events);
         return (Shrines.ClaimIfOnShrine(s, fig.Id, events), null);
+
+        // Rolls each striker's disengage strike in turn; false once the mover is destroyed or the game is over.
+        bool Strike(IReadOnlyList<int> strikers)
+        {
+            foreach (var strikerId in strikers)
+            {
+                if (!s.Figures.ContainsKey(strikerId)) continue;
+                var (faces, rng) = Dice.Roll(s.Rng, Constants.DisengageDice);
+                s = s with { Rng = rng };
+                int wounds = Dice.Blades(faces);
+                events.Add(new DisengageStruck(strikerId, fig.Id, faces, wounds));
+                s = ApplyWounds(s, fig.Id, wounds, events);
+                if (!s.Figures.ContainsKey(fig.Id) || s.Phase == Phase.GameOver) return false;
+            }
+            return true;
+        }
     }
 
     /// <summary>

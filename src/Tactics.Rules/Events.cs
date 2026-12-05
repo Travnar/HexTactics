@@ -14,6 +14,9 @@ public sealed record TurnSkipped(PlayerId Player, int OrderIndex, string UnitId)
 
 public sealed record FigureMoved(int FigureId, IReadOnlyList<Hex> Path) : GameEvent;
 
+/// <summary>A figure now faces <see cref="Facing"/> (after every completed move, and on a turn in place); <see cref="Tail"/> is a large figure's tail after it.</summary>
+public sealed record FigureTurned(int FigureId, int Facing, Hex? Tail) : GameEvent;
+
 /// <summary>A defender with Spite blocked more than it was hit in melee and wounded its attacker back.</summary>
 public sealed record SpiteStruck(int DefenderId, int AttackerId, int Wounds) : GameEvent;
 public sealed record DisengageStruck(int StrikerId, int MoverId, IReadOnlyList<DieFace> Faces, int Wounds) : GameEvent;

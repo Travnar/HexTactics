@@ -176,7 +176,7 @@ public static class SpecialAttacks
     {
         var unitId = RaiseFrom(s, f)!;
         int id = s.Units[unitId].FigureIds.First(i => !s.Figures.ContainsKey(i));
-        s = s with { Figures = s.Figures.Add(id, new Figure(id, unitId, target, 0)) };
+        s = s with { Figures = s.Figures.Add(id, new Figure(id, unitId, target, 0) { Facing = Facings.Toward(f.Hex, target) }) };
         events.Add(new FigureRaised(f.Id, id, unitId, target));
         return Arrive(s, id, events);
     }

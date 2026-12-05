@@ -45,7 +45,7 @@ public static class ActivationPlanner
                     options.AddRange(Movement.Reachable(view, f.Id, true).Where(kv => !plain.ContainsKey(kv.Key)).Select(kv => (Dest: kv.Key, Path: kv.Value, Leap: true)));
                 foreach (var (dest, path, useLeap) in options.OrderBy(o => o.Dest.Q).ThenBy(o => o.Dest.R))
                 {
-                    var moved = Evaluation.WithFigureAt(view, f.Id, dest, Movement.TailAfter(f, path));
+                    var moved = Evaluation.WithFigureAt(view, f.Id, dest, Movement.TailAfter(view, f, path));
                     double value = PositionValue(moved, moved.Figures[f.Id], me) - DisengageCost * RiskDice(view, f, path)
                         - Evaluation.TerrainLoss(view, f, dest);
                     double gain = value - stay;

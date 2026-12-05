@@ -155,10 +155,13 @@ public static class Movement
             }
 
         bool Free(Hex h) => s.FigureAt(h) is not { } o || o.Id == f.Id;
+        var landable = new Dictionary<Hex, bool>();
         var best = new Dictionary<Hex, Snake>();
         foreach (var (node, n) in strikes)
         {
-            if (node.Head == f.Hex || !Free(node.Head) || !Free(node.Tail) || !Level(s, node.Head, node.Tail)) continue;
+            if (node.Head == f.Hex || !Free(node.Head)) continue;
+            if (!landable.TryGetValue(node.Head, out bool ok)) landable[node.Head] = ok = LandingFacings(s, f, node.Head).Count > 0;
+            if (!ok) continue;
             if (!best.TryGetValue(node.Head, out var b) || n < strikes[b] || n == strikes[b] && node.Cost < b.Cost)
                 best[node.Head] = node;
         }
@@ -173,9 +176,55 @@ public static class Movement
         return result;
     }
 
-    /// <summary>Where a large figure's tail ends after walking <paramref name="path"/>: the hex its head stood on last.</summary>
-    public static Hex? TailAfter(Figure f, IReadOnlyList<Hex> path) =>
-        !f.IsLarge ? null : path.Count >= 2 ? path[^2] : f.Hex;
+    /// <summary>The hex directly behind <paramref name="head"/> facing <paramref name="facing"/>: where a large figure's tail goes.</summary>
+    public static Hex TailFor(Hex head, int facing) => head - Hex.Directions[facing];
+
+    /// <summary>
+    /// The facings the figure may land with at <paramref name="destination"/>, ascending: all six for a figure on one hex;
+    /// for a large figure, those whose tail hex is on the board, holds no terrain piece or other figure, and is the same
+    /// height as the head.
+    /// </summary>
+    public static IReadOnlyList<int> LandingFacings(GameState s, Figure f, Hex destination)
+    {
+        if (!f.IsLarge) return [0, 1, 2, 3, 4, 5];
+        var result = new List<int>(6);
+        for (int i = 0; i < 6; i++)
+        {
+            var t = TailFor(destination, i);
+            if (s.Board.TryGetTile(t, out var tile) && tile.Feature == Feature.None
+                && (s.FigureAt(t) is not { } o || o.Id == f.Id) && Level(s, destination, t))
+                result.Add(i);
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// The facing a move along <paramref name="path"/> lands with when none is chosen: the way of its last step (or, for
+    /// a leap or flight that ends on a hex that isn't beside the last one, the way toward it). A large figure that can't
+    /// land that way takes the nearest facing it can, clockwise first.
+    /// </summary>
+    public static int DefaultFacing(GameState s, Figure f, IReadOnlyList<Hex> path)
+    {
+        var dest = path[^1];
+        var from = path.Count >= 2 ? path[^2] : f.Hex;
+        int facing = Facings.DirectionOf(from, dest) ?? Facings.Toward(from, dest);
+        if (!f.IsLarge) return facing;
+        var ok = LandingFacings(s, f, dest);
+        if (ok.Contains(facing) || ok.Count == 0) return facing;
+        for (int k = 1; k <= 3; k++)
+        {
+            if (ok.Contains((facing + 6 - k) % 6)) return (facing + 6 - k) % 6;
+            if (ok.Contains((facing + k) % 6)) return (facing + k) % 6;
+        }
+        return facing;
+    }
+
+    /// <summary>Where a large figure's tail ends after walking <paramref name="path"/> with its default facing; null for a one-hex figure.</summary>
+    public static Hex? TailAfter(GameState s, Figure f, IReadOnlyList<Hex> path) =>
+        f.IsLarge ? TailFor(path[^1], DefaultFacing(s, f, path)) : null;
+
+    /// <summary>The hex a large figure's tail stands on after walking <paramref name="path"/>, before it pivots to its facing.</summary>
+    internal static Hex WalkedTail(Figure f, IReadOnlyList<Hex> path) => path.Count >= 2 ? path[^2] : f.Hex;
 
     private readonly record struct Snake(Hex Head, Hex Tail, int Cost);
 
@@ -189,10 +238,11 @@ public static class Movement
     /// What moving the figure to <paramref name="destination"/> would do, without doing it: the path the rules walk,
     /// its move cost, and the disengage strikers in roll order (one entry per strike). Null if the hex can't be reached.
     /// </summary>
-    public static MovePreview? Preview(GameState s, int figureId, Hex destination, bool useLeap)
+    public static MovePreview? Preview(GameState s, int figureId, Hex destination, bool useLeap, int? facing = null)
     {
         if (!Reachable(s, figureId, useLeap).TryGetValue(destination, out var path)) return null;
         var f = s.Figures[figureId];
+        if (facing is { } chosen && !LandingFacings(s, f, destination).Contains(chosen)) return null;
         var card = s.CardOf(f);
         if (Abilities.Flies(card))
             return new MovePreview(figureId, destination, false, path, path.Count,
@@ -213,7 +263,10 @@ public static class Movement
             at = step;
         }
         if (useLeap) cost -= steepest; // the one leap step ignores climb cost; it is always the steepest
-        bool lava = Burns(s, f, destination) || TailAfter(f, path) is { } endTail && Burns(s, f, endTail);
+        Hex? endTail = f.IsLarge ? TailFor(destination, facing ?? DefaultFacing(s, f, path)) : null;
+        if (endTail is { } et && tail is { } walked && et != walked && !ignores)
+            strikers.AddRange(Disengage.Strikers(s, f, Footprint(destination, walked), Footprint(destination, et)));
+        bool lava = Burns(s, f, destination) || endTail is { } t2 && Burns(s, f, t2);
         return new MovePreview(figureId, destination, useLeap, path, cost, strikers, lava, fallDice);
     }
 

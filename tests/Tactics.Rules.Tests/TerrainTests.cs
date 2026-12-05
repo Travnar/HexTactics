@@ -264,9 +264,9 @@ public class TerrainTests
         var s = ActiveTurn(Game(Map(terrain: At('L', (4, 5)))), P(0), "warden_halveth", "kesh_brokenchain")
             .Only(1, 6).Place(1, 2, 5).Place(6, 13, 0);
         var events = Do(ref s, new MoveFigure(P(0), 1, H(4, 5), false));
-        Assert.Equal(new[] { typeof(FigureMoved), typeof(TerrainWounded), typeof(FigureWounded) }, events.Select(e => e.GetType()));
-        Assert.Equal(new TerrainWounded(1, Terrain.Lava), events[1]);
-        Assert.Equal(new FigureWounded(1, Constants.LavaWounds, 5 - Constants.LavaWounds), events[2]);
+        Assert.Equal(new[] { typeof(FigureMoved), typeof(FigureTurned), typeof(TerrainWounded), typeof(FigureWounded) }, events.Select(e => e.GetType()));
+        Assert.Equal(new TerrainWounded(1, Terrain.Lava), events[2]);
+        Assert.Equal(new FigureWounded(1, Constants.LavaWounds, 5 - Constants.LavaWounds), events[3]);
         Assert.Equal(1, s.Figures[1].Wounds);
         Assert.Equal(H(4, 5), s.Figures[1].Hex);
     }
@@ -296,6 +296,7 @@ public class TerrainTests
             new GameEvent[]
             {
                 new FigureMoved(3, events.OfType<FigureMoved>().Single().Path),
+                new FigureTurned(3, events.OfType<FigureTurned>().Single().Facing, null),
                 new TerrainWounded(3, Terrain.Lava),
                 new FigureWounded(3, 1, 0),
                 new FigureDestroyed(3),

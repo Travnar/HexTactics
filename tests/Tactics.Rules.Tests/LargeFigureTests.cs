@@ -19,7 +19,7 @@ public class LargeFigureTests
     }
 
     /// <summary>Halveth acting, head at (5,4) and tail at (4,4); everyone else well away.</summary>
-    private static GameState Ready(Func<int, int, int>? heights = null, Func<int, int, Terrain>? terrain = null)
+    internal static GameState Ready(Func<int, int, int>? heights = null, Func<int, int, Terrain>? terrain = null)
     {
         var s = Game(heights, terrain);
         AllOrders(ref s, Three("warden_halveth"), Three("kesh_brokenchain"));
@@ -83,7 +83,7 @@ public class LargeFigureTests
         var reach = Movement.Reachable(s, 1, false);
         Assert.NotEmpty(reach);
         Assert.Contains(H(6, 4), reach.Keys);
-        Assert.All(reach, kv => Assert.Equal(s.HeightAt(kv.Key), s.HeightAt(Movement.TailAfter(s.Figures[1], kv.Value)!.Value)));
+        Assert.All(reach, kv => Assert.Equal(s.HeightAt(kv.Key), s.HeightAt(Movement.TailAfter(s, s.Figures[1], kv.Value)!.Value)));
     }
 
     [Fact]
@@ -93,9 +93,9 @@ public class LargeFigureTests
         var s = Ready(heights: (c, _) => c == 6 ? 1 : 0);
         var reach = Movement.Reachable(s, 1, false);
         Assert.Contains(H(8, 4), reach.Keys);
-        Assert.Equal(H(7, 4), Movement.TailAfter(s.Figures[1], reach[H(8, 4)]));
+        Assert.Equal(H(7, 4), Movement.TailAfter(s, s.Figures[1], reach[H(8, 4)]));
         // It may stop on the rise only with its tail up there too.
-        if (reach.TryGetValue(H(6, 4), out var onRise)) Assert.Equal(1, s.HeightAt(Movement.TailAfter(s.Figures[1], onRise)!.Value));
+        if (reach.TryGetValue(H(6, 4), out var onRise)) Assert.Equal(1, s.HeightAt(Movement.TailAfter(s, s.Figures[1], onRise)!.Value));
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public class LargeFigureTests
         Do(ref s, new MoveFigure(P(0), 1, H(8, 4)));
         Assert.Equal(H(8, 4), s.Figures[1].Hex);
         Assert.Equal(H(7, 4), s.Figures[1].Tail);
-        Assert.Equal(H(7, 4), Movement.TailAfter(Ready().Figures[1], Movement.Reachable(Ready(), 1, false)[H(8, 4)]));
+        Assert.Equal(H(7, 4), Movement.TailAfter(Ready(), Ready().Figures[1], Movement.Reachable(Ready(), 1, false)[H(8, 4)]));
     }
 
     [Fact]
@@ -128,12 +128,12 @@ public class LargeFigureTests
     [Fact]
     public void ItCantEndWithEitherHexOnAnotherFigure()
     {
-        // Orra stands at (7,4): the head can pass her, but a move to (8,4) would leave the tail on her.
+        // Orra stands at (7,4): the head can pass her, but no landing may leave the tail on her.
         var s = Ready().Place(2, 7, 4);
         var reach = Movement.Reachable(s, 1, false);
-        if (reach.TryGetValue(H(8, 4), out var path)) Assert.NotEqual(H(7, 4), path[^2]);
+        Assert.All(reach.Keys, h => Assert.All(Movement.LandingFacings(s, s.Figures[1], h), f => Assert.NotEqual(H(7, 4), Movement.TailFor(h, f))));
         Assert.DoesNotContain(H(7, 4), reach.Keys);
-        Assert.All(reach, kv => Assert.NotEqual(H(7, 4), Movement.TailAfter(s.Figures[1], kv.Value)));
+        Assert.All(reach, kv => Assert.NotEqual(H(7, 4), Movement.TailAfter(s, s.Figures[1], kv.Value)));
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public class LargeFigureTests
         // (7,4) is lava: a move to (8,4) ends with the tail on it.
         var s = Ready(terrain: (c, r) => (c, r) == (7, 4) ? Terrain.Lava : Terrain.Ground);
         var reach = Movement.Reachable(s, 1, false);
-        Assert.Equal(H(7, 4), Movement.TailAfter(s.Figures[1], reach[H(8, 4)]));
+        Assert.Equal(H(7, 4), Movement.TailAfter(s, s.Figures[1], reach[H(8, 4)]));
         Assert.True(Movement.Preview(s, 1, H(8, 4), false)!.EndsOnLava);
         Do(ref s, new MoveFigure(P(0), 1, H(8, 4)));
         Assert.Equal(Constants.LavaWounds, s.Figures[1].Wounds);

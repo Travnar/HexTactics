@@ -22,7 +22,7 @@ public class CarryTests
     /// Kesh carries and is acting at (5,4), Skirmishers 8 at (4,4) and 9 at (6,4) beside him, 10 at (5,7) not beside him,
     /// Vell at (5,3) beside him. The Ironbound stand far off.
     /// </summary>
-    private static GameState Ready(Func<int, int, int>? heights = null, ulong seed = 1, CardAbility? haul = null)
+    internal static GameState Ready(Func<int, int, int>? heights = null, ulong seed = 1, CardAbility? haul = null)
     {
         var cards = Cards.ToDictionary(kv => kv.Key, kv => kv.Value);
         cards["kesh_brokenchain"] = cards["kesh_brokenchain"].AddAbility(haul ?? Haul());
