@@ -67,4 +67,8 @@ public static class Pacing
     public static float Blink => Scaled(0.18f);
     /// <summary>The hold after a fallen figure is raised.</summary>
     public static float Raise => Scaled(0.6f);
+    /// <summary>Each of the three legs of a carried figure's ride: up off its hex, across, and down beside its carrier.</summary>
+    public static float Carry => Scaled(0.22f);
+    /// <summary>How high a carried figure rides above the board.</summary>
+    public const float CarryLift = 0.9f;
 }

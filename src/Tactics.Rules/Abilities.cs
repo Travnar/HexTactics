@@ -31,6 +31,8 @@ public static class Abilities
     public const string Blink = "blink";
     /// <summary>A power: bring back a fallen figure of a friendly common squad onto an empty hex beside it, at full life.</summary>
     public const string Raise = "raise";
+    /// <summary>Moving, take up to "maxFigures" adjacent friendly figures of the listed "cards" along (<see cref="Carrying"/>).</summary>
+    public const string Carry = "carry";
 
     /// <summary>Undermine: higher ground gives a defender no extra die against this figure's attacks.</summary>
     public static bool IgnoresHeightDefense(UnitCard attacker) => attacker.Has(Undermine);

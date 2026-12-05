@@ -196,6 +196,10 @@ public static class VisualCatalog
     public static readonly Color SelectHighlight = new(1f, 0.9f, 0.3f, 0.6f);
     /// <summary>Where a special attack can be aimed.</summary>
     public static readonly Color SpecialHighlight = new(0.7f, 0.45f, 1f, 0.55f);
+    /// <summary>Carry: figures that could come along, and where the one being placed could be set down.</summary>
+    public static readonly Color CarryHighlight = new(0.95f, 0.6f, 0.25f, 0.6f);
+    /// <summary>Carry: a figure already taken along, and the hex it will be set down on.</summary>
+    public static readonly Color CarriedHighlight = new(1f, 0.8f, 0.45f, 0.85f);
     /// <summary>Gold, for the order markers floating over your figures and the picked order chip.</summary>
     public static readonly Color MarkerColor = new(0.86f, 0.68f, 0.36f); // tarnished gold, the UI accent too
     /// <summary>The ring at the base of the selected figure.</summary>

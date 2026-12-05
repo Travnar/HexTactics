@@ -56,7 +56,7 @@ public static class ActivationPlanner
                     }
                 }
             }
-            if (bestMove is not null) return bestMove;
+            if (bestMove is not null) return WithLoad(view, bestMove, me);
         }
 
         // 2. Best attack available now.
@@ -124,6 +124,30 @@ public static class ActivationPlanner
             default:
                 return 0;
         }
+    }
+
+    /// <summary>
+    /// A carrier's move with its load: every figure it may carry that can be set down nearer an enemy than it stands now,
+    /// each on the free hex beside the destination that is nearest an enemy (ties to the lower (Q, R)).
+    /// </summary>
+    private static MoveFigure WithLoad(GameState s, MoveFigure move, PlayerId me)
+    {
+        var carrier = s.Figures[move.FigureId];
+        if (s.CardOf(carrier).Get(Abilities.Carry) is not { } carry) return move;
+        var load = new List<CarriedFigure>();
+        foreach (var f in Carrying.Eligible(s, carrier))
+        {
+            if (load.Count >= Carrying.MaxFigures(carry)) break;
+            var lifted = load.Select(c => c.FigureId).Append(f.Id).ToHashSet();
+            var taken = load.Select(c => c.SetDown).ToHashSet();
+            int now = Evaluation.DistanceToNearestEnemy(s, f.Hex, me);
+            var best = Carrying.SetDownHexes(s, carrier, move.Destination, f, lifted, taken)
+                .Where(h => Evaluation.DistanceToNearestEnemy(s, h, me) < now)
+                .OrderBy(h => Evaluation.DistanceToNearestEnemy(s, h, me)).ThenBy(h => h.Q).ThenBy(h => h.R)
+                .Select(h => (Hex?)h).FirstOrDefault();
+            if (best is { } hex) load.Add(new CarriedFigure(f.Id, hex));
+        }
+        return load.Count == 0 ? move : move with { Carried = load };
     }
 
     private static double PositionValue(GameState s, Figure f, PlayerId me) =>

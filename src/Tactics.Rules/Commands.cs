@@ -10,7 +10,12 @@ public abstract record Command(PlayerId Player);
 /// </summary>
 public sealed record AssignOrders(PlayerId Player, IReadOnlyList<string> UnitIds, string? Feint = null) : Command(Player);
 
-public sealed record MoveFigure(PlayerId Player, int FigureId, Hex Destination, bool UseLeap = false) : Command(Player);
+/// <summary>A figure's move. A carrier may take figures with it (<see cref="Carrying"/>), each set down beside the destination.</summary>
+public sealed record MoveFigure(PlayerId Player, int FigureId, Hex Destination, bool UseLeap = false,
+    IReadOnlyList<CarriedFigure>? Carried = null) : Command(Player);
+
+/// <summary>A figure carried along on a <see cref="MoveFigure"/>, and the hex beside the destination it is set down on.</summary>
+public sealed record CarriedFigure(int FigureId, Hex SetDown);
 
 public sealed record AttackFigure(PlayerId Player, int AttackerId, int TargetId) : Command(Player);
 

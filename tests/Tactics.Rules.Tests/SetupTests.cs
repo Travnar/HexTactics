@@ -7,10 +7,11 @@ public class SetupTests
     public void Cards_MatchSpecTable()
     {
         var c = Cards;
-        Assert.Equal(21, c.Count);
+        Assert.Equal(22, c.Count);
         Assert.Equal(4, c["ossery_linkbinder"].Get(Abilities.Exchange)!.Settings.Int("range", 0));
         Assert.Equal(4, c["tamsin_slipchain"].Get(Abilities.Blink)!.Settings.Int("range", 0));
         Assert.True(c["vessa_ashwhisper"].Has(Abilities.Raise));
+        Assert.Equal(new[] { "ashmark_skirmishers" }, Carrying.Cards(c["brakka_haulbreaker"].Get(Abilities.Carry)!));
         var kesh = c["kesh_brokenchain"];
         Assert.Equal((6, 5, 1, 4, 2, 2), (kesh.Life, kesh.Move, kesh.Range, kesh.Attack, kesh.Defense, kesh.Climb));
         Assert.True(kesh.Has("leap"));

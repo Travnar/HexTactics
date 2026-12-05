@@ -247,6 +247,16 @@ public partial class EventPlayer : Node
                 tween.TweenProperty(blinker, "scale", full, Pacing.Blink).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
                 return;
             }
+            case FigureCarried fc when FigureLookup(fc.FigureId) is { } rider:
+            {
+                Hud.Log($"{Capitalize(FigureName(fc.CarrierId))} carries {FigureName(fc.FigureId)} along.");
+                var up = Vector3.Up * Pacing.CarryLift;
+                var tween = NewTween(Next);
+                tween.TweenProperty(rider, "position", Board.TopCenter(fc.From) + up, Pacing.Carry).SetTrans(Tween.TransitionType.Sine);
+                tween.TweenProperty(rider, "position", Board.TopCenter(fc.To) + up, Pacing.Carry).SetTrans(Tween.TransitionType.Sine);
+                tween.TweenProperty(rider, "position", Board.TopCenter(fc.To), Pacing.Carry).SetTrans(Tween.TransitionType.Sine);
+                return;
+            }
             case FigureRaised fr:
             {
                 Hud.Log($"[color=#{Ui.Hex(VisualCatalog.MendColor)}]{Capitalize(FigureName(fr.RaiserId))} calls a fallen figure back: {FigureName(fr.FigureId)} stands again.[/color]");

@@ -104,5 +104,10 @@
     "kin": "Ashborn", "calling": "Mystic",
     "life": 4, "move": 4, "range": 2, "attack": 2, "defense": 2, "climb": 1,
     "abilities": [{ "id": "raise", "name": "Rekindle",
-      "text": "Instead of attacking, call one fallen figure of your common squads back onto an empty hex beside Vessa, at full life. The squad that has lost the most comes first." }], "points": 85 }
+      "text": "Instead of attacking, call one fallen figure of your common squads back onto an empty hex beside Vessa, at full life. The squad that has lost the most comes first." }], "points": 85 },
+  { "id": "brakka_haulbreaker", "name": "Brakka Haulbreaker", "faction": "Unfettered", "kind": "Hero", "figureCount": 1,
+    "kin": "Ashborn", "calling": "Brawler",
+    "life": 5, "move": 4, "range": 1, "attack": 3, "defense": 3, "climb": 1,
+    "abilities": [{ "id": "carry", "name": "Haul", "settings": { "maxFigures": 2, "cards": ["ashmark_skirmishers"] },
+      "text": "When Brakka moves, up to 2 Ashmark Skirmishers beside him may come along, set down beside him where he stops. They take no disengage strikes and can still act on their own turn." }], "points": 80 }
 ]

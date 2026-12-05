@@ -15,6 +15,9 @@ public partial class MovePanel : Control
     public event Action<bool>? LeapToggled;
 
     private Label _text = null!;
+
+    /// <summary>What the panel says about the previewed move (for dev scripts).</summary>
+    public string Text => _text.Text;
     private Label _warning = null!;
     private CheckButton _leap = null!;
     private Button _move = null!;

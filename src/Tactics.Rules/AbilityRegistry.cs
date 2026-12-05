@@ -46,6 +46,11 @@ public static class AbilityRegistry
         [Abilities.Exchange] = [new("range", Kind.Number, Required: true, Min: 1, Max: 12)],
         [Abilities.Blink] = [new("range", Kind.Number, Required: true, Min: 1, Max: 12)],
         [Abilities.Raise] = [],
+        [Abilities.Carry] =
+        [
+            new("maxFigures", Kind.Number, Required: true, Min: 1, Max: 4),
+            new("cards", Kind.Word, Required: true),
+        ],
     };
 
     /// <summary>Checks that need more than one setting at a time: a message for the first problem, or null.</summary>

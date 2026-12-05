@@ -10,7 +10,8 @@ namespace Tactics.Game;
 /// <summary>
 /// Previews the selected figure's moves: hovering a blue hex paints its path and describes it in the move panel, a
 /// first click pins it and a second click (or the panel's Move button) moves there. Owns the Use Leap toggle, which
-/// applies to the previewed hex only.
+/// applies to the previewed hex only. A carrier's pinned move can take figures along: click one beside the carrier, then
+/// a lit hex beside the destination to set it down on (click a loaded figure again to leave it behind).
 /// </summary>
 public sealed class MovePreviewController
 {
@@ -29,6 +30,8 @@ public sealed class MovePreviewController
     private MoveFigure? _pendingMove; // a destination chosen with one click, moved to with a second
     private Hex? _previewHex;         // the hex the move panel describes, pinned or hovered
     private bool _useLeap;            // the Use Leap toggle, for the previewed hex only
+    private readonly List<CarriedFigure> _load = new(); // figures a carrier takes along on the pinned move
+    private int? _loading;            // a figure picked up, waiting for a hex to be set down on
 
     /// <param name="selected">The selected figure, if any.</param>
     /// <param name="canAct">Whether the human may act now.</param>
@@ -63,6 +66,8 @@ public sealed class MovePreviewController
         _pendingMove = null;
         _previewHex = null;
         _useLeap = false;
+        _load.Clear();
+        _loading = null;
         _hud.Move.Hide();
     }
 
@@ -112,7 +117,9 @@ public sealed class MovePreviewController
         var shown = plain is null || (choice && _useLeap) ? leap! : plain;
         _showSelection(figureId);
         _board.Highlight(shown.Path, VisualCatalog.PathHighlight);
-        _hud.Move.Show(MoveText(figureId, shown, leapOnly: plain is null), choice, _useLeap, pinned, LavaWarning(shown));
+        var text = MoveText(figureId, shown, leapOnly: plain is null);
+        if (pinned) text += ShowLoad(figureId, hex);
+        _hud.Move.Show(text, choice, _useLeap, pinned, LavaWarning(shown));
         return shown;
     }
 
@@ -129,6 +136,64 @@ public sealed class MovePreviewController
         if (Abilities.Flies(State.CardOf(State.Figures[figureId]))) text += " · flying";
         return text;
     }
+
+    /// <summary>
+    /// For a carrier's pinned move: lights the figures it could take along and, for the one being placed, where it could
+    /// be set down; returns the move panel's line about it ("" for a figure that can't carry).
+    /// </summary>
+    private string ShowLoad(int carrierId, Hex destination)
+    {
+        var carrier = State.Figures[carrierId];
+        if (State.CardOf(carrier).Get(Abilities.Carry) is not { } carry) return "";
+        var eligible = Carrying.Eligible(State, carrier);
+        if (eligible.Count == 0) return "";
+        var loaded = _load.Select(c => c.FigureId).ToHashSet();
+        _board.Highlight(eligible.Where(f => !loaded.Contains(f.Id) && f.Id != _loading).Select(f => f.Hex), VisualCatalog.CarryHighlight);
+        _board.Highlight(_load.Select(c => c.SetDown), VisualCatalog.CarriedHighlight);
+        if (_loading is int id)
+        {
+            _board.Highlight(new[] { State.Figures[id].Hex }, VisualCatalog.CarriedHighlight);
+            _board.Highlight(SetDownHexes(carrier, destination, id), VisualCatalog.CarryHighlight);
+            return $" · {carry.Name}: click a lit hex beside the destination to set {_figureName(id)} down.";
+        }
+        int max = Carrying.MaxFigures(carry);
+        string taking = _load.Count == 0 ? "" : $" Taking {string.Join(", ", _load.Select(c => _figureName(c.FigureId)))}.";
+        return _load.Count >= max
+            ? $" · {carry.Name}: {_load.Count} of {max}.{taking}"
+            : $" · {carry.Name}: {_load.Count} of {max}. Click a lit figure beside {_figureName(carrierId)} to take it along.{taking}";
+    }
+
+    private IReadOnlyList<Hex> SetDownHexes(Figure carrier, Hex destination, int figureId) =>
+        Carrying.SetDownHexes(State, carrier, destination, State.Figures[figureId],
+            _load.Select(c => c.FigureId).Append(figureId).ToHashSet(), _load.Select(c => c.SetDown).ToHashSet());
+
+    /// <summary>
+    /// A click while a carrier's move is pinned: places the figure being loaded on a lit hex, or picks up (or puts back) a
+    /// figure beside the carrier. False if the click wasn't about the load, so the board handles it as usual.
+    /// </summary>
+    public bool ClickLoad(Hex hex)
+    {
+        if (_pendingMove is not { } pending || !_canAct()) return false;
+        var carrier = State.Figures[pending.FigureId];
+        if (State.CardOf(carrier).Get(Abilities.Carry) is not { } carry) return false;
+        if (_loading is int id && SetDownHexes(carrier, pending.Destination, id).Contains(hex))
+        {
+            _load.Add(new CarriedFigure(id, hex));
+            _loading = null;
+        }
+        else if (Carrying.Eligible(State, carrier).FirstOrDefault(f => f.Hex == hex) is { } figure)
+        {
+            if (_load.RemoveAll(c => c.FigureId == figure.Id) > 0 || _loading == figure.Id) _loading = null;
+            else if (_load.Count < Carrying.MaxFigures(carry)) _loading = figure.Id;
+            else return true;
+        }
+        else return false;
+        ShowMovePreview(pending.FigureId, pending.Destination, pinned: true);
+        return true;
+    }
+
+    /// <summary>The pinned move as it will be sent: with its load, if any.</summary>
+    private MoveFigure WithLoad(MoveFigure move) => _load.Count == 0 ? move : move with { Carried = _load.ToList() };
 
     /// <summary>Hovering previews a destination, unless one is pinned.</summary>
     public void OnHover(Vector2 screen)
@@ -156,18 +221,20 @@ public sealed class MovePreviewController
     {
         if (_pendingMove is { } pending && pending.Destination == hex)
         {
-            _submit(pending);
+            _submit(WithLoad(pending));
             return;
         }
         if (MoveRoutes(figureId, hex) is null) return; // not a blue hex
         _pendingMove = null;
+        _load.Clear();
+        _loading = null;
         if (ShowMovePreview(figureId, hex, pinned: true) is { } shown)
             _pendingMove = new MoveFigure(_human, figureId, hex, shown.UseLeap);
     }
 
     public void OnMovePressed()
     {
-        if (_pendingMove is { } move && _canAct()) _submit(move);
+        if (_pendingMove is { } move && _canAct()) _submit(WithLoad(move));
     }
 
     public void OnLeapToggled(bool on)

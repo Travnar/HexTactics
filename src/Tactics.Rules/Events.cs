@@ -59,6 +59,9 @@ public sealed record FigureBlinked(int FigureId, Hex From, Hex To) : GameEvent;
 /// <summary>A Raise: <see cref="RaiserId"/> brought the fallen <see cref="FigureId"/> of <see cref="UnitId"/> back onto <see cref="At"/>.</summary>
 public sealed record FigureRaised(int RaiserId, int FigureId, string UnitId, Hex At) : GameEvent;
 
+/// <summary>A carried figure set down beside its carrier's destination, at the end of the carrier's move.</summary>
+public sealed record FigureCarried(int CarrierId, int FigureId, Hex From, Hex To) : GameEvent;
+
 /// <summary>The figure healed <see cref="Healed"/> wounds from a coffer's salve.</summary>
 public sealed record FigureHealed(int FigureId, int Healed, int RemainingLife) : GameEvent;
 

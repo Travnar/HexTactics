@@ -187,6 +187,29 @@ public class AgentTests
     }
 
     [Fact]
+    public void Agent_CarriesItsSkirmishersTowardTheEnemy()
+    {
+        var cards = Cards.ToDictionary(kv => kv.Key, kv => kv.Value);
+        cards["kesh_brokenchain"] = cards["kesh_brokenchain"].AddAbility(new CardAbility(Abilities.Carry, "Haul", "",
+            AbilitySettings.Of(("maxFigures", 2), ("cards", "ashmark_skirmishers"))));
+        var s = GameSetup.Create(Flat(14, 10), cards, Armies, Slots("ironbound", "unfettered"), 1);
+        Do(ref s, new AssignOrders(P(0), new[] { "0:warden_halveth", "0:warden_halveth", "0:warden_halveth" }));
+        Do(ref s, new AssignOrders(P(1), new[] { "1:kesh_brokenchain", "1:kesh_brokenchain", "1:kesh_brokenchain" }));
+        while (s.ActivePlayer != P(1)) Do(ref s, new EndActivation(s.ActivePlayer));
+        // Kesh at (6,8) with Skirmishers either side of him; the enemy waits up at row 1.
+        Hex H(int c, int r) => Hex.FromOffsetOddR(c, r);
+        var at = new Dictionary<int, Hex> { [6] = H(6, 8), [7] = H(1, 9), [8] = H(5, 8), [9] = H(7, 8), [10] = H(12, 9) };
+        foreach (var (id, hex) in at) s = s with { Figures = s.Figures.SetItem(id, s.Figures[id] with { Hex = hex }) };
+        Assert.Equal(new[] { 8, 9 }, Carrying.Eligible(s, s.Figures[6]).Select(f => f.Id));
+        var move = Assert.IsType<MoveFigure>(new GreedyAgent(1).Decide(PlayerView.For(s, P(1)), P(1)));
+        Assert.Equal(6, move.FigureId);
+        Assert.NotNull(move.Carried);
+        Assert.NotEmpty(move.Carried!);
+        var events = Do(ref s, move);
+        Assert.Equal(move.Carried!.Count, events.OfType<FigureCarried>().Count());
+    }
+
+    [Fact]
     public void Agent_PlacesAFeint_OnAUnitWithNoRealOrderWhenThereIsOne()
     {
         var s = TwoPlayer(2);

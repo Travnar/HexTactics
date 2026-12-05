@@ -101,6 +101,12 @@ public partial class HowToPlayPanel : Control
             "figure of one of your common squads back onto a hex beside the caster, at full life (the squad that has lost " +
             "the most comes first; heroes never return). A figure arriving this way burns on lava, opens a coffer and holds " +
             "a shrine, as if it had moved there.\n\n" +
+            H("Carrying") +
+            "A carrier, such as Brakka Haulbreaker, can take a few friendly figures of the kinds its card names along when it " +
+            "moves. Click its destination once, then click a lit figure beside it and a lit hex beside the destination to " +
+            "set that figure down on (click it again to leave it behind); click the destination again, or Move, to go. " +
+            "Carried figures take no disengage strikes and can still act on their own turn. If the carrier is struck down " +
+            "on the way, they never leave.\n\n" +
             H("The omen die") +
             $"Some abilities roll the omen die, a {Constants.OmenDieSides}-sided die, and work on the number the card asks for " +
             "or more. An omen strike wounds its target with no defense roll; an omen ward can turn aside every wound an " +

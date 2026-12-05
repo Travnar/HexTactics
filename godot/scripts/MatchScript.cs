@@ -161,6 +161,18 @@ public partial class MatchScript : Node
             case "expectused":
                 Check(_clicked is int used && State.Current?.Specials.Contains(used) == true, "the clicked figure used its special this activation");
                 break;
+            case "expectpanel":
+                Check(_hud.Move.Visible && _hud.Move.Text.Contains(rest, StringComparison.OrdinalIgnoreCase), $"move panel has \"{rest}\"");
+                break;
+            case "expectlitcarry":
+                Check(Lit(VisualCatalog.CarryHighlight).Count == int.Parse(rest), $"{rest} hexes lit for carrying");
+                break;
+            case "expectat":
+            {
+                var at = Resolve(parts[2]);
+                Check(State.Units.TryGetValue(parts[1], out var u) && State.LivingFigures(u).Any(f => f.Hex == at), $"{parts[1]} has a figure at {parts[2]}");
+                break;
+            }
             case "print": break;
             case "wait": _wait = int.Parse(parts[1]); return;
             case "screenshot":
@@ -190,6 +202,7 @@ public partial class MatchScript : Node
         if (s.Phase == Phase.GameOver) throw new InvalidOperationException("the game ended first");
         if (!s.Units.ContainsKey(unitId) || !s.LivingFigures(s.Units[unitId]).Any()) throw new InvalidOperationException($"{unitId} is gone");
         var user = s.LivingFigures(s.Units[unitId]).First();
+        if (string.IsNullOrEmpty(_aimName)) return ApproachTurn(s, unitId);
         var ability = SpecialAttacks.Of(s.CardOf(user)).First(a => a.Name == _aimName);
         string mover = unitId;
         if (ability.Id == Abilities.Raise && SpecialAttacks.RaiseFrom(s, user) is null)
@@ -221,6 +234,27 @@ public partial class MatchScript : Node
             .OrderBy(m => Nearest(m.Destination)).ThenBy(m => m.FigureId).ThenBy(m => m.Destination.Q).ThenBy(m => m.Destination.R)
             .FirstOrDefault();
         _submit(move is not null ? move : new EndActivation(_human));
+        return false;
+    }
+
+    /// <summary>"approach" with no special: true once the unit is acting, with its figures where they started.</summary>
+    private bool ApproachTurn(GameState s, string unitId)
+    {
+        if (s.Phase == Phase.AssignOrders)
+        {
+            if (_markers.OrderTrayOpen)
+            {
+                _hud.Orders.Close();
+                _markers.Draft = null;
+                string feint = s.Units.Values.Where(u => u.Owner == _human && u.Id != unitId && s.LivingFigures(u).Any())
+                    .Select(u => u.Id).FirstOrDefault(unitId);
+                _submit(new AssignOrders(_human, Enumerable.Repeat(unitId, Constants.OrdersPerRound).ToList(), feint));
+            }
+            return false;
+        }
+        if (!_turn.CanAct()) return false;
+        if (s.Current!.UnitId == unitId) return true;
+        _submit(new EndActivation(_human));
         return false;
     }
 

@@ -36,6 +36,9 @@ public static class CardLoader
                 d.Attack, d.Defense, d.Climb, abilities, d.VisualId ?? d.Id, d.Points,
                 d.Unique ?? d.Kind == UnitKind.Hero, d.Kin ?? "", d.Calling ?? ""));
         }
+        foreach (var card in result.Values)
+            if (card.Get(Abilities.Carry) is { } carry && Carrying.Cards(carry).FirstOrDefault(id => !result.ContainsKey(id)) is { } missing)
+                throw new FormatException($"Card '{card.Id}', ability 'carry': no card '{missing}' to carry.");
         return result;
     }
 
@@ -49,7 +52,9 @@ public static class CardLoader
                 JsonValueKind.Number => value.GetRawText(),
                 JsonValueKind.String => value.GetString()!,
                 JsonValueKind.True or JsonValueKind.False => value.GetRawText(),
-                _ => throw new FormatException($"Card '{cardId}', ability '{a.Id}': setting '{key}' must be a number, word or true/false."),
+                JsonValueKind.Array when value.EnumerateArray().All(e => e.ValueKind == JsonValueKind.String) =>
+                    string.Join(",", value.EnumerateArray().Select(e => e.GetString())),
+                _ => throw new FormatException($"Card '{cardId}', ability '{a.Id}': setting '{key}' must be a number, word, true/false or a list of words."),
             };
         return new CardAbility(a.Id, a.Name ?? a.Id, a.Text ?? "", new AbilitySettings(settings.ToImmutable()));
     }

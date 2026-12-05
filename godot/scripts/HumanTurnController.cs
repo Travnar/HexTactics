@@ -311,6 +311,9 @@ public sealed class HumanTurnController
 
         int? figureId = FigureView.FigureOf(hit);
         Hex? hex = BoardView.HexOf(hit);
+        // A carrier's pinned move: clicks on the figures beside it, and on where to set them down, build its load.
+        Hex? clicked = figureId is int cid && State.Figures.TryGetValue(cid, out var clickedFig) ? clickedFig.Hex : hex;
+        if (clicked is Hex loadHex && _move.ClickLoad(loadHex)) return;
         if (figureId is int fid && State.Figures.TryGetValue(fid, out var fig))
         {
             hex = fig.Hex;

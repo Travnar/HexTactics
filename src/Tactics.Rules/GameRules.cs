@@ -197,6 +197,7 @@ public static class GameRules
         if (m.UseLeap && !Abilities.HasLeap(s.CardOf(fig))) return (s, "That figure can't leap.");
         var reach = Movement.Reachable(s, fig.Id, m.UseLeap);
         if (!reach.TryGetValue(m.Destination, out var path)) return (s, "That hex can't be reached.");
+        if (Carrying.Problem(s, fig, m.Destination, m.Carried) is { } carryErr) return (s, carryErr);
 
         s = s with { Current = act with { Moved = act.Moved.Add(fig.Id) } };
         bool ignores = Abilities.IgnoresDisengage(s.CardOf(fig));
@@ -243,6 +244,8 @@ public static class GameRules
             at = step;
         }
         if (segment.Count > 0) events.Add(new FigureMoved(fig.Id, segment));
+        // Carried figures come down once the carrier's path is done; if a strike or fall stopped it above, they never left.
+        s = Carrying.SetDown(s, fig.Id, m.Carried, events);
         s = BurnIfOnLava(s, fig.Id, events);
         s = Coffers.OpenIfOnCoffer(s, fig.Id, events);
         return (Shrines.ClaimIfOnShrine(s, fig.Id, events), null);
