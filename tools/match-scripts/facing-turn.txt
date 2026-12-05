@@ -1,0 +1,23 @@
+# Turning in place: a hero turns west (3) by the arrow round it, which uses up its move; then Old Tether turns, its tail swinging round its head.
+# Run: <godot> --audio-driver Dummy --position -10000,-10000 --path godot -- --start=old_tether,gaol_sentinels,warden_halveth --speed=4 --map=ridge --match-script=../tools/match-scripts/facing-turn.txt
+approach 0:warden_halveth
+select 0:warden_halveth
+print
+screenshot C:/Users/TRAVIS~1/AppData/Local/Temp/claude/s/502050910309/scratchpad/turn-arrows.png
+turn 3
+wait 90
+expectfacing 0:warden_halveth 3
+print
+expectmoved
+screenshot C:/Users/TRAVIS~1/AppData/Local/Temp/claude/s/502050910309/scratchpad/turn-done.png
+end
+approach 0:old_tether
+select 0:old_tether
+print
+turn 5
+wait 120
+expectfacing 0:old_tether 5
+print
+expectmoved
+screenshot C:/Users/TRAVIS~1/AppData/Local/Temp/claude/s/502050910309/scratchpad/turn-large.png
+quit

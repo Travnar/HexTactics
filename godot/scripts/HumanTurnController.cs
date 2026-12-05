@@ -275,6 +275,22 @@ public sealed class HumanTurnController
         _board.Highlight(f.Footprint, VisualCatalog.SelectHighlight);
         _board.Highlight(legal.OfType<MoveFigure>().Where(m => m.FigureId == figureId).Select(m => m.Destination), VisualCatalog.MoveHighlight);
         _board.Highlight(legal.OfType<AttackFigure>().Where(a => a.AttackerId == figureId).SelectMany(a => State.Figures[a.TargetId].Footprint), VisualCatalog.AttackHighlight);
+        // A figure that may still turn in place shows an arrow for each way it could face, its own facing brightest.
+        var turns = legal.OfType<TurnFigure>().Where(t => t.FigureId == figureId).Select(t => t.Facing).ToList();
+        if (turns.Count > 0) _board.ShowFacingArrows(f.Hex, turns.Append(f.Facing), f.Facing);
+    }
+
+    /// <summary>
+    /// A click on one of the selected figure's turning arrows (see <see cref="ShowSelection"/>): turns it that way. The
+    /// arrow it already faces does nothing. False if no move is pinned and the figure can't turn.
+    /// </summary>
+    private bool ClickTurnArrow(int facing)
+    {
+        if (_move.IsPinned || _selected is not int sel || !State.Figures.TryGetValue(sel, out var f)) return false;
+        var turns = Legal().OfType<TurnFigure>().Where(t => t.FigureId == sel).ToList();
+        if (turns.Count == 0) return false;
+        if (turns.FirstOrDefault(t => t.Facing == facing) is { } turn) _submit(turn);
+        return true;
     }
 
     /// <summary>Esc during a match, before it pauses: cancels an attack preview, else unpins a move. False if neither was up.</summary>
@@ -309,6 +325,7 @@ public sealed class HumanTurnController
         var hit = Pick(click.Position);
         if (hit is null) return;
         if (BoardView.FacingOf(hit) is int arrow && _move.ChooseFacing(arrow)) return; // a pinned move's facing arrow
+        if (BoardView.FacingOf(hit) is int turnArrow && ClickTurnArrow(turnArrow)) return; // a turning arrow round the selection
 
         Hex? hex = BoardView.HexOf(hit);
         // A click on the hex under a large figure's tail counts as a click on the figure.
