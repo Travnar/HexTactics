@@ -15,6 +15,10 @@ public static class Abilities
     public const string Emberwalk = "emberwalk";
     public const string TwinShot = "twin_shot";
     public const string Mend = "mend";
+    public const string Undermine = "undermine";
+
+    /// <summary>Undermine: higher ground gives a defender no extra die against this figure's attacks.</summary>
+    public static bool IgnoresHeightDefense(UnitCard attacker) => attacker.AbilityId == Undermine;
 
     public static int AttackBonus(GameState s, Figure attacker, Figure target)
     {

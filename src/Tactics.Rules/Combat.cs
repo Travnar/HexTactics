@@ -27,14 +27,15 @@ public static class Combat
     }
 
     /// <summary>
-    /// Where each defense die comes from: base, then higher ground, then the defender's ability bonus, then ice
+    /// Where each defense die comes from: base, then higher ground (not against Undermine), then the defender's ability bonus, then ice
     /// underfoot (negative). <see cref="DefenseDice"/> is their sum, never below 0.
     /// </summary>
     public static IReadOnlyList<DiceModifier> DefenseModifiers(GameState s, Figure attacker, Figure defender)
     {
         var card = s.CardOf(defender);
         var mods = new List<DiceModifier> { new(ModifierKind.Base, card.Defense) };
-        if (s.HeightAt(defender.Hex) > s.HeightAt(attacker.Hex)) mods.Add(new(ModifierKind.HigherGround, Constants.HeightBonusDice));
+        if (s.HeightAt(defender.Hex) > s.HeightAt(attacker.Hex) && !Abilities.IgnoresHeightDefense(s.CardOf(attacker)))
+            mods.Add(new(ModifierKind.HigherGround, Constants.HeightBonusDice));
         int bonus = Abilities.DefenseBonus(s, attacker, defender);
         if (bonus > 0) mods.Add(new(ModifierKind.Ability, bonus, card.AbilityName));
         if (Abilities.BellFor(s, defender) is { } bell) mods.Add(new(ModifierKind.Ability, Constants.AuraBonus, s.CardOf(bell).AbilityName));
