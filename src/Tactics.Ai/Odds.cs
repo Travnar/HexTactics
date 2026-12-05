@@ -30,6 +30,18 @@ public static class Odds
         return e;
     }
 
+    /// <summary>Chance the defense rolls more blocks than the attack rolls hits (what provokes Spite).</summary>
+    public static double MoreBlocksThanHits(int attackDice, int defenseDice)
+    {
+        var pa = Binomial(Math.Max(0, attackDice));
+        var pd = Binomial(Math.Max(0, defenseDice));
+        double p = 0;
+        for (int x = 0; x < pa.Length; x++)
+            for (int y = x + 1; y < pd.Length; y++)
+                p += pa[x] * pd[y];
+        return p;
+    }
+
     /// <summary>Expected wounds capped at the target's remaining life, plus the chance of a kill.</summary>
     public static (double Expected, double Kill) Against(int attackDice, int defenseDice, int remainingLife)
     {

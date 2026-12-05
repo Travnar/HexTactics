@@ -264,6 +264,11 @@ public static class GameRules
         s = ApplyWounds(s, target.Id, wounds, events);
         if (s.Phase != Phase.GameOver && wounds > 0 && s.Figures.ContainsKey(target.Id))
             s = Abilities.AfterWoundingAttack(s, attacker, s.Figures[target.Id], events);
+        if (s.Phase != Phase.GameOver && s.Figures.ContainsKey(target.Id) && Abilities.Provokes(s, attacker, target, atk, def))
+        {
+            events.Add(new SpiteStruck(target.Id, attacker.Id, Constants.SpiteWounds));
+            s = ApplyWounds(s, attacker.Id, Constants.SpiteWounds, events);
+        }
         return (s, null);
     }
 

@@ -233,6 +233,16 @@ public partial class EventPlayer : Node
                         })));
                 return;
             }
+            case SpiteStruck sp:
+            {
+                var struck = FigureLookup(sp.AttackerId);
+                Strike(FigureLookup(sp.DefenderId), struck, alwaysMelee: true, Guard(() =>
+                {
+                    Hud.Log($"{FigureName(sp.DefenderId)} strikes back in spite: {sp.Wounds} wound(s) to {FigureName(sp.AttackerId)}.");
+                    ShowHit(struck, sp.Wounds);
+                }));
+                return;
+            }
             case TerrainWounded t:
                 ShowBurn(t);
                 return;

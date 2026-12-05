@@ -12,8 +12,16 @@ internal static class Evaluation
     /// <summary>Value of attacking now: expected wounds (capped) plus a bonus for the kill chance.</summary>
     public static double AttackScore(GameState s, Figure attacker, Figure target)
     {
-        var (e, kill) = Odds.Against(Combat.AttackDice(s, attacker, target), Combat.DefenseDice(s, attacker, target), RemainingLife(s, target));
-        return e + KillBonus * kill;
+        int atk = Combat.AttackDice(s, attacker, target), def = Combat.DefenseDice(s, attacker, target);
+        var (e, kill) = Odds.Against(atk, def, RemainingLife(s, target));
+        double score = e + KillBonus * kill;
+        if (s.CardOf(target).AbilityId == Abilities.Spite && attacker.Hex.DistanceTo(target.Hex) == 1)
+        {
+            // Spite: the attacker may be wounded back, and destroyed if that's its last life
+            double p = Odds.MoreBlocksThanHits(atk, def);
+            score -= p * (Math.Min(Constants.SpiteWounds, RemainingLife(s, attacker)) + (Constants.SpiteWounds >= RemainingLife(s, attacker) ? KillBonus : 0));
+        }
+        return score;
     }
 
     /// <summary>

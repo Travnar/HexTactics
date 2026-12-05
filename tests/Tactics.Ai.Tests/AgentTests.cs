@@ -303,4 +303,13 @@ public class AgentTests
         var move = Assert.IsType<MoveFigure>(new GreedyAgent(1).Decide(PlayerView.For(s, P(0)), P(0)));
         Assert.Equal(1, move.Destination.DistanceTo(Hex.FromOffsetOddR(6, 5)));
     }
+
+    [Fact]
+    public void Odds_MoreBlocksThanHits()
+    {
+        Assert.Equal(0.25, Odds.MoreBlocksThanHits(1, 1), 6);
+        Assert.Equal(0.5, Odds.MoreBlocksThanHits(0, 1), 6);
+        Assert.Equal(0.0, Odds.MoreBlocksThanHits(2, 0), 6);
+        Assert.Equal(0.0, Odds.MoreBlocksThanHits(0, 0), 6);
+    }
 }

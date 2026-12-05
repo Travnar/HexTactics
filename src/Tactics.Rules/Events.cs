@@ -14,6 +14,8 @@ public sealed record TurnSkipped(PlayerId Player, int OrderIndex, string UnitId)
 
 public sealed record FigureMoved(int FigureId, IReadOnlyList<Hex> Path) : GameEvent;
 
+/// <summary>A defender with Spite blocked more than it was hit in melee and wounded its attacker back.</summary>
+public sealed record SpiteStruck(int DefenderId, int AttackerId, int Wounds) : GameEvent;
 public sealed record DisengageStruck(int StrikerId, int MoverId, IReadOnlyList<DieFace> Faces, int Wounds) : GameEvent;
 
 public sealed record AttackResolved(int AttackerId, int TargetId, IReadOnlyList<DieFace> AttackFaces, IReadOnlyList<DieFace> DefenseFaces, int Wounds) : GameEvent;

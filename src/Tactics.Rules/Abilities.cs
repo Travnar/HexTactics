@@ -11,6 +11,7 @@ public static class Abilities
     public const string Volley = "volley";
     public const string Flying = "flying";
     public const string GaolBell = "gaol_bell";
+    public const string Spite = "spite";
 
     public static int AttackBonus(GameState s, Figure attacker, Figure target)
     {
@@ -55,6 +56,13 @@ public static class Abilities
             .OrderBy(f => f.Hex.DistanceTo(defender.Hex)).ThenBy(f => f.Id)
             .FirstOrDefault();
     }
+
+    /// <summary>
+    /// Spite: after a melee attack (attacker beside the defender) on a defender with Spite, if the defense rolled more blocks
+    /// than the attack rolled hits, the attacker takes <see cref="Constants.SpiteWounds"/>.
+    /// </summary>
+    public static bool Provokes(GameState s, Figure attacker, Figure defender, IReadOnlyList<DieFace> attack, IReadOnlyList<DieFace> defense) =>
+        s.CardOf(defender).AbilityId == Spite && attacker.Hex.DistanceTo(defender.Hex) == 1 && Dice.Shields(defense) > Dice.Blades(attack);
 
     public static bool IgnoresDisengage(UnitCard c) => c.AbilityId == SlipAway;
 

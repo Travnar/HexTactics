@@ -77,6 +77,9 @@ public partial class HowToPlayPanel : Control
             H("Gaol Bell") +
             $"While a bellwarden stands, every other friendly figure within {Constants.AuraRange} hexes of it rolls {Constants.AuraBonus} " +
             "extra defense die. Two bells over the same figure still give only the one die.\n\n" +
+            H("Spite") +
+            "A figure with Spite punishes a clumsy blow: when a melee attack on it rolls fewer hits than its blocks, " +
+            $"the attacker takes {Constants.SpiteWounds} wound. Ranged attacks are safe from it.\n\n" +
             H("Shrines") +
             "Some hexes hold a glowing shrine. While one of your figures stands on a shrine, your whole team holds it: " +
             $"an Ember Shrine gives every attack {Constants.ShrineBonus} extra die, an Iron Shrine every defense {Constants.ShrineBonus} extra die, " +
