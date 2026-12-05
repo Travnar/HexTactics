@@ -196,7 +196,7 @@ public static class GameRules
         if (act.Attacked.Count > 0) return (s, "Figures can't move after the unit has attacked.");
         if (act.Moved.Contains(fig.Id)) return (s, "That figure has already moved.");
         if (m.UseLeap && !Abilities.HasLeap(s.CardOf(fig))) return (s, "That figure can't leap.");
-        var reach = Movement.Reachable(s, fig.Id, m.UseLeap);
+        var reach = Movement.Reachable(s, fig.Id, m.UseLeap, m.Facing);
         if (!reach.TryGetValue(m.Destination, out var path)) return (s, "That hex can't be reached.");
         if (Carrying.Problem(s, fig, m.Destination, m.Carried) is { } carryErr) return (s, carryErr);
         if (m.Facing is { } chosen && !Movement.LandingFacings(s, fig, m.Destination).Contains(chosen))

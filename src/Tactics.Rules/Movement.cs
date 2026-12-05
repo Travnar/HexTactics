@@ -41,10 +41,10 @@ public static class Movement
     /// broken by lower (Q, R).
     /// With <paramref name="useLeap"/>, at most one step on the path may ignore climb cost and the Climb limit.
     /// </summary>
-    public static IReadOnlyDictionary<Hex, IReadOnlyList<Hex>> Reachable(GameState s, int figureId, bool useLeap)
+    public static IReadOnlyDictionary<Hex, IReadOnlyList<Hex>> Reachable(GameState s, int figureId, bool useLeap, int? facing = null)
     {
         var f = s.Figures[figureId];
-        if (f.IsLarge) return ReachableLarge(s, f);
+        if (f.IsLarge) return ReachableLarge(s, f, facing);
         var card = s.CardOf(f);
         int budget = MovePoints(s, f);
         bool countStrikes = !Abilities.IgnoresDisengage(card);
@@ -121,9 +121,11 @@ public static class Movement
     /// <see cref="Reachable"/> for a large figure, which moves like a snake: each step takes its head to a hex beside it
     /// (never back onto its tail) and its tail onto the hex the head left. The head's step pays the climb and the Climb
     /// limit; both hexes it ends on must be free of other figures and the same height. Keys are where the head ends; the tail ends on the
-    /// path's second-to-last hex (see <see cref="TailAfter"/>). It never leaps or flies.
+    /// path's second-to-last hex (see <see cref="TailAfter"/>). It never leaps or flies. With a landing
+    /// <paramref name="facing"/>, each destination's route counts the strikes its landing pivot to that facing draws too,
+    /// and on a tie prefers a route that needs no pivot.
     /// </summary>
-    private static IReadOnlyDictionary<Hex, IReadOnlyList<Hex>> ReachableLarge(GameState s, Figure f)
+    private static IReadOnlyDictionary<Hex, IReadOnlyList<Hex>> ReachableLarge(GameState s, Figure f, int? facing)
     {
         int budget = MovePoints(s, f);
         bool countStrikes = !Abilities.IgnoresDisengage(s.CardOf(f));
@@ -156,17 +158,26 @@ public static class Movement
 
         bool Free(Hex h) => s.FigureAt(h) is not { } o || o.Id == f.Id;
         var landable = new Dictionary<Hex, bool>();
-        var best = new Dictionary<Hex, Snake>();
-        foreach (var (node, n) in strikes)
+        var best = new Dictionary<Hex, (Snake Node, int Strikes, bool Pivots)>();
+        foreach (var (node, walk) in strikes)
         {
             if (node.Head == f.Hex || !Free(node.Head)) continue;
             if (!landable.TryGetValue(node.Head, out bool ok)) landable[node.Head] = ok = LandingFacings(s, f, node.Head).Count > 0;
             if (!ok) continue;
-            if (!best.TryGetValue(node.Head, out var b) || n < strikes[b] || n == strikes[b] && node.Cost < b.Cost)
-                best[node.Head] = node;
+            int n = walk;
+            bool pivots = false;
+            if (facing is { } fc && TailFor(node.Head, fc) is var endTail && endTail != node.Tail)
+            {
+                pivots = true;
+                if (countStrikes) n += Disengage.Strikers(s, f, [node.Head, node.Tail], [node.Head, endTail]).Count;
+            }
+            // Fewest strikes, then no pivot, then cheapest; equal candidates keep the first in a fixed (Q, R) order.
+            if (!best.TryGetValue(node.Head, out var b) || n < b.Strikes
+                || n == b.Strikes && (pivots, node.Cost, node.Tail.Q, node.Tail.R).CompareTo((b.Pivots, b.Node.Cost, b.Node.Tail.Q, b.Node.Tail.R)) < 0)
+                best[node.Head] = (node, n, pivots);
         }
         var result = new Dictionary<Hex, IReadOnlyList<Hex>>();
-        foreach (var (hex, node) in best)
+        foreach (var (hex, (node, _, _)) in best)
         {
             var path = new List<Hex>();
             for (var n = node; n != start; n = prev[n]) path.Add(n.Head);
@@ -240,7 +251,7 @@ public static class Movement
     /// </summary>
     public static MovePreview? Preview(GameState s, int figureId, Hex destination, bool useLeap, int? facing = null)
     {
-        if (!Reachable(s, figureId, useLeap).TryGetValue(destination, out var path)) return null;
+        if (!Reachable(s, figureId, useLeap, facing).TryGetValue(destination, out var path)) return null;
         var f = s.Figures[figureId];
         if (facing is { } chosen && !LandingFacings(s, f, destination).Contains(chosen)) return null;
         var card = s.CardOf(f);

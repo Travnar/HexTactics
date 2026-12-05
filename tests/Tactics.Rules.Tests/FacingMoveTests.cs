@@ -88,25 +88,51 @@ public class FacingMoveTests
         Assert.Equal(H(7, 4), s.Figures[2].Hex);
     }
 
-    /// <summary>An enemy hex beside where a walk to <paramref name="dest"/> leaves the tail, and beside nothing else the figure stands on.</summary>
-    private static Hex BesideOnlyTheWalkedTail(GameState s, Hex dest, int facing)
-    {
-        var walkedTail = Movement.Reachable(s, 1, false)[dest][^2];
-        var finalTail = Movement.TailFor(dest, facing);
-        return walkedTail.Neighbors().Where(h => s.Board.Tiles.ContainsKey(h) && s.FigureAt(h) is null
-                && h.DistanceTo(dest) > 1 && h.DistanceTo(finalTail) > 1)
+    // A 180° landing: Old Tether walks east to (8,4) along row 4, its tail on W = (7,4), and turns to face west, its
+    // tail swinging round to E = (9,4). Tall columns round (8,4) and E leave no other way in, so the pivot can't be
+    // avoided by another route.
+    private static readonly Hex Dest = Hex.FromOffsetOddR(8, 4), W = Hex.FromOffsetOddR(7, 4);
+    private static readonly Hex E = Movement.TailFor(Dest, 3);
+
+    private static GameState WalledPivot(Func<int, int, Terrain>? terrain = null) =>
+        LargeFigureTests.Ready(heights: (c, r) =>
+        {
+            var h = H(c, r);
+            bool besideDest = h.DistanceTo(Dest) == 1 && h != W && h != E;
+            bool besideE = h.DistanceTo(E) == 1 && h != Dest;
+            return besideDest || besideE ? 5 : 0;
+        }, terrain: terrain);
+
+    /// <summary>An enemy hex beside W and beside nothing the figure stands on after the pivot.</summary>
+    private static Hex BesideOnlyW(GameState s) =>
+        W.Neighbors().Where(h => s.Board.Tiles.ContainsKey(h) && s.FigureAt(h) is null && s.HeightAt(h) == 0
+                && h.DistanceTo(Dest) > 1 && h.DistanceTo(E) > 1)
             .OrderBy(h => h.Q).ThenBy(h => h.R).First();
-    }
 
     [Fact]
     public void LargeFigure_PivotDrawsDisengage_FromEnemiesItLeaves()
     {
-        var s = LargeFigureTests.Ready();
-        s = s.Place(6, BesideOnlyTheWalkedTail(s, H(8, 4), 1));
-        Assert.Contains(6, Movement.Preview(s, 1, H(8, 4), false, 1)!.Strikers);
-        Assert.DoesNotContain(6, Movement.Preview(s, 1, H(8, 4), false)!.Strikers);
-        var events = Do(ref s, new MoveFigure(P(0), 1, H(8, 4), Facing: 1));
+        var s = WalledPivot();
+        Assert.Equal(W, Movement.Reachable(s, 1, false, 3)[Dest][^2]);
+        s = s.Place(6, BesideOnlyW(s)).FaceToward(6, W);
+        Assert.Contains(6, Movement.Preview(s, 1, Dest, false, 3)!.Strikers);
+        Assert.DoesNotContain(6, Movement.Preview(s, 1, Dest, false, 0)!.Strikers);
+        var events = Do(ref s, new MoveFigure(P(0), 1, Dest, Facing: 3));
         Assert.Contains(events.OfType<DisengageStruck>(), d => d.StrikerId == 6);
+    }
+
+    [Fact]
+    public void LargeFigure_TakesTheRouteThatAvoidsThePivotStrike()
+    {
+        // Kesh at axial (4,4). Two routes of cost 4 reach (8,4); the one whose last step leaves the tail where facing 1
+        // wants it needs no pivot, so Kesh never strikes.
+        var s = LargeFigureTests.Ready().Place(6, new Hex(4, 4));
+        var preview = Movement.Preview(s, 1, H(8, 4), false, 1)!;
+        Assert.Equal(Movement.TailFor(H(8, 4), 1), preview.Path[^2]);
+        Assert.Empty(preview.Strikers);
+        var events = Do(ref s, new MoveFigure(P(0), 1, H(8, 4), Facing: 1));
+        Assert.DoesNotContain(events, e => e is DisengageStruck);
+        Assert.Equal(Movement.TailFor(H(8, 4), 1), s.Figures[1].Tail);
     }
 
     [Fact]
@@ -115,12 +141,11 @@ public class FacingMoveTests
         int killed = 0;
         for (ulong seed = 1; seed <= 40; seed++)
         {
-            var lavaTail = Movement.TailFor(H(8, 4), 1);
-            var s = LargeFigureTests.Ready(terrain: (c, r) => H(c, r) == lavaTail ? Terrain.Lava : Terrain.Ground);
-            s = s.Place(6, BesideOnlyTheWalkedTail(s, H(8, 4), 1));
+            var s = WalledPivot(terrain: (c, r) => H(c, r) == E ? Terrain.Lava : Terrain.Ground);
+            s = s.Place(6, BesideOnlyW(s)).FaceToward(6, W);
             int life = s.CardOf(s.Figures[1]).Life;
             s = s with { Rng = new Rng(seed), Figures = s.Figures.SetItem(1, s.Figures[1] with { Wounds = life - 1 }) };
-            var events = Do(ref s, new MoveFigure(P(0), 1, H(8, 4), Facing: 1));
+            var events = Do(ref s, new MoveFigure(P(0), 1, Dest, Facing: 3));
             if (!events.OfType<DisengageStruck>().Any(d => d.StrikerId == 6 && d.Wounds > 0)) continue;
             Assert.False(s.Figures.ContainsKey(1));
             killed++;
