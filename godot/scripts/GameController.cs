@@ -605,7 +605,7 @@ public partial class GameController : Node
             Submit(decision);
         }
         GetTree().CreateTimer(Pacing.AiMinThink, processAlways: false).Timeout += () => { minTimeDone = true; SubmitWhenReady(); };
-        Task.Run(() => agent.Decide(view, seat)).ContinueWith(t =>
+        Task.Run(() => DecideWithoutCollections(agent, view, seat)).ContinueWith(t =>
         {
             Callable.From(() =>
             {
@@ -616,6 +616,28 @@ public partial class GameController : Node
             }).CallDeferred();
         });
     }
+
+    /// <summary>
+    /// Runs the computer's decision with the garbage collector held off. A collection that a worker thread's
+    /// allocations start while Godot's main thread is in engine code can crash the engine (an access violation inside
+    /// one of its locks, first seen in the opening frames of a match). A no-GC region starts with one blocking
+    /// collection, which is safe, and allows none until the decision is made. See docs/sprints/2026-12-04-sprint.md.
+    /// </summary>
+    private static Command DecideWithoutCollections(IAgent agent, GameState view, PlayerId seat)
+    {
+        bool held = false;
+        try { held = GC.TryStartNoGCRegion(NoCollectionBudget); }
+        catch (InvalidOperationException) { } // already in one; decide anyway
+        try { return agent.Decide(view, seat); }
+        finally
+        {
+            // The region ends by itself if the decision allocates past the budget.
+            if (held && System.Runtime.GCSettings.LatencyMode == System.Runtime.GCLatencyMode.NoGCRegion) GC.EndNoGCRegion();
+        }
+    }
+
+    // Far above what one decision allocates; it is only reserved, not committed up front.
+    private const long NoCollectionBudget = 200L * 1024 * 1024;
 
     private void ShowGameOver()
     {
