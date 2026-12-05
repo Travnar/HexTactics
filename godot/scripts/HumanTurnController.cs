@@ -308,6 +308,7 @@ public sealed class HumanTurnController
         if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click) return;
         var hit = Pick(click.Position);
         if (hit is null) return;
+        if (BoardView.FacingOf(hit) is int arrow && _move.ChooseFacing(arrow)) return; // a pinned move's facing arrow
 
         Hex? hex = BoardView.HexOf(hit);
         // A click on the hex under a large figure's tail counts as a click on the figure.
@@ -315,6 +316,8 @@ public sealed class HumanTurnController
         // A carrier's pinned move: clicks on the figures beside it, and on where to set them down, build its load.
         Hex? clicked = figureId is int cid && State.Figures.TryGetValue(cid, out var clickedFig) ? clickedFig.Hex : hex;
         if (clicked is Hex loadHex && _move.ClickLoad(loadHex)) return;
+        // A pinned move: a click on a hex beside the destination (under its arrow) lands facing that way.
+        if (clicked is Hex faceHex && _move.ClickFacing(faceHex)) return;
         if (figureId is int fid && State.Figures.TryGetValue(fid, out var fig))
         {
             hex = fig.Hex;

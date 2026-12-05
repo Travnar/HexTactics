@@ -204,6 +204,13 @@ public static class VisualCatalog
     public static readonly Color MarkerColor = new(0.86f, 0.68f, 0.36f); // tarnished gold, the UI accent too
     /// <summary>The ring at the base of the selected figure.</summary>
     public static readonly Color SelectedRing = new(1f, 0.84f, 0.3f);
+    /// <summary>The small wedge on a figure's base that points the way it faces.</summary>
+    public static readonly Color FacingMark = new(0.95f, 0.9f, 0.75f);
+    /// <summary>The shaded half-disc under a selected figure: what it sees.</summary>
+    public static readonly Color FrontArc = new(1f, 0.84f, 0.3f, 0.16f);
+    /// <summary>The arrows around a pinned destination, one per facing it can land with, and the one it will land with.</summary>
+    public static readonly Color FacingArrow = new(0.85f, 0.8f, 0.65f, 0.75f);
+    public static readonly Color FacingArrowChosen = new(1f, 0.84f, 0.3f, 1f);
 
     /// <summary>A wounded figure's flash and its floating "-N".</summary>
     public static readonly Color WoundColor = new(1f, 0.25f, 0.2f);
