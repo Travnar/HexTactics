@@ -38,7 +38,7 @@ public partial class UnitCardPanel : Control
         foreach (var (id, name) in specials)
         {
             var button = Ui.Button(name, () => SpecialPressed?.Invoke(id));
-            button.TooltipText = "Use this special attack instead of attacking: then click where to aim it.";
+            button.TooltipText = "Use this instead of attacking: then click where to aim it.";
             _specials.AddChild(button);
         }
         _specials.Visible = _specials.GetChildCount() > 0;

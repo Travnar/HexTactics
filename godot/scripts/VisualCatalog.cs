@@ -212,6 +212,9 @@ public static class VisualCatalog
     public static readonly Color CofferGlow = new(0.95f, 0.8f, 0.45f);
     public static readonly Color SnareColor = new(0.85f, 0.35f, 0.3f);
 
+    /// <summary>The flash of a board-changing power: a cold, pale chain-light.</summary>
+    public static readonly Color PowerColor = new(0.7f, 0.8f, 1f);
+
     /// <summary>What a coffer held, for the log and the floating text.</summary>
     public static string CofferFaceName(CofferFace face) => face switch
     {

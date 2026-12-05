@@ -223,6 +223,7 @@ public partial class GameController : Node
             Name = "EventPlayer",
             Board = _board,
             RulesBoard = () => State.Board,
+            Respawn = SpawnRaised,
             Hud = _hud,
             FigureLookup = id => _figures.TryGetValue(id, out var f) ? f : null,
             AllFigures = () => _figures.Values,
@@ -482,6 +483,20 @@ public partial class GameController : Node
         AddChild(_world);
         WorldDressing.Build(_world, fits.BoardCenter, fits.BoardRadius);
         _worldFits = fits;
+    }
+
+    /// <summary>A raised figure gets a fresh view where it stands (its old one was toppled and hidden); built from the event,
+    /// since the settled state may already have lost it again.</summary>
+    private FigureView? SpawnRaised(FigureRaised r)
+    {
+        if (_figures.Remove(r.FigureId, out var old)) old.QueueFree();
+        var unit = State.Units[r.UnitId];
+        var view = FigureView.Create(new Figure(r.FigureId, r.UnitId, r.At, 0), State.Cards[unit.CardId], unit.Owner.Index);
+        view.Position = _board.TopCenter(r.At);
+        view.FaceToward(_board.BoardCenter);
+        _figuresRoot.AddChild(view);
+        _figures[r.FigureId] = view;
+        return view;
     }
 
     private void SpawnFigures()

@@ -165,6 +165,28 @@ public class AgentTests
     }
 
     [Fact]
+    public void Agent_RaisesAFallenSquadFigure_WhenNothingIsInReach()
+    {
+        var cards = Cards.ToDictionary(kv => kv.Key, kv => kv.Value);
+        cards["warden_halveth"] = cards["warden_halveth"].AddAbility(
+            new CardAbility(Abilities.Raise, "Rekindle", "", new AbilitySettings(System.Collections.Immutable.ImmutableDictionary<string, string>.Empty)));
+        var s = GameSetup.Create(Flat(14, 10), cards, Armies, Slots("ironbound", "unfettered"), 1);
+        s = s with { Figures = s.Figures.Remove(4) }; // a Sentinel has fallen
+        Do(ref s, new AssignOrders(P(0), new[] { "0:warden_halveth", "0:warden_halveth", "0:warden_halveth" }));
+        Do(ref s, new AssignOrders(P(1), new[] { "1:kesh_brokenchain", "1:kesh_brokenchain", "1:kesh_brokenchain" }));
+        while (s.ActivePlayer != P(0)) Do(ref s, new EndActivation(s.ActivePlayer));
+        var agent = new GreedyAgent(1);
+        var events = new List<GameEvent>();
+        for (int i = 0; i < 10 && s.Phase == Phase.Turns && s.ActivePlayer == P(0); i++)
+        {
+            var c = agent.Decide(PlayerView.For(s, P(0)), P(0));
+            events.AddRange(Do(ref s, c));
+            if (c is EndActivation) break;
+        }
+        Assert.Contains(events, e => e is FigureRaised r && r.FigureId == 4);
+    }
+
+    [Fact]
     public void Agent_PlacesAFeint_OnAUnitWithNoRealOrderWhenThereIsOne()
     {
         var s = TwoPlayer(2);

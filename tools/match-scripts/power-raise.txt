@@ -1,0 +1,12 @@
+# Vessa's Rekindle: a squad walks in until a figure falls, then Vessa raises it beside her.
+# Run: <godot> --audio-driver Dummy --position -10000,-10000 --path godot -- --start=vessa_ashwhisper,cinderborn_raiders,ashmark_skirmishers --match-script=../tools/match-scripts/power-raise.txt
+approach 0:vessa_ashwhisper Rekindle
+select 0:vessa_ashwhisper
+special Rekindle
+hover best
+expect raise a fallen
+click best
+click best
+wait 120
+expectused
+quit

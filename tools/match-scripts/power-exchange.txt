@@ -1,0 +1,14 @@
+# Ossery's Chain Exchange: aim at a friend, swap, and the attack is used up.
+# Run: <godot> --audio-driver Dummy --position -10000,-10000 --path godot -- --start=ossery_linkbinder,gaol_sentinels,warden_halveth --match-script=../tools/match-scripts/power-exchange.txt
+approach 0:ossery_linkbinder Chain Exchange
+select 0:ossery_linkbinder
+special Chain Exchange
+expect click a lit hex
+hover best
+expect trade places with
+click best
+expect click again to use it
+click best
+wait 120
+expectused
+quit

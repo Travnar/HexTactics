@@ -210,6 +210,12 @@ public sealed class HumanTurnController
             return;
         }
         _board.Highlight(SpecialAttacks.Area(State, f, ability, at), VisualCatalog.AttackHighlight);
+        if (SpecialAttacks.IsPower(ability))
+        {
+            string what = PowerText(f, ability, at);
+            _hud.SetMessage(_aimPinned == at ? $"{what} Click again to use it, Esc to cancel." : $"{what} Click to aim here.");
+            return;
+        }
         var caught = SpecialAttacks.Victims(State, f, ability, at)
             .Select(v => State.CardOf(v).Name + (State.AreEnemies(State.OwnerOf(v), _human) ? "" : " (yours)")).ToList();
         string who = caught.Count == 0 ? "nobody" : string.Join(", ", caught);
@@ -217,6 +223,16 @@ public sealed class HumanTurnController
             ? $"{ability.Name} would catch {who}. Click again to use it, Esc to cancel."
             : $"{ability.Name} would catch {who}. Click to aim here.");
     }
+
+    /// <summary>What a board-changing power aimed at <paramref name="at"/> would do, for the message line.</summary>
+    private string PowerText(Figure f, CardAbility ability, Hex at) => ability.Id switch
+    {
+        Abilities.Exchange when State.FigureAt(at) is { } other => $"{ability.Name}: trade places with {State.CardOf(other).Name}.",
+        Abilities.Blink => $"{ability.Name}: stand here." + (Movement.Burns(State, f, at) ? " The lava will burn." : ""),
+        Abilities.Raise when SpecialAttacks.RaiseFrom(State, f) is { } unitId =>
+            $"{ability.Name}: raise a fallen {State.Cards[State.Units[unitId].CardId].Name} figure here.",
+        _ => $"{ability.Name}.",
+    };
 
     /// <summary>Board input while aiming: hover shows the area, a first click pins a target, a second click on it fires.</summary>
     private void OnAimInput(InputEvent e)

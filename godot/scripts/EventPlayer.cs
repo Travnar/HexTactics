@@ -21,6 +21,8 @@ public partial class EventPlayer : Node
     public BoardView Board { get; set; } = null!;
     /// <summary>The rules board now, to rebuild a hex whose tile changed (a coffer opened).</summary>
     public Func<Board> RulesBoard { get; set; } = () => null!;
+    /// <summary>Makes a fresh view for a figure raised from the fallen (the old one was toppled and hidden).</summary>
+    public Func<FigureRaised, FigureView?> Respawn { get; set; } = _ => null;
     public Hud Hud { get; set; } = null!;
     public Func<int, FigureView?> FigureLookup { get; set; } = _ => null;
     /// <summary>Every figure on the board, for <see cref="Reset"/> to snap back.</summary>
@@ -219,6 +221,42 @@ public partial class EventPlayer : Node
                     TrackEffect(FloatingText.Spawn(Effects, TextAbove(opener), Capitalize(what), color));
                 }
                 After(Pacing.Coffer);
+                return;
+            }
+            case FiguresSwapped sw:
+            {
+                Hud.Log($"[color=#{Ui.Hex(VisualCatalog.PowerColor)}]{Capitalize(FigureName(sw.FigureId))} and {FigureName(sw.OtherId)} trade places.[/color]");
+                var a = FigureLookup(sw.FigureId);
+                var b = FigureLookup(sw.OtherId);
+                if (a is null || b is null) break;
+                a.Flash(VisualCatalog.PowerColor);
+                b.Flash(VisualCatalog.PowerColor);
+                var tween = NewTween(Next).SetParallel(true);
+                tween.TweenProperty(a, "position", Board.TopCenter(sw.To), Pacing.Swap).SetTrans(Tween.TransitionType.Sine);
+                tween.TweenProperty(b, "position", Board.TopCenter(sw.From), Pacing.Swap).SetTrans(Tween.TransitionType.Sine);
+                return;
+            }
+            case FigureBlinked bl when FigureLookup(bl.FigureId) is { } blinker:
+            {
+                Hud.Log($"[color=#{Ui.Hex(VisualCatalog.PowerColor)}]{Capitalize(FigureName(bl.FigureId))} slips the chain and steps out elsewhere.[/color]");
+                blinker.Flash(VisualCatalog.PowerColor);
+                var full = blinker.Scale;
+                var tween = NewTween(Next);
+                tween.TweenProperty(blinker, "scale", full * 0.05f, Pacing.Blink).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+                tween.TweenCallback(Callable.From(() => blinker.Position = Board.TopCenter(bl.To)));
+                tween.TweenProperty(blinker, "scale", full, Pacing.Blink).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+                return;
+            }
+            case FigureRaised fr:
+            {
+                Hud.Log($"[color=#{Ui.Hex(VisualCatalog.MendColor)}]{Capitalize(FigureName(fr.RaiserId))} calls a fallen figure back: {FigureName(fr.FigureId)} stands again.[/color]");
+                SoundBank.Play(Sfx.Block);
+                if (Respawn(fr) is { } risen)
+                {
+                    risen.Flash(VisualCatalog.MendColor);
+                    TrackEffect(FloatingText.Spawn(Effects, TextAbove(risen), "Risen", VisualCatalog.MendColor));
+                }
+                After(Pacing.Raise);
                 return;
             }
             case FigureHealed fh:

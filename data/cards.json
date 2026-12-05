@@ -89,5 +89,20 @@
     "kin": "Ashborn", "calling": "Hunter",
     "life": 1, "move": 5, "range": 4, "attack": 2, "defense": 1, "climb": 1,
     "abilities": [{ "id": "volley", "name": "Volley",
-      "text": "+1 Attack die if another Skirmisher attacked the same target this activation." }], "points": 70 }
+      "text": "+1 Attack die if another Skirmisher attacked the same target this activation." }], "points": 70 },
+  { "id": "ossery_linkbinder", "name": "Ossery, Who Binds the Links", "faction": "Ironbound", "kind": "Hero", "figureCount": 1,
+    "kin": "Human", "calling": "Mystic",
+    "life": 4, "move": 4, "range": 3, "attack": 2, "defense": 3, "climb": 1,
+    "abilities": [{ "id": "exchange", "name": "Chain Exchange", "settings": { "range": 4 },
+      "text": "Instead of attacking, trade places with another friendly figure within 4 hexes that Ossery can see." }], "points": 70 },
+  { "id": "tamsin_slipchain", "name": "Tamsin Slipchain", "faction": "Unfettered", "kind": "Hero", "figureCount": 1,
+    "kin": "Human", "calling": "Rogue",
+    "life": 4, "move": 5, "range": 1, "attack": 3, "defense": 2, "climb": 1,
+    "abilities": [{ "id": "blink", "name": "Slip the Chain", "settings": { "range": 4 },
+      "text": "Instead of attacking, vanish and stand on any empty hex within 4. Nothing she passes can strike her." }], "points": 75 },
+  { "id": "vessa_ashwhisper", "name": "Vessa Ashwhisper", "faction": "Unfettered", "kind": "Hero", "figureCount": 1,
+    "kin": "Ashborn", "calling": "Mystic",
+    "life": 4, "move": 4, "range": 2, "attack": 2, "defense": 2, "climb": 1,
+    "abilities": [{ "id": "raise", "name": "Rekindle",
+      "text": "Instead of attacking, call one fallen figure of your common squads back onto an empty hex beside Vessa, at full life. The squad that has lost the most comes first." }], "points": 85 }
 ]

@@ -178,41 +178,61 @@ public partial class MatchScript : Node
 
     // ---------- reaching a turn where the special can be used ----------
 
-    /// <summary>One frame of approach: true once the unit is acting with a good target for the special.</summary>
+    /// <summary>
+    /// One frame of approach: true once the unit is acting with a good target for the special. Until then its orders
+    /// walk it toward the enemy. A power with no target yet waits in place instead, and Rekindle, which needs a squad
+    /// figure to have fallen, sends a squad of the human's forward to lose one.
+    /// </summary>
     private bool ApproachStep(string unitId)
     {
         if (!_settled()) return false;
         var s = State;
         if (s.Phase == Phase.GameOver) throw new InvalidOperationException("the game ended first");
         if (!s.Units.ContainsKey(unitId) || !s.LivingFigures(s.Units[unitId]).Any()) throw new InvalidOperationException($"{unitId} is gone");
+        var user = s.LivingFigures(s.Units[unitId]).First();
+        var ability = SpecialAttacks.Of(s.CardOf(user)).First(a => a.Name == _aimName);
+        string mover = unitId;
+        if (ability.Id == Abilities.Raise && SpecialAttacks.RaiseFrom(s, user) is null)
+            mover = s.Units.Values.Where(u => u.Owner == _human && u.Id != unitId && s.LivingFigures(u).Any()
+                    && !s.Cards[u.CardId].Unique)
+                .Select(u => u.Id).FirstOrDefault() ?? throw new InvalidOperationException("no squad to lose a figure");
         if (s.Phase == Phase.AssignOrders)
         {
             if (_markers.OrderTrayOpen)
             {
                 _hud.Orders.Close();
                 _markers.Draft = null;
-                string feint = s.Units.Values.Where(u => u.Owner == _human && u.Id != unitId && s.LivingFigures(u).Any())
-                    .Select(u => u.Id).FirstOrDefault(unitId);
-                _submit(new AssignOrders(_human, Enumerable.Repeat(unitId, Constants.OrdersPerRound).ToList(), feint));
+                string feint = s.Units.Values.Where(u => u.Owner == _human && u.Id != mover && s.LivingFigures(u).Any())
+                    .Select(u => u.Id).FirstOrDefault(mover);
+                _submit(new AssignOrders(_human, Enumerable.Repeat(mover, Constants.OrdersPerRound).ToList(), feint));
             }
             return false;
         }
         if (!_turn.CanAct()) return false;
-        if (s.Current!.UnitId != unitId) { _submit(new EndActivation(_human)); return false; }
-        var fig = s.LivingFigures(s.Units[unitId]).First();
-        var ability = SpecialAttacks.Of(s.CardOf(fig)).First(a => a.Name == _aimName);
-        if (BestTarget(s, fig, ability) is not null) return true;
-        var moves = LegalCommands.ForTurn(s).OfType<MoveFigure>().Where(m => m.FigureId == fig.Id && !m.UseLeap).ToList();
+        if (s.Current!.UnitId != mover) { _submit(new EndActivation(_human)); return false; }
+        if (mover == unitId)
+        {
+            if (BestTarget(s, user, ability) is not null) return true;
+            if (SpecialAttacks.IsPower(ability)) { _submit(new EndActivation(_human)); return false; }
+        }
         int Nearest(Hex h) => s.Figures.Values.Where(e => s.AreEnemies(s.OwnerOf(e), _human)).Select(e => e.Hex.DistanceTo(h)).DefaultIfEmpty(0).Min();
-        var move = moves.Where(m => Nearest(m.Destination) < Nearest(fig.Hex))
-            .OrderBy(m => Nearest(m.Destination)).ThenBy(m => m.Destination.Q).ThenBy(m => m.Destination.R).FirstOrDefault();
+        var move = LegalCommands.ForTurn(s).OfType<MoveFigure>()
+            .Where(m => s.Figures[m.FigureId].Hex is var from && !m.UseLeap && Nearest(m.Destination) < Nearest(from))
+            .OrderBy(m => Nearest(m.Destination)).ThenBy(m => m.FigureId).ThenBy(m => m.Destination.Q).ThenBy(m => m.Destination.R)
+            .FirstOrDefault();
         _submit(move is not null ? move : new EndActivation(_human));
         return false;
     }
 
-    /// <summary>The target that catches the most enemies and no friend, or null.</summary>
+    /// <summary>
+    /// The target that catches the most enemies and no friend, or null. A power hurts nobody, so for one it is the
+    /// lit hex farthest from the user (the easiest move to see).
+    /// </summary>
     private Hex? BestTarget(GameState s, Figure fig, CardAbility ability)
     {
+        if (SpecialAttacks.IsPower(ability))
+            return SpecialAttacks.Targets(s, fig, ability).OrderByDescending(h => h.DistanceTo(fig.Hex))
+                .ThenBy(h => h.Q).ThenBy(h => h.R).Select(h => (Hex?)h).FirstOrDefault();
         Hex? best = null;
         int most = 0;
         foreach (var t in SpecialAttacks.Targets(s, fig, ability))

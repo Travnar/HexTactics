@@ -1,0 +1,12 @@
+# Tamsin's Slip the Chain: aim at an empty hex, blink there.
+# Run: <godot> --audio-driver Dummy --position -10000,-10000 --path godot -- --start=tamsin_slipchain,kesh_brokenchain --match-script=../tools/match-scripts/power-blink.txt
+approach 0:tamsin_slipchain Slip the Chain
+select 0:tamsin_slipchain
+special Slip the Chain
+hover best
+expect stand here
+click best
+click best
+wait 120
+expectused
+quit

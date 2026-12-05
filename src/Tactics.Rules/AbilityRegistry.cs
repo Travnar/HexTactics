@@ -43,6 +43,9 @@ public static class AbilityRegistry
             new("wounds", Kind.Number, Required: true, Min: 1, Max: 10),
         ],
         [Abilities.OmenWard] = [new("needed", Kind.Number, Required: true, Min: 2, Max: Constants.OmenDieSides)],
+        [Abilities.Exchange] = [new("range", Kind.Number, Required: true, Min: 1, Max: 12)],
+        [Abilities.Blink] = [new("range", Kind.Number, Required: true, Min: 1, Max: 12)],
+        [Abilities.Raise] = [],
     };
 
     /// <summary>Checks that need more than one setting at a time: a message for the first problem, or null.</summary>

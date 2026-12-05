@@ -25,6 +25,12 @@ public static class Abilities
     public const string OmenStrike = "omen_strike";
     /// <summary>A reaction: when an attack would wound this figure, the omen die may turn the wounds aside.</summary>
     public const string OmenWard = "omen_ward";
+    /// <summary>A power (used like a special attack): trade places with a friendly figure within "range" that it can see.</summary>
+    public const string Exchange = "exchange";
+    /// <summary>A power: step to any empty hex within "range", with no path and no disengage strikes.</summary>
+    public const string Blink = "blink";
+    /// <summary>A power: bring back a fallen figure of a friendly common squad onto an empty hex beside it, at full life.</summary>
+    public const string Raise = "raise";
 
     /// <summary>Undermine: higher ground gives a defender no extra die against this figure's attacks.</summary>
     public static bool IgnoresHeightDefense(UnitCard attacker) => attacker.Has(Undermine);

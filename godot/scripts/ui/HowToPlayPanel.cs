@@ -94,6 +94,13 @@ public partial class HowToPlayPanel : Control
             "message names everyone caught) and click again to use it. A line burns down several hexes in a row; a burst " +
             "hits a hex you can see and everything beside it. One attack roll is made, and every figure caught rolls its " +
             "own defense, friends included, so aim with care.\n\n" +
+            H("Powers") +
+            "A few cards have a power instead: used the same way as a special attack (a button, a lit hex, two clicks) and " +
+            "in place of attacking, but it moves figures rather than hurting them. Chain Exchange trades places with a friend; " +
+            "Slip the Chain steps to any empty hex in range with no path and no disengage strikes; Rekindle calls a fallen " +
+            "figure of one of your common squads back onto a hex beside the caster, at full life (the squad that has lost " +
+            "the most comes first; heroes never return). A figure arriving this way burns on lava, opens a coffer and holds " +
+            "a shrine, as if it had moved there.\n\n" +
             H("The omen die") +
             $"Some abilities roll the omen die, a {Constants.OmenDieSides}-sided die, and work on the number the card asks for " +
             "or more. An omen strike wounds its target with no defense roll; an omen ward can turn aside every wound an " +

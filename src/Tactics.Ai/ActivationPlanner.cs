@@ -20,6 +20,8 @@ public static class ActivationPlanner
     /// <summary>A mender beside a wounded friend: the wound it heals at the end of the turn, if it doesn't attack.</summary>
     public const double MendWeight = 1.0;
     public const double DisengageCost = 0.5;
+    /// <summary>A figure brought back by Raise: about what killing one is worth, plus the wound or so it will deal later.</summary>
+    public const double RaiseWeight = 2.0;
     public const double MinImprovement = 0.05;
 
     public static Command Next(GameState view, PlayerId me)
@@ -77,7 +79,8 @@ public static class ActivationPlanner
             foreach (var ability in SpecialAttacks.Of(view.CardOf(f)))
                 foreach (var target in SpecialAttacks.Targets(view, f, ability))
                 {
-                    double score = Evaluation.SpecialScore(view, f, ability, target, me) - MendValue(view, f);
+                    double score = (SpecialAttacks.IsPower(ability) ? PowerScore(view, f, ability, target, me) : Evaluation.SpecialScore(view, f, ability, target, me))
+                                   - MendValue(view, f);
                     if (score > bestScore)
                     {
                         bestScore = score;
@@ -89,6 +92,38 @@ public static class ActivationPlanner
 
         // 3. Nothing worth doing.
         return new EndActivation(me);
+    }
+
+    /// <summary>
+    /// What a board-changing power is worth: for Blink and Exchange, how much better the figures it moves stand afterwards
+    /// (less any lava wound); for Raise, <see cref="RaiseWeight"/> plus how well the raised figure would stand.
+    /// </summary>
+    private static double PowerScore(GameState s, Figure f, CardAbility ability, Hex target, PlayerId me)
+    {
+        switch (ability.Id)
+        {
+            case Abilities.Blink:
+            {
+                var moved = Evaluation.WithFigureAt(s, f.Id, target);
+                return PositionValue(moved, moved.Figures[f.Id], me) - PositionValue(s, f, me) - Evaluation.TerrainLoss(s, f, target);
+            }
+            case Abilities.Exchange:
+            {
+                var other = s.FigureAt(target)!;
+                var swapped = Evaluation.WithFigureAt(Evaluation.WithFigureAt(s, f.Id, target), other.Id, f.Hex);
+                return PositionValue(swapped, swapped.Figures[f.Id], me) + PositionValue(swapped, swapped.Figures[other.Id], me)
+                       - PositionValue(s, f, me) - PositionValue(s, other, me)
+                       - Evaluation.TerrainLoss(s, f, target) - Evaluation.TerrainLoss(s, other, f.Hex);
+            }
+            case Abilities.Raise when SpecialAttacks.RaiseFrom(s, f) is { } unitId:
+            {
+                int id = s.Units[unitId].FigureIds.First(i => !s.Figures.ContainsKey(i));
+                var raised = s with { Figures = s.Figures.Add(id, new Figure(id, unitId, target, 0)) };
+                return RaiseWeight + 0.1 * PositionValue(raised, raised.Figures[id], me);
+            }
+            default:
+                return 0;
+        }
     }
 
     private static double PositionValue(GameState s, Figure f, PlayerId me) =>

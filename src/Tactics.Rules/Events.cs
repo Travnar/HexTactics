@@ -50,6 +50,15 @@ public sealed record FigurePulled(int FigureId, Hex From, Hex To) : GameEvent;
 /// <summary>The figure arrived on a sealed coffer and broke it open, showing <see cref="Face"/> (see <see cref="Coffers"/>).</summary>
 public sealed record CofferOpened(int FigureId, Hex At, CofferFace Face) : GameEvent;
 
+/// <summary>An Exchange: <see cref="FigureId"/> and <see cref="OtherId"/> traded hexes.</summary>
+public sealed record FiguresSwapped(int FigureId, int OtherId, Hex From, Hex To) : GameEvent;
+
+/// <summary>A Blink: the figure left <see cref="From"/> and stood on <see cref="To"/> at once, passing nothing between.</summary>
+public sealed record FigureBlinked(int FigureId, Hex From, Hex To) : GameEvent;
+
+/// <summary>A Raise: <see cref="RaiserId"/> brought the fallen <see cref="FigureId"/> of <see cref="UnitId"/> back onto <see cref="At"/>.</summary>
+public sealed record FigureRaised(int RaiserId, int FigureId, string UnitId, Hex At) : GameEvent;
+
 /// <summary>The figure healed <see cref="Healed"/> wounds from a coffer's salve.</summary>
 public sealed record FigureHealed(int FigureId, int Healed, int RemainingLife) : GameEvent;
 

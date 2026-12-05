@@ -61,4 +61,10 @@ public static class Pacing
     public static float Omen => Scaled(0.6f);
     /// <summary>The hold after a sealed coffer breaks open, so its contents can be read.</summary>
     public static float Coffer => Scaled(0.7f);
+    /// <summary>Two figures trading places by an Exchange.</summary>
+    public static float Swap => Scaled(0.45f);
+    /// <summary>Each half of a Blink: shrinking away, then growing back on the new hex.</summary>
+    public static float Blink => Scaled(0.18f);
+    /// <summary>The hold after a fallen figure is raised.</summary>
+    public static float Raise => Scaled(0.6f);
 }

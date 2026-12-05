@@ -3,11 +3,16 @@ namespace Tactics.Rules;
 /// <summary>
 /// Special attacks: abilities a figure uses in place of all its attacks for the activation. <see cref="Abilities.AreaAttack"/>
 /// rolls once against every figure in a line or burst; <see cref="Abilities.OmenStrike"/> rolls the omen die against one enemy.
+/// The board-changing powers work the same way: <see cref="Abilities.Exchange"/>, <see cref="Abilities.Blink"/> and
+/// <see cref="Abilities.Raise"/>.
 /// Also the <see cref="Abilities.OmenWard"/> reaction, which can turn aside any attack's wounds.
 /// </summary>
 public static class SpecialAttacks
 {
-    public static bool IsSpecial(CardAbility a) => a.Id is Abilities.AreaAttack or Abilities.OmenStrike;
+    public static bool IsSpecial(CardAbility a) => a.Id is Abilities.AreaAttack or Abilities.OmenStrike || IsPower(a);
+
+    /// <summary>A board-changing power, which moves or brings back figures rather than attacking them.</summary>
+    public static bool IsPower(CardAbility a) => a.Id is Abilities.Exchange or Abilities.Blink or Abilities.Raise;
 
     /// <summary>The figure's special attack abilities, in card order.</summary>
     public static IEnumerable<CardAbility> Of(UnitCard card) => card.Abilities.Where(IsSpecial);
@@ -32,6 +37,15 @@ public static class SpecialAttacks
             Abilities.OmenStrike =>
                 s.Figures.Values.Where(e => s.AreEnemies(s.OwnerOf(e), s.OwnerOf(f)) && e.Hex.DistanceTo(f.Hex) <= settings.Int("range", 0)
                                             && LineOfSight.Has(s, f.Hex, e.Hex)).Select(e => e.Hex),
+            Abilities.Exchange =>
+                s.Figures.Values.Where(o => o.Id != f.Id && !s.AreEnemies(s.OwnerOf(o), s.OwnerOf(f))
+                                            && o.Hex.DistanceTo(f.Hex) <= settings.Int("range", 0) && LineOfSight.Has(s, f.Hex, o.Hex)).Select(o => o.Hex),
+            Abilities.Blink =>
+                s.Board.Tiles.Values.Where(t => t.Hex != f.Hex && t.Hex.DistanceTo(f.Hex) <= settings.Int("range", 0)
+                                                && t.Feature == Feature.None && s.FigureAt(t.Hex) is null).Select(t => t.Hex),
+            Abilities.Raise when RaiseFrom(s, f) is not null =>
+                f.Hex.Neighbors().Where(h => s.Board.TryGetTile(h, out var t) && t.Feature == Feature.None
+                                             && t.Terrain is not (Terrain.Water or Terrain.Lava) && s.FigureAt(h) is null),
             _ => Enumerable.Empty<Hex>(),
         };
         return hexes.OrderBy(h => h.Q).ThenBy(h => h.R).ToList();
@@ -45,7 +59,7 @@ public static class SpecialAttacks
     public static IReadOnlyList<Hex> Area(GameState s, Figure f, CardAbility a, Hex target)
     {
         var settings = a.Settings;
-        if (a.Id == Abilities.OmenStrike) return new[] { target };
+        if (a.Id == Abilities.OmenStrike || IsPower(a)) return new[] { target };
         if (settings.Text("shape", "") == "burst")
         {
             int radius = settings.Int("radius", 0);
@@ -65,6 +79,21 @@ public static class SpecialAttacks
         return line;
     }
 
+    /// <summary>
+    /// The friendly common squad a Raise by <paramref name="f"/> would bring a figure back to: among its owner's squads with a
+    /// fallen figure, the one with the most fallen, then the lowest unit id. Null if none has fallen. Heroes never come back.
+    /// </summary>
+    public static string? RaiseFrom(GameState s, Figure f)
+    {
+        var owner = s.OwnerOf(f);
+        return s.Units.Values
+            .Where(u => u.Owner == owner && !s.Cards[u.CardId].Unique)
+            .Select(u => (u.Id, Fallen: u.FigureIds.Count(id => !s.Figures.ContainsKey(id))))
+            .Where(x => x.Fallen > 0)
+            .OrderByDescending(x => x.Fallen).ThenBy(x => x.Id, StringComparer.Ordinal)
+            .Select(x => x.Id).FirstOrDefault();
+    }
+
     /// <summary>The figures an area attack aimed at <paramref name="target"/> would hit: everyone in its area but the attacker, by id.</summary>
     public static IReadOnlyList<Figure> Victims(GameState s, Figure f, CardAbility a, Hex target)
     {
@@ -81,7 +110,14 @@ public static class SpecialAttacks
 
         var act = s.Current!;
         s = s with { Current = act with { Attacked = act.Attacked.Add(f.Id), Specials = act.Specials.Add(f.Id) } };
-        return ability.Id == Abilities.OmenStrike ? (Omen(s, f, ability, c.Target, events), null) : (AreaAttack(s, f, ability, c.Target, events), null);
+        return ability.Id switch
+        {
+            Abilities.OmenStrike => (Omen(s, f, ability, c.Target, events), null),
+            Abilities.Exchange => (Swap(s, f, c.Target, events), null),
+            Abilities.Blink => (BlinkTo(s, f, c.Target, events), null),
+            Abilities.Raise => (RaiseAt(s, f, c.Target, events), null),
+            _ => (AreaAttack(s, f, ability, c.Target, events), null),
+        };
     }
 
     private static GameState AreaAttack(GameState s, Figure f, CardAbility a, Hex target, List<GameEvent> events)
@@ -118,6 +154,39 @@ public static class SpecialAttacks
         if (!success) return s;
         var (warded, wounds) = Ward(s, victim, a.Settings.Int("wounds", 0), events);
         return GameRules.ApplyWounds(warded, victim.Id, wounds, events);
+    }
+
+    private static GameState Swap(GameState s, Figure f, Hex target, List<GameEvent> events)
+    {
+        var other = s.FigureAt(target)!;
+        s = s with { Figures = s.Figures.SetItem(f.Id, f with { Hex = target }).SetItem(other.Id, other with { Hex = f.Hex }) };
+        events.Add(new FiguresSwapped(f.Id, other.Id, f.Hex, target));
+        s = Arrive(s, f.Id, events);
+        return Arrive(s, other.Id, events);
+    }
+
+    private static GameState BlinkTo(GameState s, Figure f, Hex target, List<GameEvent> events)
+    {
+        s = s with { Figures = s.Figures.SetItem(f.Id, f with { Hex = target }) };
+        events.Add(new FigureBlinked(f.Id, f.Hex, target));
+        return Arrive(s, f.Id, events);
+    }
+
+    private static GameState RaiseAt(GameState s, Figure f, Hex target, List<GameEvent> events)
+    {
+        var unitId = RaiseFrom(s, f)!;
+        int id = s.Units[unitId].FigureIds.First(i => !s.Figures.ContainsKey(i));
+        s = s with { Figures = s.Figures.Add(id, new Figure(id, unitId, target, 0)) };
+        events.Add(new FigureRaised(f.Id, id, unitId, target));
+        return Arrive(s, id, events);
+    }
+
+    /// <summary>What arriving on a hex does to a figure, as after a move: lava burns, a coffer opens, a shrine is held.</summary>
+    private static GameState Arrive(GameState s, int figureId, List<GameEvent> events)
+    {
+        s = GameRules.BurnIfOnLava(s, figureId, events);
+        s = Coffers.OpenIfOnCoffer(s, figureId, events);
+        return Shrines.ClaimIfOnShrine(s, figureId, events);
     }
 
     /// <summary>
