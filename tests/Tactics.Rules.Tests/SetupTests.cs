@@ -25,6 +25,15 @@ public class SetupTests
     }
 
     [Fact]
+    public void Setup_FacesEveryFigureTowardTheBoardCenter()
+    {
+        var s = TwoPlayer();
+        var center = GameSetup.BoardCenter(s.Board);
+        Assert.All(s.Figures.Values, f => Assert.Equal(Facings.Toward(f.Hex, center), f.Facing));
+        Assert.Contains(s.Figures.Values, f => f.Facing != 0);
+    }
+
+    [Fact]
     public void Armies_Load()
     {
         var a = Armies;

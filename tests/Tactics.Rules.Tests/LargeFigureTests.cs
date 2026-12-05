@@ -66,6 +66,13 @@ public class LargeFigureTests
         Assert.Equal(s.HeightAt(halveth.Hex), s.HeightAt(halveth.Tail!.Value));
     }
 
+    [Fact]
+    public void Setup_PutsTheTailDirectlyBehindTheFacing()
+    {
+        var halveth = Game().Figures[1];
+        Assert.Equal(halveth.Hex - Hex.Directions[halveth.Facing], halveth.Tail);
+    }
+
     // ---------- moving ----------
 
     [Fact]
@@ -249,5 +256,5 @@ public class LargeFigureTests
 internal static class LargeFigureTestExtensions
 {
     public static GameState WithTail(this GameState s, int figureId, Hex head, Hex tail) =>
-        s with { Figures = s.Figures.SetItem(figureId, s.Figures[figureId] with { Hex = head, Tail = tail }) };
+        s with { Figures = s.Figures.SetItem(figureId, s.Figures[figureId] with { Hex = head, Tail = tail, Facing = Facings.DirectionOf(tail, head)!.Value }) };
 }
