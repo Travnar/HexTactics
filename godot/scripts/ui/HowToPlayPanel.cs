@@ -83,6 +83,9 @@ public partial class HowToPlayPanel : Control
             H("Mend") +
             $"When a mender's turn ends and it made no attack, one wounded friend beside it heals {Constants.MendHeal} wound: the most " +
             "wounded one, if there's a choice. A mender never heals itself.\n\n" +
+            H("Undermine") +
+            "Higher ground gives a defender no extra die against an attack from a figure with Undermine. The attacker's own " +
+            "height, and every other defense die, still count.\n\n" +
             H("Shrines") +
             "Some hexes hold a glowing shrine. While one of your figures stands on a shrine, your whole team holds it: " +
             $"an Ember Shrine gives every attack {Constants.ShrineBonus} extra die, an Iron Shrine every defense {Constants.ShrineBonus} extra die, " +
