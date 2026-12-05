@@ -10,4 +10,10 @@ public sealed record MoveFigure(PlayerId Player, int FigureId, Hex Destination, 
 
 public sealed record AttackFigure(PlayerId Player, int AttackerId, int TargetId) : Command(Player);
 
+/// <summary>
+/// Uses a special attack ability (<see cref="Abilities.AreaAttack"/> or <see cref="Abilities.OmenStrike"/>) at a hex, in place of
+/// all the figure's attacks this activation. List the legal ones with <see cref="LegalCommands.ForTurn"/>.
+/// </summary>
+public sealed record UseSpecialAttack(PlayerId Player, int FigureId, string AbilityId, Hex Target) : Command(Player);
+
 public sealed record EndActivation(PlayerId Player) : Command(Player);

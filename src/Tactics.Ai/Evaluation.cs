@@ -14,12 +14,41 @@ internal static class Evaluation
     {
         int atk = Combat.AttackDice(s, attacker, target), def = Combat.DefenseDice(s, attacker, target);
         var (e, kill) = Odds.Against(atk, def, RemainingLife(s, target));
-        double score = e + KillBonus * kill;
+        double score = (e + KillBonus * kill) * WardLeft(s, target);
         if (s.CardOf(target).Has(Abilities.Spite) && attacker.Hex.DistanceTo(target.Hex) == 1)
         {
             // Spite: the attacker may be wounded back, and destroyed if that's its last life
             double p = Odds.MoreBlocksThanHits(atk, def);
             score -= p * (Math.Min(Constants.SpiteWounds, RemainingLife(s, attacker)) + (Constants.SpiteWounds >= RemainingLife(s, attacker) ? KillBonus : 0));
+        }
+        return score;
+    }
+
+    /// <summary>The share of wounds that get through the target's Omen Ward: 1 without one.</summary>
+    public static double WardLeft(GameState s, Figure target) =>
+        s.CardOf(target).Get(Abilities.OmenWard) is { } ward ? 1 - SpecialAttacks.OmenChance(ward.Settings.Int("needed", Constants.OmenDieSides)) : 1;
+
+    /// <summary>
+    /// Value of a special attack aimed at <paramref name="target"/>: for each figure hit, its expected wounds plus the kill
+    /// bonus, added for enemies and taken away for friends (an area attack hits both). An omen strike is its chance times
+    /// the wounds (capped at the target's life) plus the kill bonus when those wounds destroy it.
+    /// </summary>
+    public static double SpecialScore(GameState s, Figure attacker, CardAbility ability, Hex target, PlayerId me)
+    {
+        double score = 0;
+        if (ability.Id == Abilities.OmenStrike)
+        {
+            if (s.FigureAt(target) is not { } victim) return 0;
+            int wounds = ability.Settings.Int("wounds", 0), life = RemainingLife(s, victim);
+            double p = SpecialAttacks.OmenChance(ability.Settings.Int("needed", Constants.OmenDieSides));
+            return p * (Math.Min(wounds, life) + (wounds >= life ? KillBonus : 0)) * WardLeft(s, victim);
+        }
+        int dice = ability.Settings.Int("dice", 0);
+        foreach (var v in SpecialAttacks.Victims(s, attacker, ability, target))
+        {
+            var (e, kill) = Odds.Against(dice, Combat.DefenseDice(s, attacker, v), RemainingLife(s, v));
+            double value = (e + KillBonus * kill) * WardLeft(s, v);
+            score += s.AreEnemies(s.OwnerOf(v), me) ? value : -value;
         }
         return score;
     }
@@ -44,6 +73,14 @@ internal static class Evaluation
         double best = 0;
         foreach (var e in Enemies(s, me))
             if (Combat.CanAttack(s, f, e)) best = Math.Max(best, AttackScore(s, f, e));
+        foreach (var ability in SpecialAttacks.Of(s.CardOf(f)))
+        {
+            int reach = ability.Settings.Int("radius", 0);
+            var enemies = Enemies(s, me).ToList();
+            foreach (var target in SpecialAttacks.Targets(s, f, ability))
+                if (enemies.Any(e => e.Hex.DistanceTo(target) <= reach + ability.Settings.Int("length", 0)))
+                    best = Math.Max(best, SpecialScore(s, f, ability, target, me));
+        }
         return best;
     }
 

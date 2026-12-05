@@ -22,12 +22,38 @@ public static class AbilityRegistry
         [Abilities.SlipAway] = [],
         [Abilities.Volley] = [],
         [Abilities.Flying] = [],
-        [Abilities.GaolBell] = [],
+        [Abilities.GaolBell] = [new("kin", Kind.Word), new("calling", Kind.Word)],
         [Abilities.Spite] = [],
         [Abilities.Emberwalk] = [],
         [Abilities.TwinShot] = [],
         [Abilities.Mend] = [],
         [Abilities.Undermine] = [],
+        [Abilities.AreaAttack] =
+        [
+            new("shape", Kind.Word, Required: true, Words: ["line", "burst"]),
+            new("dice", Kind.Number, Required: true, Min: 1, Max: 10),
+            new("length", Kind.Number, Min: 1, Max: 8),
+            new("range", Kind.Number, Min: 1, Max: 12),
+            new("radius", Kind.Number, Min: 0, Max: 3),
+        ],
+        [Abilities.OmenStrike] =
+        [
+            new("range", Kind.Number, Required: true, Min: 1, Max: 12),
+            new("needed", Kind.Number, Required: true, Min: 2, Max: Constants.OmenDieSides),
+            new("wounds", Kind.Number, Required: true, Min: 1, Max: 10),
+        ],
+        [Abilities.OmenWard] = [new("needed", Kind.Number, Required: true, Min: 2, Max: Constants.OmenDieSides)],
+    };
+
+    /// <summary>Checks that need more than one setting at a time: a message for the first problem, or null.</summary>
+    private static readonly Dictionary<string, Func<AbilitySettings, string?>> Together = new()
+    {
+        [Abilities.AreaAttack] = s => s.Text("shape", "") switch
+        {
+            "line" when !s.Has("length") => "a line needs 'length'",
+            "burst" when !s.Has("range") || !s.Has("radius") => "a burst needs 'range' and 'radius'",
+            _ => null,
+        },
     };
 
     public static IEnumerable<string> Ids => Known.Keys;
@@ -58,5 +84,7 @@ public static class AbilityRegistry
             else if (s.Words is { } words && !words.Contains(value))
                 throw new FormatException($"Card '{cardId}', ability '{ability.Id}': setting '{s.Name}' must be one of {string.Join(", ", words)}, not '{value}'.");
         }
+        if (Together.TryGetValue(ability.Id, out var together) && together(ability.Settings) is { } problem)
+            throw new FormatException($"Card '{cardId}', ability '{ability.Id}': {problem}.");
     }
 }

@@ -8,38 +8,51 @@ namespace Tactics.Ai;
 /// </summary>
 public static class ArmyDrafter
 {
-    /// <summary>Largest card list the exhaustive search accepts (2^16 subsets).</summary>
-    public const int MaxCards = 16;
-
-    /// <summary>Armies costing at least this percentage of the best achievable cost are candidates.</summary>
+    /// <summary>Armies costing at least this percentage of the best cost found are candidates.</summary>
     public const int SpendPercent = 85;
 
+    /// <summary>Random armies built per draft. Enough to find near-full armies with any card list size.</summary>
+    public const int Tries = 400;
+
     /// <summary>
-    /// Lists every valid army (non-empty subset of the cards), keeps those costing at least
-    /// <see cref="SpendPercent"/>% of the best valid cost, and picks one uniformly with the seeded RNG.
-    /// Returns card ids in card-id order, or an empty list when no card fits.
+    /// Builds <see cref="Tries"/> random armies with the seeded RNG. Each one adds a random card that still fits (budget,
+    /// start zone, and a unique card only once; a common card may come again) until none does. Keeps the distinct armies
+    /// costing at least <see cref="SpendPercent"/>% of the best one, and picks one of those. Returns card ids in card-id
+    /// order (repeats side by side), or an empty list when no card fits.
     /// </summary>
     public static IReadOnlyList<string> Choose(IReadOnlyDictionary<string, UnitCard> cards, int budget, int zoneSize, ulong seed)
     {
-        if (cards.Count > MaxCards)
-            throw new NotSupportedException(
-                $"ArmyDrafter enumerates every subset and supports at most {MaxCards} cards; got {cards.Count}.");
-
         var ids = cards.Keys.OrderBy(id => id, StringComparer.Ordinal).ToList();
-        var valid = new List<(List<string> Ids, int Cost)>();
-        for (int mask = 1; mask < 1 << ids.Count; mask++)
+        var rng = new Rng(seed);
+        var armies = new List<(List<string> Ids, int Cost)>();
+        var seen = new HashSet<string>();
+        for (int t = 0; t < Tries; t++)
         {
             var pick = new List<string>();
-            for (int i = 0; i < ids.Count; i++)
-                if ((mask & (1 << i)) != 0) pick.Add(ids[i]);
-            if (Draft.Validate(cards, pick, budget, zoneSize) is null)
-                valid.Add((pick, Draft.Cost(cards, pick)));
+            int cost = 0, figures = 0;
+            while (true)
+            {
+                var options = ids.Where(id =>
+                {
+                    var c = cards[id];
+                    return cost + c.Points <= budget && figures + c.FigureCount <= zoneSize && !(c.Unique && pick.Contains(id));
+                }).ToList();
+                if (options.Count == 0) break;
+                (int i, rng) = rng.NextInt(options.Count);
+                var card = cards[options[i]];
+                pick.Add(card.Id);
+                cost += card.Points;
+                figures += card.FigureCount;
+            }
+            if (pick.Count == 0) continue;
+            pick.Sort(StringComparer.Ordinal);
+            if (seen.Add(string.Join(",", pick))) armies.Add((pick, cost));
         }
-        if (valid.Count == 0) return [];
+        if (armies.Count == 0) return [];
 
-        int best = valid.Max(v => v.Cost);
-        var candidates = valid.Where(v => v.Cost * 100L >= best * (long)SpendPercent).ToList();
-        var (index, _) = new Rng(seed).NextInt(candidates.Count);
+        int best = armies.Max(a => a.Cost);
+        var candidates = armies.Where(a => a.Cost * 100L >= best * (long)SpendPercent).ToList();
+        var (index, _) = rng.NextInt(candidates.Count);
         return candidates[index].Ids;
     }
 }

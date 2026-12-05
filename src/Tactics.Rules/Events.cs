@@ -22,6 +22,16 @@ public sealed record AttackResolved(int AttackerId, int TargetId, IReadOnlyList<
 
 /// <summary>A healer with Mend removed <paramref name="Healed"/> wounds from a friend beside it as its turn ended.</summary>
 public sealed record FigureMended(int HealerId, int FigureId, int Healed, int RemainingLife) : GameEvent;
+/// <summary>One figure hit by a special attack: its own defense roll, and the wounds the shared attack roll beat it by.</summary>
+public sealed record SpecialHit(int TargetId, IReadOnlyList<DieFace> DefenseFaces, int Wounds);
+/// <summary>
+/// An area attack: one attack roll (<paramref name="AttackFaces"/>) against every figure in <paramref name="Area"/>. Each hit
+/// is followed by its (possibly warded) <see cref="FigureWounded"/>.
+/// </summary>
+public sealed record SpecialAttackResolved(int AttackerId, string AbilityId, string AbilityName, Hex Target, IReadOnlyList<Hex> Area,
+    IReadOnlyList<DieFace> AttackFaces, IReadOnlyList<SpecialHit> Hits) : GameEvent;
+/// <summary>A figure rolled the omen die for one of its abilities: <see cref="Success"/> when <see cref="Roll"/> reached <see cref="Needed"/>.</summary>
+public sealed record OmenRolled(int FigureId, string AbilityId, string AbilityName, int Roll, int Needed, bool Success) : GameEvent;
 public sealed record FigureWounded(int FigureId, int Wounds, int RemainingLife) : GameEvent;
 
 public sealed record FigureDestroyed(int FigureId) : GameEvent;

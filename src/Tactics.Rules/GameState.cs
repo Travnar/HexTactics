@@ -21,10 +21,12 @@ public sealed record Activation(
     ImmutableHashSet<int> Moved,
     ImmutableHashSet<int> Attacked,
     ImmutableHashSet<int> AttackedTargets,
-    ImmutableList<(int AttackerId, int TargetId)> Shots)
+    ImmutableList<(int AttackerId, int TargetId)> Shots,
+    ImmutableHashSet<int> Specials)
 {
     public static Activation Start(string unitId) =>
-        new(unitId, ImmutableHashSet<int>.Empty, ImmutableHashSet<int>.Empty, ImmutableHashSet<int>.Empty, ImmutableList<(int, int)>.Empty);
+        new(unitId, ImmutableHashSet<int>.Empty, ImmutableHashSet<int>.Empty, ImmutableHashSet<int>.Empty, ImmutableList<(int, int)>.Empty,
+            ImmutableHashSet<int>.Empty);
 }
 
 /// <summary>The whole game, immutable. Destroyed figures are removed from <see cref="Figures"/>.</summary>

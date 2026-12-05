@@ -5,6 +5,13 @@ namespace Tactics.Rules;
 public static class GameSetup
 {
     /// <summary>
+    /// The unit id for the <paramref name="copy"/>-th unit (from 1) of a card in a seat's army: "0:gaol_sentinels", then
+    /// "0:gaol_sentinels#2" for a second copy of a common card, and so on.
+    /// </summary>
+    public static string UnitId(PlayerId seat, string cardId, int copy = 1) =>
+        copy <= 1 ? $"{seat.Index}:{cardId}" : $"{seat.Index}:{cardId}#{copy}";
+
+    /// <summary>
     /// Creates a new game. Figures are auto-deployed into each player's start zone in army card order,
     /// filling the zone's hexes in list order. Figure ids start at 1.
     /// </summary>
@@ -35,10 +42,12 @@ public static class GameSetup
                 throw new ArgumentException($"Unknown army '{slot.ArmyId}'.");
             var zone = board.StartZones[slot.StartZone];
             int z = 0;
+            var copies = new Dictionary<string, int>();
             foreach (var cardId in army.CardIds)
             {
                 var card = cards.TryGetValue(cardId, out var c) ? c : throw new ArgumentException($"Unknown card '{cardId}'.");
-                var unitId = $"{slot.Id.Index}:{cardId}";
+                int copy = copies[cardId] = copies.GetValueOrDefault(cardId) + 1;
+                var unitId = UnitId(slot.Id, cardId, copy);
                 var ids = ImmutableArray.CreateBuilder<int>();
                 for (int i = 0; i < card.FigureCount; i++)
                 {

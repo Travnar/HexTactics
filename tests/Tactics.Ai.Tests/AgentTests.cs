@@ -307,6 +307,21 @@ public class AgentTests
     }
 
     [Fact]
+    public void Agent_BreathesDownALineOfEnemies_NotIntoFriends()
+    {
+        // Orra breathes a line of 3 (3 dice). East: Kesh, Vell and a skirmisher in a row. West: two of her own sentinels.
+        var line = new CardAbility(Abilities.AreaAttack, "Chainfire", "", AbilitySettings.Of(("shape", "line"), ("length", 3), ("dice", 3)));
+        var s = TwoPlayer(1, Flat(14, 10));
+        AllOrders(ref s, Three("chainspeaker_orra"), Three("kesh_brokenchain"));
+        EndUntilActive(ref s, P(0));
+        s = s with { Cards = s.Cards.SetItem("chainspeaker_orra", s.Cards["chainspeaker_orra"] with { Abilities = [line] }) };
+        s = s.Only(2, 3, 4, 6, 7, 8).Place(2, 5, 5).Place(6, 6, 5).Place(7, 7, 5).Place(8, 8, 5).Place(3, 4, 5).Place(4, 3, 5);
+        s = s with { Current = s.Current! with { Moved = ImmutableHashSet.Create(2) } };
+        var c = Assert.IsType<UseSpecialAttack>(new GreedyAgent(1).Decide(PlayerView.For(s, P(0)), P(0)));
+        Assert.Equal(Hex.FromOffsetOddR(6, 5), c.Target);
+    }
+
+    [Fact]
     public void Agent_FlyerCrossesAWallToReachAnEnemy()
     {
         // a row of trees down column 4; Kesh waits behind it. A flying Halveth goes straight over.

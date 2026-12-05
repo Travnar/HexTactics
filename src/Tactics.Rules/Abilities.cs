@@ -19,6 +19,12 @@ public static class Abilities
     public const string TwinShot = "twin_shot";
     public const string Mend = "mend";
     public const string Undermine = "undermine";
+    /// <summary>A special attack: one roll against every figure in a line or burst (<see cref="SpecialAttacks"/>).</summary>
+    public const string AreaAttack = "area_attack";
+    /// <summary>A special attack: the omen die against one enemy; on the needed roll it takes wounds with no defense.</summary>
+    public const string OmenStrike = "omen_strike";
+    /// <summary>A reaction: when an attack would wound this figure, the omen die may turn the wounds aside.</summary>
+    public const string OmenWard = "omen_ward";
 
     /// <summary>Undermine: higher ground gives a defender no extra die against this figure's attacks.</summary>
     public static bool IgnoresHeightDefense(UnitCard attacker) => attacker.Has(Undermine);
@@ -94,13 +100,19 @@ public static class Abilities
 
     /// <summary>
     /// The Gaol Bell: the living bellwarden nearest the defender (other than the defender itself) whose team is the
-    /// defender's and who stands within <see cref="Constants.AuraRange"/>, or null. One is enough; bells don't stack.
+    /// defender's, who stands within <see cref="Constants.AuraRange"/>, and whose bell covers the defender's kin and calling
+    /// (a bell with a "kin" or "calling" setting rings only for those), or null. One is enough; bells don't stack.
     /// </summary>
+    /// <summary>Whether an ability's optional "kin" and "calling" settings let it reach a figure of this card.</summary>
+    public static bool Affects(AbilitySettings settings, UnitCard card) =>
+        (!settings.Has("kin") || settings.Text("kin", "") == card.Kin) && (!settings.Has("calling") || settings.Text("calling", "") == card.Calling);
+
     public static Figure? BellFor(GameState s, Figure defender)
     {
         var owner = s.OwnerOf(defender);
         return s.Figures.Values
-            .Where(f => f.Id != defender.Id && s.CardOf(f).Has(GaolBell) && !s.AreEnemies(s.OwnerOf(f), owner))
+            .Where(f => f.Id != defender.Id && s.CardOf(f).Get(GaolBell) is { } bell && !s.AreEnemies(s.OwnerOf(f), owner)
+                        && Affects(bell.Settings, s.CardOf(defender)))
             .Where(f => f.Hex.DistanceTo(defender.Hex) <= Constants.AuraRange)
             .OrderBy(f => f.Hex.DistanceTo(defender.Hex)).ThenBy(f => f.Id)
             .FirstOrDefault();
@@ -122,7 +134,7 @@ public static class Abilities
 
     /// <summary>Whether the figure has an attack left this activation.</summary>
     public static bool HasAttackLeft(Activation act, Figure attacker, UnitCard card) =>
-        act.Shots.Count(x => x.AttackerId == attacker.Id) < AttacksPerActivation(card);
+        !act.Specials.Contains(attacker.Id) && act.Shots.Count(x => x.AttackerId == attacker.Id) < AttacksPerActivation(card);
 
     /// <summary>Whether the figure may attack this target now: it has an attack left and hasn't attacked this target yet.</summary>
     public static bool MayAttack(GameState s, Figure attacker, Figure target) =>

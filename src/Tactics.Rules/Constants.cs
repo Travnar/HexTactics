@@ -25,6 +25,8 @@ public static class Constants
     public const int SpiteWounds = 1;
     /// <summary>Wounds Mend heals from one friend beside the healer, at the end of a turn it made no attack in.</summary>
     public const int MendHeal = 1;
+    /// <summary>Sides of the omen die, the 20-sided die that omen abilities roll against a needed number.</summary>
+    public const int OmenDieSides = 20;
     public const int InitiativeDieSides = 20;
     public const int MinPlayers = 2;
     public const int MaxPlayers = 8;

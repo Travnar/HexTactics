@@ -21,8 +21,8 @@ public static class Draft
                 return $"Unknown card '{id}'.";
         var seen = new HashSet<string>();
         foreach (var id in cardIds)
-            if (!seen.Add(id))
-                return $"Card '{id}' is picked more than once.";
+            if (!seen.Add(id) && cards[id].Unique)
+                return $"{cards[id].Name} is unique: an army can have only one.";
         int cost = Cost(cards, cardIds);
         if (cost > budget)
             return $"Army costs {cost}, budget is {budget}.";

@@ -15,6 +15,7 @@ public static class GameRules
             AssignOrders a => DoAssignOrders(s, a, events),
             MoveFigure m => DoMove(s, m, events),
             AttackFigure at => DoAttack(s, at, events),
+            UseSpecialAttack sp => SpecialAttacks.Do(s, sp, events),
             EndActivation e => DoEnd(s, e, events),
             _ => (s, "Unknown command."),
         };
@@ -158,14 +159,14 @@ public static class GameRules
         return (StartNextTurn(s, events), null);
     }
 
-    private static string? CheckActive(GameState s, PlayerId p)
+    internal static string? CheckActive(GameState s, PlayerId p)
     {
         if (s.Phase != Phase.Turns || s.Current is null) return "It is not time to act.";
         if (s.ActivePlayer != p) return "It is not your turn.";
         return null;
     }
 
-    private static string? CheckOwnFigure(GameState s, PlayerId p, int figureId, out Figure fig)
+    internal static string? CheckOwnFigure(GameState s, PlayerId p, int figureId, out Figure fig)
     {
         fig = null!;
         if (CheckActive(s, p) is { } err) return err;
@@ -274,6 +275,7 @@ public static class GameRules
             },
         };
         events.Add(new AttackResolved(attacker.Id, target.Id, atk, def, wounds));
+        (s, wounds) = SpecialAttacks.Ward(s, target, wounds, events);
         s = ApplyWounds(s, target.Id, wounds, events);
         if (s.Phase != Phase.GameOver && wounds > 0 && s.Figures.ContainsKey(target.Id))
             s = Abilities.AfterWoundingAttack(s, attacker, s.Figures[target.Id], events);

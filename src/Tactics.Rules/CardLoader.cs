@@ -16,7 +16,7 @@ public static class CardLoader
     private sealed record CardDto(
         string Id, string Name, string Faction, UnitKind Kind, int FigureCount,
         int Life, int Move, int Range, int Attack, int Defense, int Climb,
-        List<AbilityDto>? Abilities, string? VisualId, int Points);
+        List<AbilityDto>? Abilities, string? VisualId, int Points, bool? Unique, string? Kin, string? Calling);
 
     private sealed record AbilityDto(string Id, string? Name, string? Text, Dictionary<string, JsonElement>? Settings);
 
@@ -33,7 +33,8 @@ public static class CardLoader
             var abilities = (d.Abilities ?? new List<AbilityDto>()).Select(a => ToAbility(d.Id, a)).ToImmutableArray();
             foreach (var a in abilities) AbilityRegistry.Check(d.Id, a);
             result.Add(d.Id, new UnitCard(d.Id, d.Name, d.Faction, d.Kind, d.FigureCount, d.Life, d.Move, d.Range,
-                d.Attack, d.Defense, d.Climb, abilities, d.VisualId ?? d.Id, d.Points));
+                d.Attack, d.Defense, d.Climb, abilities, d.VisualId ?? d.Id, d.Points,
+                d.Unique ?? d.Kind == UnitKind.Hero, d.Kin ?? "", d.Calling ?? ""));
         }
         return result;
     }

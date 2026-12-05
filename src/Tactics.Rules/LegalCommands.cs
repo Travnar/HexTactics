@@ -4,7 +4,7 @@ public static class LegalCommands
 {
     /// <summary>
     /// Every legal command for the active player during a turn: each move for each unmoved figure (a Leap variant only
-    /// where the destination needs it), each attack, and EndActivation. Empty outside the Turns phase.
+    /// where the destination needs it), each attack, each special attack at each of its targets, and EndActivation. Empty outside the Turns phase.
     /// </summary>
     public static IReadOnlyList<Command> ForTurn(GameState s)
     {
@@ -28,6 +28,10 @@ public static class LegalCommands
             foreach (var t in s.Figures.Values.OrderBy(t => t.Id))
                 if (Abilities.MayAttack(s, f, t) && Combat.CanAttack(s, f, t))
                     result.Add(new AttackFigure(p, f.Id, t.Id));
+        foreach (var f in figures.Where(f => SpecialAttacks.MayUse(s, f)))
+            foreach (var a in SpecialAttacks.Of(s.CardOf(f)))
+                foreach (var target in SpecialAttacks.Targets(s, f, a))
+                    result.Add(new UseSpecialAttack(p, f.Id, a.Id, target));
         result.Add(new EndActivation(p));
         return result;
     }

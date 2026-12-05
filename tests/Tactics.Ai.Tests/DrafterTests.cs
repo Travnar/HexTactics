@@ -71,10 +71,29 @@ public class DrafterTests
     }
 
     [Fact]
-    public void Drafter_TooManyCards_Throws()
+    public void Drafter_HandlesManyCards()
     {
-        var baseCard = Cards.Values.First();
-        var many = Enumerable.Range(0, 17).ToDictionary(i => $"c{i:00}", i => baseCard with { Id = $"c{i:00}" });
-        Assert.Throws<NotSupportedException>(() => ArmyDrafter.Choose(many, Constants.ArmyPointBudget, Zone, 1));
+        var baseCard = Cards.Values.First(c => c.Unique);
+        var many = Enumerable.Range(0, 40).ToDictionary(i => $"c{i:00}", i => baseCard with { Id = $"c{i:00}", Points = 40 + i });
+        var army = ArmyDrafter.Choose(many, Constants.ArmyPointBudget, Zone, 1);
+        Assert.Null(Draft.Validate(many, army, Constants.ArmyPointBudget, Zone));
+        Assert.True(Draft.Cost(many, army) >= Constants.ArmyPointBudget * 85 / 100);
+    }
+
+    [Fact]
+    public void Drafter_TakesCommonCardsAgain_ButUniqueOnce()
+    {
+        var cards = Cards;
+        bool repeated = false;
+        for (ulong seed = 1; seed <= 80; seed++)
+        {
+            var army = ArmyDrafter.Choose(cards, Constants.ArmyPointBudget, Zone, seed);
+            foreach (var g in army.GroupBy(id => id).Where(g => g.Count() > 1))
+            {
+                Assert.False(cards[g.Key].Unique);
+                repeated = true;
+            }
+        }
+        Assert.True(repeated, "never took a common card twice");
     }
 }

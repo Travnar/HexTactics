@@ -7,12 +7,15 @@ public enum UnitKind { Hero, Squad }
 
 /// <summary>
 /// A unit card. Squad figures each have <see cref="Life"/> life (1 for squads). A card has any number of
-/// <see cref="Abilities"/>; rules ask <see cref="Has"/> and <see cref="Get"/>, never one ability id.
+/// <see cref="Abilities"/>; rules ask <see cref="Has"/> and <see cref="Get"/>, never one ability id. A
+/// <see cref="Unique"/> card can be in an army once; a common one any number of times. <see cref="Kin"/> (what the
+/// unit is) and <see cref="Calling"/> (what it does) are the types other abilities can name.
 /// </summary>
 public sealed record UnitCard(
     string Id, string Name, string Faction, UnitKind Kind, int FigureCount,
     int Life, int Move, int Range, int Attack, int Defense, int Climb,
-    ImmutableArray<CardAbility> Abilities, string VisualId, int Points)
+    ImmutableArray<CardAbility> Abilities, string VisualId, int Points,
+    bool Unique = false, string Kin = "", string Calling = "")
 {
     public bool Has(string abilityId) => Abilities.Any(a => a.Id == abilityId);
 

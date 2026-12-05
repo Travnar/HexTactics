@@ -66,6 +66,20 @@ public static class ActivationPlanner
                     bestAttack = new AttackFigure(me, f.Id, t.Id);
                 }
             }
+        // 2b. A special attack, if one beats the best attack (it uses up all the figure's attacks).
+        UseSpecialAttack? bestSpecial = null;
+        foreach (var f in figures.Where(f => SpecialAttacks.MayUse(view, f)))
+            foreach (var ability in SpecialAttacks.Of(view.CardOf(f)))
+                foreach (var target in SpecialAttacks.Targets(view, f, ability))
+                {
+                    double score = Evaluation.SpecialScore(view, f, ability, target, me) - MendValue(view, f);
+                    if (score > bestScore)
+                    {
+                        bestScore = score;
+                        bestSpecial = new UseSpecialAttack(me, f.Id, ability.Id, target);
+                    }
+                }
+        if (bestSpecial is not null) return bestSpecial;
         if (bestAttack is not null) return bestAttack;
 
         // 3. Nothing worth doing.
@@ -89,7 +103,8 @@ public static class ActivationPlanner
 
     /// <summary>Friendly figures, other than the bellwarden, within reach of its bell.</summary>
     private static int BellReach(GameState s, Figure bell) =>
-        s.Figures.Values.Count(o => o.Id != bell.Id && !s.AreEnemies(s.OwnerOf(o), s.OwnerOf(bell)) && o.Hex.DistanceTo(bell.Hex) <= Constants.AuraRange);
+        s.Figures.Values.Count(o => o.Id != bell.Id && !s.AreEnemies(s.OwnerOf(o), s.OwnerOf(bell)) && o.Hex.DistanceTo(bell.Hex) <= Constants.AuraRange
+                                    && Abilities.Affects(s.CardOf(bell).Get(Abilities.GaolBell)!.Settings, s.CardOf(o)));
 
     /// <summary>Dice the move risks along its path: one per disengage strike, plus fall dice for hard landings.</summary>
     private static int RiskDice(GameState s, Figure f, IReadOnlyList<Hex> path)
