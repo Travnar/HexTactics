@@ -38,7 +38,13 @@ dotnet test --filter "Category!=Slow"
 
 ## Exporting a build
 
-Exported builds read the JSON data from a `data` folder next to the executable. After exporting from Godot, copy the repository's `data/` folder next to the `.exe`. (An export preset that does this automatically is still to do.)
+The project has a "Windows Desktop" export preset. Install the export templates for your Godot version first (in the editor: Editor > Manage Export Templates > Download and Install). Then, from the repository root:
+
+```
+.\tools\export-windows.ps1 -Godot "C:\path\to\Godot_v4.7.2-stable_mono_win64_console.exe"
+```
+
+The build lands in `godot/export/windows/`: `Shackle.exe`, a console version (`Shackle.console.exe`) that shows log output, the .NET files the game needs, and the `data/` folder of cards, armies and maps, which exported builds read from next to the executable. Zip the whole folder to share it. Add `-DebugBuild` for a debug build.
 
 ## Balance
 
