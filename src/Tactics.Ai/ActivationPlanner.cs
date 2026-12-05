@@ -10,6 +10,8 @@ public static class ActivationPlanner
     public const double ApproachWeight = 0.15;
     /// <summary>Standing on a shrine: its die or move point helps every figure on the team, so it's worth about a die.</summary>
     public const double ShrineWeight = 1.0;
+    /// <summary>What a bellwarden values per friendly figure within reach of its Gaol Bell.</summary>
+    public const double BellWeight = 0.25;
     public const double DisengageCost = 0.5;
     public const double MinImprovement = 0.05;
 
@@ -73,7 +75,12 @@ public static class ActivationPlanner
         - ThreatWeight * Evaluation.ThreatAt(s, f, me)
         + HeightWeight * s.HeightAt(f.Hex)
         - ApproachWeight * Evaluation.DistanceToNearestEnemy(s, f.Hex, me)
-        + (s.Board.TryGetTile(f.Hex, out var t) && t.Shrine != Shrine.None ? ShrineWeight : 0);
+        + (s.Board.TryGetTile(f.Hex, out var t) && t.Shrine != Shrine.None ? ShrineWeight : 0)
+        + (s.CardOf(f).AbilityId == Abilities.GaolBell ? BellWeight * BellReach(s, f) : 0);
+
+    /// <summary>Friendly figures, other than the bellwarden, within reach of its bell.</summary>
+    private static int BellReach(GameState s, Figure bell) =>
+        s.Figures.Values.Count(o => o.Id != bell.Id && !s.AreEnemies(s.OwnerOf(o), s.OwnerOf(bell)) && o.Hex.DistanceTo(bell.Hex) <= Constants.AuraRange);
 
     /// <summary>Dice the move risks along its path: one per disengage strike, plus fall dice for hard landings.</summary>
     private static int RiskDice(GameState s, Figure f, IReadOnlyList<Hex> path)

@@ -74,6 +74,9 @@ public partial class HowToPlayPanel : Control
             "A flying figure moves over height, water, figures and terrain pieces, and every step costs one move point. It " +
             "never falls, but it can't land on a figure or a terrain piece. Only enemies beside the hex it takes off from, and " +
             "not beside where it lands, get a disengage strike; nothing it passes on the way can strike it.\n\n" +
+            H("Gaol Bell") +
+            $"While a bellwarden stands, every other friendly figure within {Constants.AuraRange} hexes of it rolls {Constants.AuraBonus} " +
+            "extra defense die. Two bells over the same figure still give only the one die.\n\n" +
             H("Shrines") +
             "Some hexes hold a glowing shrine. While one of your figures stands on a shrine, your whole team holds it: " +
             $"an Ember Shrine gives every attack {Constants.ShrineBonus} extra die, an Iron Shrine every defense {Constants.ShrineBonus} extra die, " +

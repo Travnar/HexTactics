@@ -10,6 +10,7 @@ public static class Abilities
     public const string SlipAway = "slip_away";
     public const string Volley = "volley";
     public const string Flying = "flying";
+    public const string GaolBell = "gaol_bell";
 
     public static int AttackBonus(GameState s, Figure attacker, Figure target)
     {
@@ -39,6 +40,20 @@ public static class Abilities
             default:
                 return 0;
         }
+    }
+
+    /// <summary>
+    /// The Gaol Bell: the living bellwarden nearest the defender (other than the defender itself) whose team is the
+    /// defender's and who stands within <see cref="Constants.AuraRange"/>, or null. One is enough; bells don't stack.
+    /// </summary>
+    public static Figure? BellFor(GameState s, Figure defender)
+    {
+        var owner = s.OwnerOf(defender);
+        return s.Figures.Values
+            .Where(f => f.Id != defender.Id && s.CardOf(f).AbilityId == GaolBell && !s.AreEnemies(s.OwnerOf(f), owner))
+            .Where(f => f.Hex.DistanceTo(defender.Hex) <= Constants.AuraRange)
+            .OrderBy(f => f.Hex.DistanceTo(defender.Hex)).ThenBy(f => f.Id)
+            .FirstOrDefault();
     }
 
     public static bool IgnoresDisengage(UnitCard c) => c.AbilityId == SlipAway;

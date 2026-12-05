@@ -51,7 +51,7 @@ internal static class Evaluation
             if (e.Hex.DistanceTo(f.Hex) > ec.Move + ec.Range) continue;
             int atk = ec.Attack + (s.HeightAt(e.Hex) > s.HeightAt(f.Hex) ? Constants.HeightBonusDice : 0);
             int def = Math.Max(0, card.Defense + (s.HeightAt(f.Hex) > s.HeightAt(e.Hex) ? Constants.HeightBonusDice : 0)
-                + Combat.FootingDefense(s, f.Hex));
+                + Combat.FootingDefense(s, f.Hex) + (Abilities.BellFor(s, f) is not null ? Constants.AuraBonus : 0));
             threat += Odds.Against(atk, def, life).Expected;
         }
         return threat;

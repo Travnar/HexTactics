@@ -17,6 +17,10 @@ public static class Constants
     public const int IceDefensePenalty = 1;
     /// <summary>What each held shrine gives its team: an attack die (Ember), a defense die (Iron) or a move point (Wind).</summary>
     public const int ShrineBonus = 1;
+    /// <summary>Defense dice the Gaol Bell gives each friendly figure within <see cref="AuraRange"/> of a bellwarden (never more, however many ring).</summary>
+    public const int AuraBonus = 1;
+    /// <summary>How far, in hexes, a bellwarden's Gaol Bell carries.</summary>
+    public const int AuraRange = 2;
     public const int InitiativeDieSides = 20;
     public const int MinPlayers = 2;
     public const int MaxPlayers = 8;

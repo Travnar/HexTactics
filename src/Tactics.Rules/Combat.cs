@@ -37,6 +37,7 @@ public static class Combat
         if (s.HeightAt(defender.Hex) > s.HeightAt(attacker.Hex)) mods.Add(new(ModifierKind.HigherGround, Constants.HeightBonusDice));
         int bonus = Abilities.DefenseBonus(s, attacker, defender);
         if (bonus > 0) mods.Add(new(ModifierKind.Ability, bonus, card.AbilityName));
+        if (Abilities.BellFor(s, defender) is { } bell) mods.Add(new(ModifierKind.Ability, Constants.AuraBonus, s.CardOf(bell).AbilityName));
         int iron = Shrines.Bonus(s, s.OwnerOf(defender), Shrine.Iron);
         if (iron > 0) mods.Add(new(ModifierKind.Shrine, iron, Shrine: Shrine.Iron));
         int footing = FootingDefense(s, defender.Hex);
