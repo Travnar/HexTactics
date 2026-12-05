@@ -290,6 +290,23 @@ public class AgentTests
     }
 
     [Fact]
+    public void Agent_Mender_HoldsAWeakShotToHealAFriend()
+    {
+        // Orra (given Mend, already moved) has Kesh in range for a weak shot, and a wounded Halveth beside her.
+        var s = TwoPlayer(1, Flat(14, 10));
+        AllOrders(ref s, Three("chainspeaker_orra"), Three("kesh_brokenchain"));
+        EndUntilActive(ref s, P(0));
+        s = s with { Cards = s.Cards.SetItem("chainspeaker_orra", s.Cards["chainspeaker_orra"] with { AbilityId = Abilities.Mend }) };
+        s = s.Only(1, 2, 6).Place(2, 4, 5).Place(1, 4, 6).Place(6, 8, 5);
+        s = s with { Current = s.Current! with { Moved = ImmutableHashSet.Create(2) } };
+        var unhurt = new GreedyAgent(1).Decide(PlayerView.For(s, P(0)), P(0));
+        Assert.IsType<AttackFigure>(unhurt);
+
+        s = s with { Figures = s.Figures.SetItem(1, s.Figures[1] with { Wounds = 1 }) };
+        Assert.Equal(new EndActivation(P(0)), new GreedyAgent(1).Decide(PlayerView.For(s, P(0)), P(0)));
+    }
+
+    [Fact]
     public void Agent_FlyerCrossesAWallToReachAnEnemy()
     {
         // a row of trees down column 4; Kesh waits behind it. A flying Halveth goes straight over.

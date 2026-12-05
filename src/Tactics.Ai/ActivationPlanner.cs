@@ -12,6 +12,8 @@ public static class ActivationPlanner
     public const double ShrineWeight = 1.0;
     /// <summary>What a bellwarden values per friendly figure within reach of its Gaol Bell.</summary>
     public const double BellWeight = 0.25;
+    /// <summary>A mender beside a wounded friend: the wound it heals at the end of the turn, if it doesn't attack.</summary>
+    public const double MendWeight = 1.0;
     public const double DisengageCost = 0.5;
     public const double MinImprovement = 0.05;
 
@@ -57,7 +59,7 @@ public static class ActivationPlanner
             foreach (var t in Evaluation.Enemies(view, me).OrderBy(t => t.Id))
             {
                 if (!Abilities.MayAttack(view, f, t) || !Combat.CanAttack(view, f, t)) continue;
-                double score = Evaluation.AttackScore(view, f, t);
+                double score = Evaluation.AttackScore(view, f, t) - (act.Attacked.Contains(f.Id) ? 0 : MendValue(view, f));
                 if (score > bestScore)
                 {
                     bestScore = score;
@@ -76,7 +78,14 @@ public static class ActivationPlanner
         + HeightWeight * s.HeightAt(f.Hex)
         - ApproachWeight * Evaluation.DistanceToNearestEnemy(s, f.Hex, me)
         + (s.Board.TryGetTile(f.Hex, out var t) && t.Shrine != Shrine.None ? ShrineWeight : 0)
-        + (s.CardOf(f).AbilityId == Abilities.GaolBell ? BellWeight * BellReach(s, f) : 0);
+        + (s.CardOf(f).AbilityId == Abilities.GaolBell ? BellWeight * BellReach(s, f) : 0)
+        + MendValue(s, f);
+
+    /// <summary>What a figure with Mend would heal where it stands: <see cref="MendWeight"/> if a friend beside it is wounded.</summary>
+    private static double MendValue(GameState s, Figure f) =>
+        s.CardOf(f).AbilityId == Abilities.Mend
+        && s.Figures.Values.Any(o => o.Id != f.Id && o.Wounds > 0 && o.Hex.DistanceTo(f.Hex) == 1 && !s.AreEnemies(s.OwnerOf(o), s.OwnerOf(f)))
+            ? MendWeight : 0;
 
     /// <summary>Friendly figures, other than the bellwarden, within reach of its bell.</summary>
     private static int BellReach(GameState s, Figure bell) =>
