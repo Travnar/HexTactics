@@ -39,6 +39,8 @@ public partial class DraftPanel : VBoxContainer
     private Label _mapError = null!;
     /// <summary>The most broken maps listed by name under the map row; the rest are counted in a "+N more" line.</summary>
     private const int MaxBrokenLines = 4;
+    /// <summary>How tall the scrolling card list is, in pixels: about five cards.</summary>
+    private const int CardListHeight = 440;
     private static readonly Color HintColor = new(0.75f, 0.75f, 0.78f);
     private static readonly Color ProblemColor = UiTheme.Problem;
     private readonly List<string> _mapIds = new();
@@ -85,9 +87,16 @@ public partial class DraftPanel : VBoxContainer
         _presets.AddThemeConstantOverride("separation", 12);
         AddChild(_presets);
 
-        _list = new VBoxContainer();
+        // The card list scrolls, so the totals and Start button stay on screen however many cards there are.
+        _list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _list.AddThemeConstantOverride("separation", 4);
-        AddChild(_list);
+        var scroll = new ScrollContainer
+        {
+            CustomMinimumSize = new Vector2(0, CardListHeight),
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        };
+        scroll.AddChild(_list);
+        AddChild(scroll);
 
         _totals = Ui.Label("", 18);
         AddChild(_totals);
