@@ -1,0 +1,334 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Godot;
+using Tactics.Game.UI;
+using Tactics.Rules;
+
+namespace Tactics.Game;
+
+/// <summary>
+/// The --match-script dev option (with --start): plays the human's side of a match from a file of commands, one per line,
+/// so input can be checked in a real window. Clicks, hovers and Esc go through the viewport as input events, and buttons
+/// are pressed through their signals, so they take the same paths a player's do. Before each command the script waits
+/// for playback and the computer to finish, pressing the initiative and
+/// defense-roll buttons that playback waits on. Blank lines and lines starting with '#' are skipped. Commands:
+/// <list type="bullet">
+/// <item>approach &lt;unit id&gt; &lt;special name&gt;: plays whole rounds (every order on that unit; each turn it moves
+/// toward the nearest enemy and ends) until that unit is acting and its special could catch an enemy and no friend.</item>
+/// <item>select &lt;unit id&gt; (a roster click) · special &lt;name&gt; (its button under the card) · end (End activation)</item>
+/// <item>hover H · click H · esc. A hex H is "col,row", or best (the lit special target catching the most enemies and no
+/// friend), or off (a hex on the board that isn't lit). The camera centers on H first.</item>
+/// <item>expect &lt;text&gt; (the message line contains it) · expectaiming yes|no · expectlit &lt;n&gt; (that many hexes
+/// lit as special targets) · expectused (the figure selected at the last click has used a special this activation)</item>
+/// <item>print · wait N (frames) · screenshot &lt;path&gt; · quit</item>
+/// </list>
+/// Every command and its result is printed; checks print PASS or FAIL, and quit prints the tally.
+/// </summary>
+public partial class MatchScript : Node
+{
+    private const int FramesBetween = 3;
+    private const int ApproachFrameLimit = 60 * 300;
+
+    private string[] _lines = Array.Empty<string>();
+    private int _next, _wait = FramesBetween;
+    private Func<bool>? _until;
+    private int _untilFrames;
+    private int _passed, _failed;
+    private string? _aimName;
+    private int? _clicked;
+
+    private HumanTurnController _turn = null!;
+    private Hud _hud = null!;
+    private BoardView _board = null!;
+    private CameraRig _camera = null!;
+    private Func<GameState> _state = null!;
+    private Action<Command> _submit = null!;
+    private Func<bool> _settled = null!;
+    private OrderMarkers _markers = null!;
+    private PlayerId _human;
+
+    public static void Attach(Node parent, string path, HumanTurnController turn, Hud hud, BoardView board, CameraRig camera,
+        OrderMarkers markers, PlayerId human, Func<GameState> state, Action<Command> submit, Func<bool> settled)
+    {
+        string[] lines;
+        try { lines = File.ReadAllLines(path); }
+        catch (Exception e)
+        {
+            GD.PrintErr($"--match-script={path}: can't read it: {e.Message}");
+            return;
+        }
+        parent.AddChild(new MatchScript
+        {
+            Name = "MatchScript", _lines = lines, _turn = turn, _hud = hud, _board = board, _camera = camera, _markers = markers,
+            _human = human, _state = state, _submit = submit, _settled = settled,
+        });
+    }
+
+    private GameState State => _state();
+
+    public override void _Process(double delta)
+    {
+        if (Engine.GetProcessFrames() % 10 == 0) PressPlaybackButtons();
+        if (_until is not null)
+        {
+            if (--_untilFrames <= 0)
+            {
+                Check(false, "timed out waiting");
+                _until = null;
+            }
+            else
+            {
+                bool done;
+                try { done = _until(); }
+                catch (Exception e)
+                {
+                    Check(false, $"stopped waiting: {e}");
+                    done = true;
+                }
+                if (!done) return;
+                _until = null;
+            }
+        }
+        if (--_wait > 0) return;
+        if (!_settled()) return;
+        _wait = FramesBetween;
+        while (_next < _lines.Length)
+        {
+            string line = _lines[_next++].Trim();
+            if (line.Length == 0 || line.StartsWith('#')) continue;
+            GD.Print($"match> {line}");
+            try { Run(line); }
+            catch (Exception e) { Check(false, $"'{line}' failed: {e.Message}"); }
+            return;
+        }
+        SetProcess(false);
+        GD.Print($"match> script done: {_passed} passed, {_failed} failed");
+    }
+
+    private void Run(string line)
+    {
+        var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        string rest = line.Length > parts[0].Length ? line[parts[0].Length..].Trim() : "";
+        switch (parts[0])
+        {
+            case "approach":
+                _aimName = string.Join(' ', parts.Skip(2));
+                string unit = parts[1];
+                _untilFrames = ApproachFrameLimit;
+                _until = () => ApproachStep(unit);
+                return;
+            case "select": _turn.OnRosterUnitClicked(rest); break;
+            case "special":
+                _aimName = rest;
+                var button = Buttons(_hud.Card).FirstOrDefault(b => b.Text == rest && b.IsVisibleInTree())
+                             ?? throw new ArgumentException($"no '{rest}' button under the card");
+                button.EmitSignal(BaseButton.SignalName.Pressed);
+                break;
+            case "end": _hud.EndButton.EmitSignal(BaseButton.SignalName.Pressed); break;
+            case "hover":
+            {
+                var hex = Resolve(rest);
+                _wait = Aim(hex, screen => Push(new InputEventMouseMotion { Position = screen, GlobalPosition = screen }));
+                return;
+            }
+            case "click":
+            {
+                var hex = Resolve(rest);
+                _clicked = _turn.Selected;
+                _wait = Aim(hex, screen =>
+                {
+                    Push(new InputEventMouseButton { Position = screen, GlobalPosition = screen, ButtonIndex = MouseButton.Left, Pressed = true });
+                    Push(new InputEventMouseButton { Position = screen, GlobalPosition = screen, ButtonIndex = MouseButton.Left, Pressed = false });
+                });
+                return;
+            }
+            case "esc":
+                Push(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = true });
+                Push(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = false });
+                break;
+            case "expect": Check(Message.Contains(rest, StringComparison.OrdinalIgnoreCase), $"message has \"{rest}\""); break;
+            case "expectaiming":
+            {
+                bool want = rest == "yes";
+                Check(Lit(VisualCatalog.SpecialHighlight).Count > 0 == want, $"aiming is {rest}");
+                break;
+            }
+            case "expectlit":
+                Check(Lit(VisualCatalog.SpecialHighlight).Count == int.Parse(rest), $"{rest} hexes lit as special targets");
+                break;
+            case "expectused":
+                Check(_clicked is int used && State.Current?.Specials.Contains(used) == true, "the clicked figure used its special this activation");
+                break;
+            case "print": break;
+            case "wait": _wait = int.Parse(parts[1]); return;
+            case "screenshot":
+                GetViewport().GetTexture().GetImage().SavePng(rest);
+                GD.Print($"Saved screenshot to {rest}");
+                break;
+            case "quit":
+                GD.Print($"match> {_passed} passed, {_failed} failed");
+                GetTree().Quit(_failed == 0 ? 0 : 1);
+                return;
+            default: throw new ArgumentException("unknown command");
+        }
+        PrintState();
+    }
+
+    // ---------- reaching a turn where the special can be used ----------
+
+    /// <summary>One frame of approach: true once the unit is acting with a good target for the special.</summary>
+    private bool ApproachStep(string unitId)
+    {
+        if (!_settled()) return false;
+        var s = State;
+        if (s.Phase == Phase.GameOver) throw new InvalidOperationException("the game ended first");
+        if (!s.Units.ContainsKey(unitId) || !s.LivingFigures(s.Units[unitId]).Any()) throw new InvalidOperationException($"{unitId} is gone");
+        if (s.Phase == Phase.AssignOrders)
+        {
+            if (_markers.OrderTrayOpen)
+            {
+                _hud.Orders.Close();
+                _markers.Draft = null;
+                _submit(new AssignOrders(_human, Enumerable.Repeat(unitId, Constants.OrdersPerRound).ToList()));
+            }
+            return false;
+        }
+        if (!_turn.CanAct()) return false;
+        if (s.Current!.UnitId != unitId) { _submit(new EndActivation(_human)); return false; }
+        var fig = s.LivingFigures(s.Units[unitId]).First();
+        var ability = SpecialAttacks.Of(s.CardOf(fig)).First(a => a.Name == _aimName);
+        if (BestTarget(s, fig, ability) is not null) return true;
+        var moves = LegalCommands.ForTurn(s).OfType<MoveFigure>().Where(m => m.FigureId == fig.Id && !m.UseLeap).ToList();
+        int Nearest(Hex h) => s.Figures.Values.Where(e => s.AreEnemies(s.OwnerOf(e), _human)).Select(e => e.Hex.DistanceTo(h)).DefaultIfEmpty(0).Min();
+        var move = moves.Where(m => Nearest(m.Destination) < Nearest(fig.Hex))
+            .OrderBy(m => Nearest(m.Destination)).ThenBy(m => m.Destination.Q).ThenBy(m => m.Destination.R).FirstOrDefault();
+        _submit(move is not null ? move : new EndActivation(_human));
+        return false;
+    }
+
+    /// <summary>The target that catches the most enemies and no friend, or null.</summary>
+    private Hex? BestTarget(GameState s, Figure fig, CardAbility ability)
+    {
+        Hex? best = null;
+        int most = 0;
+        foreach (var t in SpecialAttacks.Targets(s, fig, ability))
+        {
+            var caught = SpecialAttacks.Victims(s, fig, ability, t);
+            if (caught.Any(v => !s.AreEnemies(s.OwnerOf(v), _human))) continue;
+            if (caught.Count > most) (best, most) = (t, caught.Count);
+        }
+        return best;
+    }
+
+    // ---------- input ----------
+
+    private Hex Resolve(string token)
+    {
+        var s = State;
+        if (token == "best")
+        {
+            var fig = s.Figures[_turn.Selected ?? throw new InvalidOperationException("nothing selected")];
+            var ability = SpecialAttacks.Of(s.CardOf(fig)).First(a => a.Name == _aimName);
+            return BestTarget(s, fig, ability) ?? throw new InvalidOperationException("no good target");
+        }
+        if (token == "off")
+        {
+            var lit = _board.Highlights().Select(h => h.Hex).ToHashSet();
+            var near = s.Figures[_turn.Selected ?? throw new InvalidOperationException("nothing selected")].Hex;
+            return s.Board.Tiles.Keys.Where(h => !lit.Contains(h) && s.FigureAt(h) is null && s.Board.Tiles[h].Feature == Feature.None)
+                .OrderBy(h => h.DistanceTo(near)).ThenBy(h => h.Q).ThenBy(h => h.R).First();
+        }
+        var p = token.Split(',');
+        return Hex.FromOffsetOddR(int.Parse(p[0]), int.Parse(p[1]));
+    }
+
+    /// <summary>
+    /// Centers the camera on the hex, then after the camera has moved sends input at a screen point that picks it: its top
+    /// center, or failing that (a figure on a nearer hex in the way) another point on its top or up the figure standing on
+    /// it. Returns the frames to wait.
+    /// </summary>
+    private int Aim(Hex hex, Action<Vector2> send)
+    {
+        _camera.Focus(_board.TopCenter(hex), 7f);
+        GetTree().CreateTimer(0.05).Timeout += () =>
+        {
+            var top = _board.TopCenter(hex);
+            var offsets = new List<Vector3> { new(0, 0.05f, 0) };
+            foreach (float up in new[] { 0.05f, 0.4f, 0.8f })
+                for (int i = 0; i < 6; i++)
+                {
+                    float a = Mathf.Pi / 3 * i;
+                    offsets.Add(new Vector3(Mathf.Cos(a) * 0.35f, up, Mathf.Sin(a) * 0.35f));
+                }
+            var points = offsets.Select(o => _camera.Camera.UnprojectPosition(top + o)).ToList();
+            var screen = points.FirstOrDefault(pt => PickedHex(pt) == hex, points[0]);
+            var picked = PickedHex(screen);
+            GD.Print($"match: hex {Show(hex)} is at screen {screen.X:0},{screen.Y:0}, which picks {(picked is Hex ph ? Show(ph) : "nothing")}");
+            send(screen);
+            GetTree().CreateTimer(0.05).Timeout += PrintState;
+        };
+        return 16;
+    }
+
+    private Hex? PickedHex(Vector2 screen)
+    {
+        var hit = _turn.Pick(screen);
+        return hit is null ? null
+            : FigureView.FigureOf(hit) is int id && State.Figures.TryGetValue(id, out var f) ? f.Hex : BoardView.HexOf(hit);
+    }
+
+    /// <summary>Playback waits for the player at initiative (Roll, then Begin) and before a defense roll: press those buttons.</summary>
+    private void PressPlaybackButtons()
+    {
+        foreach (var b in Buttons(_hud.Initiative).Concat(Buttons(_hud.Dice)).Where(b => b.IsVisibleInTree() && !b.Disabled).ToList())
+        {
+            GD.Print($"match: pressing {b.Text}");
+            b.EmitSignal(BaseButton.SignalName.Pressed);
+        }
+    }
+
+    private void Push(InputEvent e) => GetViewport().PushInput(e);
+
+    private static IEnumerable<Button> Buttons(Node root)
+    {
+        foreach (var child in root.GetChildren())
+        {
+            if (child is Button b) yield return b;
+            foreach (var inner in Buttons(child)) yield return inner;
+        }
+    }
+
+    // ---------- reporting ----------
+
+    private string Message => _hud.MessageText;
+
+    private List<Hex> Lit(Color color) => _board.Highlights().Where(h => h.Color == color).Select(h => h.Hex).ToList();
+
+    private void Check(bool ok, string what)
+    {
+        if (ok) _passed++; else _failed++;
+        GD.Print($"match: {(ok ? "PASS" : "FAIL")} {what}");
+    }
+
+    private static string Show(Hex h)
+    {
+        var (col, row) = h.ToOffsetOddR();
+        return $"{col},{row}";
+    }
+
+    private void PrintState()
+    {
+        var s = State;
+        var buttons = Buttons(_hud.Card).Where(b => b.IsVisibleInTree()).Select(b => b.Text).ToList();
+        string Count(Color c) => Lit(c).Count.ToString();
+        GD.Print($"match: round {s.Round}, phase {s.Phase}, active {(s.Current?.UnitId ?? "-")}, can act {_turn.CanAct()}, " +
+                 $"selected {(_turn.Selected?.ToString() ?? "-")}, specials [{string.Join(", ", buttons)}], " +
+                 $"lit: targets {Count(VisualCatalog.SpecialHighlight)} area {Count(VisualCatalog.AttackHighlight)} " +
+                 $"moves {Count(VisualCatalog.MoveHighlight)}, attack panel {_hud.Attack.IsOpen}");
+        GD.Print($"match: message \"{Message}\"");
+        GD.Print("match: wounds " + string.Join(", ", s.Figures.Values.OrderBy(f => f.Id)
+            .Select(f => $"{f.UnitId}@{Show(f.Hex)}={f.Wounds}")));
+    }
+}

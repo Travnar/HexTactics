@@ -1,0 +1,42 @@
+# Aims Master Grell's Firepot (a burst), then Ruinmaw's Chainfire (a line): hover, pin, fire, and both ways to cancel.
+# Run: <godot> --audio-driver Dummy --position -10000,-10000 --path godot -- --start=master_grell,ruinmaw --match-script=../tools/match-scripts/special-aim.txt
+approach 0:master_grell Firepot
+select 0:master_grell
+print
+special Firepot
+expect click a lit hex to aim
+expectaiming yes
+hover best
+expect would catch
+expect click to aim here
+# a click off the lit hexes cancels
+click off
+expectaiming no
+expect your turn
+special Firepot
+click best
+expect click again to use it
+# a hover after pinning keeps the pinned message
+hover off
+expect click again to use it
+esc
+expectaiming no
+expect your turn
+special Firepot
+click best
+click best
+wait 240
+expectused
+end
+approach 0:ruinmaw Chainfire
+select 0:ruinmaw
+special Chainfire
+expect click a lit hex to aim
+hover best
+expect would catch
+click best
+expect click again to use it
+click best
+wait 240
+expectused
+quit

@@ -7,7 +7,9 @@ namespace Tactics.Game;
 
 /// <summary>
 /// Dev options, given after "--" on the command line: --autoplay (AI drafts and plays every seat),
-/// --start=ironbound|unfettered (skip the draft screen with that preset army; the computer still drafts), --speed=N,
+/// --start=ironbound|unfettered (skip the draft screen with that preset army; the computer still drafts; or a comma list of
+/// card ids to play instead), --match-script=<file> (with --start: play the human's side from the commands in that file;
+/// see <see cref="MatchScript"/>), --speed=N,
 /// --screenshot=path.png --frames=N (save a screenshot after N frames and quit; with --frames=0, F12 saves one),
 /// --screenshot-screen=title|draft|match|paused|result (count the screenshot frames only once that screen is up),
 /// --screenshot-event=AttackResolved|FigureMoved|FigureDestroyed|... (count them only once a rules event of that type plays),
@@ -48,6 +50,8 @@ public sealed record DevOptions
     public string? BuilderMap { get; init; }
     /// <summary>A file of map builder commands to replay after --open=builder (see <see cref="BuilderScript"/>), or null.</summary>
     public string? BuilderScript { get; init; }
+    /// <summary>A file of match commands to play the human's side with, after --start (see <see cref="MatchScript"/>), or null.</summary>
+    public string? MatchScript { get; init; }
     /// <summary>A figure id to center the camera on when a match starts, for close-up screenshots, or null.</summary>
     public int? CameraFocus { get; init; }
     /// <summary>A hex (map column and row) to center the camera on when a match starts, for close-ups of the terrain, or null.</summary>
@@ -111,6 +115,7 @@ public sealed record DevOptions
             else if (arg.StartsWith("--pick-map=")) options = options with { PickMap = arg["--pick-map=".Length..] };
             else if (arg.StartsWith("--builder-map=")) options = options with { BuilderMap = arg["--builder-map=".Length..] };
             else if (arg.StartsWith("--builder-script=")) options = options with { BuilderScript = arg["--builder-script=".Length..] };
+            else if (arg.StartsWith("--match-script=")) options = options with { MatchScript = arg["--match-script=".Length..] };
             else if (arg.StartsWith("--dump-sfx=")) options = options with { DumpSfx = arg["--dump-sfx=".Length..] };
             else if (arg.StartsWith("--restart-at-frame=")) options = options with { RestartAtFrame = int.Parse(arg["--restart-at-frame=".Length..]) };
         }

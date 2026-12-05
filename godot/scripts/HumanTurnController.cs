@@ -40,6 +40,8 @@ public sealed class HumanTurnController
     // Aiming a special attack: the figure and ability, and the target pinned by a first click (a second click uses it).
     private (int FigureId, string AbilityId)? _aiming;
     private Hex? _aimPinned;
+    // The message line before aiming, put back when the aim is cancelled.
+    private string _messageBeforeAim = "";
     // The last hover pick and what it was computed from (see HoveredHex).
     private Vector2 _hoverMouse;
     private Transform3D _hoverView;
@@ -176,6 +178,7 @@ public sealed class HumanTurnController
         if (_selected is not int sel || !CanAct()) return;
         _move.UnpinMove();
         _move.ClearMovePreview();
+        if (_aiming is null) _messageBeforeAim = _hud.MessageText;
         _aiming = (sel, abilityId);
         _aimPinned = null;
         ShowAim(null);
@@ -185,6 +188,7 @@ public sealed class HumanTurnController
     {
         _aiming = null;
         _aimPinned = null;
+        _hud.SetMessage(_messageBeforeAim);
         if (_selected is int sel && CanAct()) Select(sel);
     }
 
@@ -218,20 +222,18 @@ public sealed class HumanTurnController
     private void OnAimInput(InputEvent e)
     {
         if (_aiming is not { } aim) return;
-        if (e is InputEventMouseMotion)
+        if (e is InputEventMouseMotion motion)
         {
-            if (_aimPinned is null) ShowAim(HoveredHex());
+            if (_aimPinned is null) ShowAim(HexAt(motion.Position));
             return;
         }
         if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click) return;
-        var hit = Pick(click.Position);
-        Hex? hex = hit is null ? null
-            : FigureView.FigureOf(hit) is int id && State.Figures.TryGetValue(id, out var fig) ? fig.Hex : BoardView.HexOf(hit);
-        if (hex is not Hex at || !AimTargets().Contains(at)) { CancelAim(); return; }
+        if (HexAt(click.Position) is not Hex at || !AimTargets().Contains(at)) { CancelAim(); return; }
         if (_aimPinned == at)
         {
             _aiming = null;
             _aimPinned = null;
+            _hud.Card.SetSpecials(Array.Empty<(string, string)>()); // used: its button goes while the attack plays
             _submit(new UseSpecialAttack(_human, aim.FigureId, aim.AbilityId, at));
             return;
         }
@@ -339,6 +341,14 @@ public sealed class HumanTurnController
                     : BoardView.HexOf(hit);
         }
         return _hoverHex;
+    }
+
+    /// <summary>The hex under a screen position (a figure counts as its own hex), or null.</summary>
+    private Hex? HexAt(Vector2 screen)
+    {
+        var hit = Pick(screen);
+        return hit is null ? null
+            : FigureView.FigureOf(hit) is int id && State.Figures.TryGetValue(id, out var fig) ? fig.Hex : BoardView.HexOf(hit);
     }
 
     /// <summary>The node under a screen position, or null.</summary>

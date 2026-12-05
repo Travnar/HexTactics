@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using Godot;
 using Tactics.Rules;
@@ -313,6 +314,11 @@ public partial class BoardView : Node3D
             m.Visible = true;
         }
     }
+
+    /// <summary>The lit hexes and the color each is lit in (for dev scripts).</summary>
+    public IEnumerable<(Hex Hex, Color Color)> Highlights() =>
+        _highlights.Where(p => p.Value.Visible)
+            .Select(p => (p.Key, _highlightMaterials.FirstOrDefault(m => m.Value == p.Value.MaterialOverride).Key));
 
     public void ClearHighlights()
     {

@@ -1,0 +1,17 @@
+# Aims Sibyl Vash's Hex of Rust (an omen strike).
+# Run: <godot> --audio-driver Dummy --position -10000,-10000 --path godot -- --start=sibyl_vash,ruinmaw --match-script=../tools/match-scripts/special-omen.txt
+approach 0:sibyl_vash Hex of Rust
+select 0:sibyl_vash
+special Hex of Rust
+expect click a lit hex to aim
+hover best
+expect would catch
+hover off
+expect click a lit hex to aim
+click best
+expect click again to use it
+click best
+wait 200
+expectused
+print
+quit

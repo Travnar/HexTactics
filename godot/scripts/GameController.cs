@@ -155,13 +155,15 @@ public partial class GameController : Node
         // Show the board behind the title screen, with the first preset army picked to start the draft from.
         // --autoplay and --start skip the title screen.
         var armies = ArmyLoader.FromJson(DataPaths.Read("armies.json"));
-        if (_dev.StartArmy is { } start && armies.TryGetValue(start, out var preset))
+        if (_dev.StartArmy is { } start && !_dev.Autoplay && StartCards(start, armies) is { } startCards)
         {
-            NewGame(preset.CardIds, Screen.Match);
+            string? failed = NewGame(startCards, Screen.Match);
+            if (failed is not null) GD.PrintErr($"--start: {failed}");
+            if (_dev.MatchScript is { } matchScript && State is not null)
+                MatchScript.Attach(this, matchScript, _turn, _hud, _board, _camera, _markers, _human, () => State, Submit,
+                    () => !_player.Busy && !_aiThinking);
             return;
         }
-        if (_dev.StartArmy is not null)
-            GD.PrintErr($"Unknown --start army '{_dev.StartArmy}'. Choose one of: {string.Join(", ", armies.Keys)}.");
         NewGame(armies.Values.First().CardIds, _dev.Autoplay ? Screen.Match : Screen.Title);
         if (_flow.Current == Screen.Title && _dev.Open is { } open)
         {
@@ -193,6 +195,17 @@ public partial class GameController : Node
             if (_flow.Current == Screen.Draft && _dev.PickMap is { } pick)
                 GetTree().CreateTimer(Pacing.DevPopupDelay).Timeout += () => _hud.Start.Draft.PickMap(pick);
         }
+    }
+
+    /// <summary>--start's cards: a preset army's, or a comma list of card ids; null (after saying why) if it's neither.</summary>
+    private static IReadOnlyList<string>? StartCards(string start, IReadOnlyDictionary<string, Army> armies)
+    {
+        if (armies.TryGetValue(start, out var preset)) return preset.CardIds;
+        var cards = CardLoader.FromJson(DataPaths.Read("cards.json"));
+        var ids = start.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (ids.Length > 0 && ids.All(cards.ContainsKey)) return ids;
+        GD.PrintErr($"Unknown --start army '{start}'. Choose one of {string.Join(", ", armies.Keys)}, or list card ids.");
+        return null;
     }
 
     private void BuildWorld()

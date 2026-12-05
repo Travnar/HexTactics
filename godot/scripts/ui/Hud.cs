@@ -164,6 +164,9 @@ public partial class Hud : CanvasLayer
 
     public void SetMessage(string text) => _message.Text = text;
 
+    /// <summary>The message line's text.</summary>
+    public string MessageText => _message.Text;
+
     /// <summary>A large centered line near the top of the screen, such as whose turn it is.</summary>
     public void ShowBanner(string text)
     {
