@@ -53,10 +53,10 @@ public static class ActivationPlanner
         // 2. Best attack available now.
         AttackFigure? bestAttack = null;
         double bestScore = 0;
-        foreach (var f in figures.Where(f => !act.Attacked.Contains(f.Id)))
+        foreach (var f in figures)
             foreach (var t in Evaluation.Enemies(view, me).OrderBy(t => t.Id))
             {
-                if (!Combat.CanAttack(view, f, t)) continue;
+                if (!Abilities.MayAttack(view, f, t) || !Combat.CanAttack(view, f, t)) continue;
                 double score = Evaluation.AttackScore(view, f, t);
                 if (score > bestScore)
                 {

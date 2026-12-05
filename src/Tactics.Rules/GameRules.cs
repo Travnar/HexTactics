@@ -246,8 +246,9 @@ public static class GameRules
     {
         if (CheckOwnFigure(s, a.Player, a.AttackerId, out var attacker) is { } err) return (s, err);
         var act = s.Current!;
-        if (act.Attacked.Contains(attacker.Id)) return (s, "That figure has already attacked.");
+        if (!Abilities.HasAttackLeft(act, attacker, s.CardOf(attacker))) return (s, "That figure has already attacked.");
         if (!s.Figures.TryGetValue(a.TargetId, out var target)) return (s, "No such target.");
+        if (!Abilities.MayAttack(s, attacker, target)) return (s, "That figure has already attacked that target.");
         if (!Combat.CanAttack(s, attacker, target)) return (s, "That target can't be attacked from here.");
 
         int atkDice = Combat.AttackDice(s, attacker, target);
@@ -258,7 +259,12 @@ public static class GameRules
         s = s with
         {
             Rng = rng2,
-            Current = act with { Attacked = act.Attacked.Add(attacker.Id), AttackedTargets = act.AttackedTargets.Add(target.Id) },
+            Current = act with
+            {
+                Attacked = act.Attacked.Add(attacker.Id),
+                AttackedTargets = act.AttackedTargets.Add(target.Id),
+                Shots = act.Shots.Add((attacker.Id, target.Id)),
+            },
         };
         events.Add(new AttackResolved(attacker.Id, target.Id, atk, def, wounds));
         s = ApplyWounds(s, target.Id, wounds, events);

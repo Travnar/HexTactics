@@ -24,9 +24,9 @@ public static class LegalCommands
                         result.Add(new MoveFigure(p, f.Id, dest, UseLeap: true));
             }
         }
-        foreach (var f in figures.Where(f => !act.Attacked.Contains(f.Id)))
+        foreach (var f in figures)
             foreach (var t in s.Figures.Values.OrderBy(t => t.Id))
-                if (Combat.CanAttack(s, f, t))
+                if (Abilities.MayAttack(s, f, t) && Combat.CanAttack(s, f, t))
                     result.Add(new AttackFigure(p, f.Id, t.Id));
         result.Add(new EndActivation(p));
         return result;

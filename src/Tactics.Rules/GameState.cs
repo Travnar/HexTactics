@@ -12,14 +12,19 @@ public sealed record PlayerSlot(PlayerId Id, TeamId Team, string ArmyId, int Sta
 public enum Phase { AssignOrders, Turns, GameOver }
 
 /// <summary>Per-activation bookkeeping for the unit currently taking its turn.</summary>
+/// <summary>
+/// The unit acting now. <see cref="Attacked"/> holds every figure that has attacked at least once; <see cref="Shots"/> lists
+/// every attack in order, as (attacker, target), for figures that may attack more than once.
+/// </summary>
 public sealed record Activation(
     string UnitId,
     ImmutableHashSet<int> Moved,
     ImmutableHashSet<int> Attacked,
-    ImmutableHashSet<int> AttackedTargets)
+    ImmutableHashSet<int> AttackedTargets,
+    ImmutableList<(int AttackerId, int TargetId)> Shots)
 {
     public static Activation Start(string unitId) =>
-        new(unitId, ImmutableHashSet<int>.Empty, ImmutableHashSet<int>.Empty, ImmutableHashSet<int>.Empty);
+        new(unitId, ImmutableHashSet<int>.Empty, ImmutableHashSet<int>.Empty, ImmutableHashSet<int>.Empty, ImmutableList<(int, int)>.Empty);
 }
 
 /// <summary>The whole game, immutable. Destroyed figures are removed from <see cref="Figures"/>.</summary>

@@ -13,6 +13,7 @@ public static class Abilities
     public const string GaolBell = "gaol_bell";
     public const string Spite = "spite";
     public const string Emberwalk = "emberwalk";
+    public const string TwinShot = "twin_shot";
 
     public static int AttackBonus(GameState s, Figure attacker, Figure target)
     {
@@ -68,6 +69,18 @@ public static class Abilities
     public static bool IgnoresDisengage(UnitCard c) => c.AbilityId == SlipAway;
 
     public static bool HasLeap(UnitCard c) => c.AbilityId == Leap;
+
+    /// <summary>How many attacks the figure may make in one activation: two with Twin Quarrels (at different targets), else one.</summary>
+    public static int AttacksPerActivation(UnitCard c) => c.AbilityId == TwinShot ? 2 : 1;
+
+    /// <summary>Whether the figure has an attack left this activation.</summary>
+    public static bool HasAttackLeft(Activation act, Figure attacker, UnitCard card) =>
+        act.Shots.Count(x => x.AttackerId == attacker.Id) < AttacksPerActivation(card);
+
+    /// <summary>Whether the figure may attack this target now: it has an attack left and hasn't attacked this target yet.</summary>
+    public static bool MayAttack(GameState s, Figure attacker, Figure target) =>
+        s.Current is { } act && HasAttackLeft(act, attacker, s.CardOf(attacker))
+        && !act.Shots.Contains((attacker.Id, target.Id));
 
     /// <summary>Emberwalk: lava never burns the figure, whether it ends a move there or is pulled there.</summary>
     public static bool WalksOnEmbers(UnitCard c) => c.AbilityId == Emberwalk;
