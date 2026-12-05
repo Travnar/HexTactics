@@ -29,4 +29,10 @@ public sealed record AttackFigure(PlayerId Player, int AttackerId, int TargetId)
 /// </summary>
 public sealed record UseSpecialAttack(PlayerId Player, int FigureId, string AbilityId, Hex Target) : Command(Player);
 
+/// <summary>
+/// Turns a figure of the acting unit in place to <see cref="Facing"/>, in place of its move; it may still attack afterwards.
+/// A large figure pivots round its head.
+/// </summary>
+public sealed record TurnFigure(PlayerId Player, int FigureId, int Facing) : Command(Player);
+
 public sealed record EndActivation(PlayerId Player) : Command(Player);

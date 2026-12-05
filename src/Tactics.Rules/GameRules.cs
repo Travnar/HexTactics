@@ -14,6 +14,7 @@ public static class GameRules
         {
             AssignOrders a => DoAssignOrders(s, a, events),
             MoveFigure m => DoMove(s, m, events),
+            TurnFigure t => DoTurn(s, t, events),
             AttackFigure at => DoAttack(s, at, events),
             UseSpecialAttack sp => SpecialAttacks.Do(s, sp, events),
             EndActivation e => DoEnd(s, e, events),
@@ -255,21 +256,62 @@ public static class GameRules
         s = Coffers.OpenIfOnCoffer(s, fig.Id, events);
         return (Shrines.ClaimIfOnShrine(s, fig.Id, events), null);
 
-        // Rolls each striker's disengage strike in turn; false once the mover is destroyed or the game is over.
         bool Strike(IReadOnlyList<int> strikers)
         {
-            foreach (var strikerId in strikers)
-            {
-                if (!s.Figures.ContainsKey(strikerId)) continue;
-                var (faces, rng) = Dice.Roll(s.Rng, Constants.DisengageDice);
-                s = s with { Rng = rng };
-                int wounds = Dice.Blades(faces);
-                events.Add(new DisengageStruck(strikerId, fig.Id, faces, wounds));
-                s = ApplyWounds(s, fig.Id, wounds, events);
-                if (!s.Figures.ContainsKey(fig.Id) || s.Phase == Phase.GameOver) return false;
-            }
-            return true;
+            (s, bool alive) = StrikeMover(s, fig.Id, strikers, events);
+            return alive;
         }
+    }
+
+    /// <summary>Rolls each striker's disengage strike in turn; false once the mover is destroyed or the game is over.</summary>
+    private static (GameState, bool) StrikeMover(GameState s, int moverId, IReadOnlyList<int> strikers, List<GameEvent> events)
+    {
+        foreach (var strikerId in strikers)
+        {
+            if (!s.Figures.ContainsKey(strikerId)) continue;
+            var (faces, rng) = Dice.Roll(s.Rng, Constants.DisengageDice);
+            s = s with { Rng = rng };
+            int wounds = Dice.Blades(faces);
+            events.Add(new DisengageStruck(strikerId, moverId, faces, wounds));
+            s = ApplyWounds(s, moverId, wounds, events);
+            if (!s.Figures.ContainsKey(moverId) || s.Phase == Phase.GameOver) return (s, false);
+        }
+        return (s, true);
+    }
+
+    /// <summary>
+    /// Turns a figure in place, in place of its move. A large figure pivots round its head: enemies only its old tail stood
+    /// beside get a disengage strike, and the hex its tail swings onto burns, opens a coffer or holds a shrine as on landing.
+    /// </summary>
+    private static (GameState, string?) DoTurn(GameState s, TurnFigure t, List<GameEvent> events)
+    {
+        if (CheckOwnFigure(s, t.Player, t.FigureId, out var fig) is { } err) return (s, err);
+        var act = s.Current!;
+        if (act.Attacked.Count > 0) return (s, "Figures can't turn after the unit has attacked.");
+        if (act.Moved.Contains(fig.Id)) return (s, "That figure has already moved.");
+        if (t.Facing == fig.Facing) return (s, "It already faces that way.");
+        if (!Movement.LandingFacings(s, fig, fig.Hex).Contains(t.Facing)) return (s, "It can't face that way there.");
+
+        s = s with { Current = act with { Moved = act.Moved.Add(fig.Id) } };
+        Hex? endTail = fig.Tail is null ? null : Movement.TailFor(fig.Hex, t.Facing);
+        if (fig.Tail is { } old && endTail is { } swung && !Abilities.IgnoresDisengage(s.CardOf(fig)))
+        {
+            (s, bool alive) = StrikeMover(s, fig.Id, Disengage.Strikers(s, fig, [fig.Hex, old], [fig.Hex, swung]), events);
+            if (!alive) return (s, null);
+        }
+        s = s with { Figures = s.Figures.SetItem(fig.Id, s.Figures[fig.Id] with { Facing = t.Facing, Tail = endTail }) };
+        events.Add(new FigureTurned(fig.Id, t.Facing, endTail));
+        if (endTail is not { } tail) return (s, null);
+        if (Movement.Burns(s, s.Figures[fig.Id], tail))
+        {
+            events.Add(new TerrainWounded(fig.Id, Terrain.Lava));
+            s = ApplyWounds(s, fig.Id, Constants.LavaWounds, events);
+            if (!s.Figures.ContainsKey(fig.Id) || s.Phase == Phase.GameOver) return (s, null);
+        }
+        s = Coffers.OpenIfOnCoffer(s, fig.Id, events);
+        if (s.Figures.ContainsKey(fig.Id) && s.Phase != Phase.GameOver && s.Board.TryGetTile(tail, out var tile) && tile.Shrine != Shrine.None)
+            events.Add(new ShrineClaimed(fig.Id, tail, tile.Shrine));
+        return (s, null);
     }
 
     /// <summary>

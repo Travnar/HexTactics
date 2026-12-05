@@ -67,4 +67,14 @@ public class CardLoaderTests
             foreach (var a in card.Abilities)
                 Assert.Contains(a.Id, AbilityRegistry.Ids);
     }
+
+    [Fact]
+    public void SibylVash_IsWatchful()
+    {
+        var vash = TestGames.Cards["sibyl_vash"];
+        Assert.True(vash.Has(Abilities.Watchful));
+        Assert.Equal("Eyes in the Rust", vash.Get(Abilities.Watchful)!.Name);
+        Assert.True(Abilities.SeesAllRound(vash));
+        Assert.False(Abilities.SeesAllRound(TestGames.Cards["kesh_brokenchain"]));
+    }
 }

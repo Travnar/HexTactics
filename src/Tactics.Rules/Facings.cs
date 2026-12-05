@@ -40,9 +40,10 @@ public static class Facings
 
     /// <summary>
     /// Whether <paramref name="viewer"/> sees the hex: it lies in the front half from the viewer's head (a large figure
-    /// looks from its head; its tail is its back).
+    /// looks from its head; its tail is its back). A <see cref="Abilities.Watchful"/> figure sees every hex.
     /// </summary>
-    public static bool SeesHex(GameState s, Figure viewer, Hex h) => InFront(viewer.Hex, viewer.Facing, h);
+    public static bool SeesHex(GameState s, Figure viewer, Hex h) =>
+        InFront(viewer.Hex, viewer.Facing, h) || Abilities.SeesAllRound(s.CardOf(viewer));
 
     /// <summary>Whether <paramref name="viewer"/> sees <paramref name="target"/>: either of the target's hexes is in its front half.</summary>
     public static bool Sees(GameState s, Figure viewer, Figure target) => target.Footprint.Any(h => SeesHex(s, viewer, h));
