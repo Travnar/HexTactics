@@ -120,7 +120,7 @@ public static class Movement
     /// <summary>
     /// <see cref="Reachable"/> for a large figure, which moves like a snake: each step takes its head to a hex beside it
     /// (never back onto its tail) and its tail onto the hex the head left. The head's step pays the climb and the Climb
-    /// limit; both hexes it ends on must be free of other figures. Keys are where the head ends; the tail ends on the
+    /// limit; both hexes it ends on must be free of other figures and the same height. Keys are where the head ends; the tail ends on the
     /// path's second-to-last hex (see <see cref="TailAfter"/>). It never leaps or flies.
     /// </summary>
     private static IReadOnlyDictionary<Hex, IReadOnlyList<Hex>> ReachableLarge(GameState s, Figure f)
@@ -158,7 +158,7 @@ public static class Movement
         var best = new Dictionary<Hex, Snake>();
         foreach (var (node, n) in strikes)
         {
-            if (node.Head == f.Hex || !Free(node.Head) || !Free(node.Tail)) continue;
+            if (node.Head == f.Hex || !Free(node.Head) || !Free(node.Tail) || !Level(s, node.Head, node.Tail)) continue;
             if (!best.TryGetValue(node.Head, out var b) || n < strikes[b] || n == strikes[b] && node.Cost < b.Cost)
                 best[node.Head] = node;
         }
@@ -178,6 +178,12 @@ public static class Movement
         !f.IsLarge ? null : path.Count >= 2 ? path[^2] : f.Hex;
 
     private readonly record struct Snake(Hex Head, Hex Tail, int Cost);
+
+    /// <summary>
+    /// A large figure only stands where its two hexes are the same height: it may straddle a rise while it moves, but
+    /// it never stops (or starts the game) half on one level and half on another.
+    /// </summary>
+    public static bool Level(GameState s, Hex head, Hex tail) => s.HeightAt(head) == s.HeightAt(tail);
 
     /// <summary>
     /// What moving the figure to <paramref name="destination"/> would do, without doing it: the path the rules walk,

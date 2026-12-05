@@ -57,7 +57,39 @@ public class LargeFigureTests
         Assert.Equal(2 + 1 + 3, Draft.Figures(s.Cards, ["warden_halveth", "chainspeaker_orra", "gaol_sentinels"]));
     }
 
+    [Fact]
+    public void Setup_PutsItOnTwoHexesOfTheSameHeight()
+    {
+        // The start row climbs one level a hex, except (5,0) and (6,0), which are both at 5.
+        var s = Game(heights: (c, r) => r != 0 ? 0 : c == 6 ? 5 : c);
+        var halveth = s.Figures[1];
+        Assert.Equal(s.HeightAt(halveth.Hex), s.HeightAt(halveth.Tail!.Value));
+    }
+
     // ---------- moving ----------
+
+    [Fact]
+    public void ItOnlyStops_WithBothHexesAtTheSameHeight()
+    {
+        // Column 7 is one level up; Halveth climbs 1, so it can get onto it, but never stop half on it.
+        var s = Ready(heights: (c, _) => c == 7 ? 1 : 0);
+        var reach = Movement.Reachable(s, 1, false);
+        Assert.NotEmpty(reach);
+        Assert.Contains(H(6, 4), reach.Keys);
+        Assert.All(reach, kv => Assert.Equal(s.HeightAt(kv.Key), s.HeightAt(Movement.TailAfter(s.Figures[1], kv.Value)!.Value)));
+    }
+
+    [Fact]
+    public void ItCanStillCrossUnevenGround()
+    {
+        // A one-hex-wide rise at column 6: crossing it leaves the figure straddling, but it ends level beyond.
+        var s = Ready(heights: (c, _) => c == 6 ? 1 : 0);
+        var reach = Movement.Reachable(s, 1, false);
+        Assert.Contains(H(8, 4), reach.Keys);
+        Assert.Equal(H(7, 4), Movement.TailAfter(s.Figures[1], reach[H(8, 4)]));
+        // It may stop on the rise only with its tail up there too.
+        if (reach.TryGetValue(H(6, 4), out var onRise)) Assert.Equal(1, s.HeightAt(Movement.TailAfter(s.Figures[1], onRise)!.Value));
+    }
 
     [Fact]
     public void Moving_TheTailFollowsOntoTheHexTheHeadLeft()

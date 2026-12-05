@@ -56,16 +56,19 @@ public static class GameSetup
                 {
                     if (free.Count == 0) throw new ArgumentException($"Start zone {slot.StartZone} is too small for army '{army.Id}'.");
                     var head = free[0];
-                    free.RemoveAt(0);
                     Hex? tail = null;
                     if (card.Size == 2)
                     {
-                        // The tail takes the first free zone hex beside the head that it can stand on with it.
-                        int at = free.FindIndex(h => h.DistanceTo(head) == 1);
-                        if (at < 0) throw new ArgumentException($"Start zone {slot.StartZone} has no room for the long base of '{cardId}'.");
-                        tail = free[at];
-                        free.RemoveAt(at);
+                        // A long base takes the first free zone hex that has another free zone hex beside it at the same
+                        // height: the head on the first, the tail on the second.
+                        int Height(Hex h) => board.Tiles[h].Height;
+                        int hi = free.FindIndex(h => free.Any(t => t.DistanceTo(h) == 1 && Height(t) == Height(h)));
+                        if (hi < 0) throw new ArgumentException($"Start zone {slot.StartZone} has no level room for the long base of '{cardId}'.");
+                        head = free[hi];
+                        tail = free.First(t => t.DistanceTo(head) == 1 && Height(t) == Height(head));
+                        free.Remove(tail.Value);
                     }
+                    free.Remove(head);
                     figures.Add(nextId, new Figure(nextId, unitId, head, 0) { Tail = tail });
                     ids.Add(nextId++);
                 }
