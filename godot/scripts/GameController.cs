@@ -400,6 +400,7 @@ public partial class GameController : Node
         _player.Reset();
         _player.Interactive = !_dev.Autoplay;
         _player.IsHumanFigure = id => State.Units.Values.Any(u => u.Owner == _human && u.FigureIds.Contains(id));
+        _player.IsFlyer = id => State.Figures.TryGetValue(id, out var f) && Abilities.Flies(State.CardOf(f));
         _gameId++;
         State = GameSetup.Create(board, cards, armies, _slots, seed);
 

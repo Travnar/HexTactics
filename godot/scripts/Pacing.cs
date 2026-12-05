@@ -43,6 +43,8 @@ public static class Pacing
 
     /// <summary>How high a hop arcs over level ground, in world units (not a time); a hop up or down arcs higher by the height difference.</summary>
     public const float HopHeight = 0.35f;
+    /// <summary>How far above the highest column on its path a flying figure glides, in world units (not a time).</summary>
+    public const float FlightClearance = 1.6f;
 
     /// <summary>How fast the camera circles the board behind the title screen, in degrees per second (not scaled).</summary>
     public const float TitleOrbitDegreesPerSecond = 4f;

@@ -30,6 +30,8 @@ public partial class EventPlayer : Node
     public Func<int, string> FigureName { get; set; } = id => id.ToString();
     /// <summary>Whether a figure belongs to the human seat (its defense waits on the Roll defense button).</summary>
     public Func<int, bool> IsHumanFigure { get; set; } = _ => false;
+    /// <summary>Whether a figure flies: its moves rise over the board instead of hopping hex to hex.</summary>
+    public Func<int, bool> IsFlyer { get; set; } = _ => false;
     /// <summary>A player's display name, as the HUD words it ("You", "Player N (AI)").</summary>
     public Func<PlayerId, string> PlayerName { get; set; } = p => $"Player {p.Index + 1}";
     /// <summary>The banner text that opens a turn.</summary>
@@ -160,10 +162,27 @@ public partial class EventPlayer : Node
         {
             case FigureMoved m when FigureLookup(m.FigureId) is { } fig && m.Path.Count > 0:
             {
-                // One hop per hex, turning to face each hop.
                 fig.Animate(FigureAnim.Walk);
                 var tween = NewTween(() => { fig.Animate(FigureAnim.Idle); Next(); });
                 var from = fig.Position;
+                if (IsFlyer(m.FigureId))
+                {
+                    // Rise above everything on the way, glide hex to hex, then settle onto the last hex.
+                    float cruise = m.Path.Select(h => Board.TopCenter(h).Y).Append(from.Y).Max() + Pacing.FlightClearance;
+                    var up = new Vector3(from.X, cruise, from.Z);
+                    tween.TweenProperty(fig, "position", up, Pacing.HopPerHex);
+                    foreach (var h in m.Path)
+                    {
+                        var top = Board.TopCenter(h);
+                        var b = new Vector3(top.X, cruise, top.Z);
+                        tween.TweenCallback(Callable.From(() => fig.FaceToward(b, leanToCamera: false)));
+                        tween.TweenProperty(fig, "position", b, Pacing.HopPerHex);
+                    }
+                    tween.TweenProperty(fig, "position", Board.TopCenter(m.Path[^1]), Pacing.HopPerHex);
+                    tween.TweenCallback(Callable.From(() => SoundBank.Play(Sfx.Step)));
+                    return;
+                }
+                // One hop per hex, turning to face each hop.
                 foreach (var h in m.Path)
                 {
                     var a = from;
