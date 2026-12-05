@@ -20,6 +20,8 @@ public sealed record DisengageStruck(int StrikerId, int MoverId, IReadOnlyList<D
 
 public sealed record AttackResolved(int AttackerId, int TargetId, IReadOnlyList<DieFace> AttackFaces, IReadOnlyList<DieFace> DefenseFaces, int Wounds) : GameEvent;
 
+/// <summary>A healer with Mend removed <paramref name="Healed"/> wounds from a friend beside it as its turn ended.</summary>
+public sealed record FigureMended(int HealerId, int FigureId, int Healed, int RemainingLife) : GameEvent;
 public sealed record FigureWounded(int FigureId, int Wounds, int RemainingLife) : GameEvent;
 
 public sealed record FigureDestroyed(int FigureId) : GameEvent;

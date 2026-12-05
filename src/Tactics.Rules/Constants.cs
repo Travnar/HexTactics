@@ -23,6 +23,8 @@ public static class Constants
     public const int AuraRange = 2;
     /// <summary>Wounds Spite deals a melee attacker whose hits were outnumbered by the defender's blocks.</summary>
     public const int SpiteWounds = 1;
+    /// <summary>Wounds Mend heals from one friend beside the healer, at the end of a turn it made no attack in.</summary>
+    public const int MendHeal = 1;
     public const int InitiativeDieSides = 20;
     public const int MinPlayers = 2;
     public const int MaxPlayers = 8;

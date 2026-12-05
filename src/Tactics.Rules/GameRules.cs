@@ -147,6 +147,13 @@ public static class GameRules
     private static (GameState, string?) DoEnd(GameState s, EndActivation e, List<GameEvent> events)
     {
         if (CheckActive(s, e.Player) is { } err) return (s, err);
+        foreach (var (healer, patient) in Abilities.Mends(s))
+        {
+            var p = s.Figures[patient.Id];
+            int healed = Math.Min(Constants.MendHeal, p.Wounds);
+            s = s with { Figures = s.Figures.SetItem(p.Id, p with { Wounds = p.Wounds - healed }) };
+            events.Add(new FigureMended(healer.Id, p.Id, healed, s.CardOf(p).Life - (p.Wounds - healed)));
+        }
         s = s with { Current = null, TurnIndex = s.TurnIndex + 1 };
         return (StartNextTurn(s, events), null);
     }

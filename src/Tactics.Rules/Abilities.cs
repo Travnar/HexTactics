@@ -14,6 +14,7 @@ public static class Abilities
     public const string Spite = "spite";
     public const string Emberwalk = "emberwalk";
     public const string TwinShot = "twin_shot";
+    public const string Mend = "mend";
 
     public static int AttackBonus(GameState s, Figure attacker, Figure target)
     {
@@ -49,6 +50,32 @@ public static class Abilities
     /// The Gaol Bell: the living bellwarden nearest the defender (other than the defender itself) whose team is the
     /// defender's and who stands within <see cref="Constants.AuraRange"/>, or null. One is enough; bells don't stack.
     /// </summary>
+    /// <summary>
+    /// Mend: when its unit's turn ends, each figure with Mend that made no attack this turn heals
+    /// <see cref="Constants.MendHeal"/> wound from one friendly (same team) figure beside it, never itself: the most
+    /// wounded, ties to the lowest figure number. Returns the (healer, patient) pairs in healer order.
+    /// </summary>
+    public static IReadOnlyList<(Figure Healer, Figure Patient)> Mends(GameState s)
+    {
+        var result = new List<(Figure, Figure)>();
+        if (s.Current is not { } act || !s.Units.TryGetValue(act.UnitId, out _)) return result;
+        var healed = new HashSet<int>();
+        foreach (var healer in s.LivingFigures(s.Units[act.UnitId]).OrderBy(f => f.Id))
+        {
+            if (s.CardOf(healer).AbilityId != Mend || act.Attacked.Contains(healer.Id)) continue;
+            var owner = s.OwnerOf(healer);
+            var patient = s.Figures.Values
+                .Where(f => f.Id != healer.Id && f.Wounds > 0 && !healed.Contains(f.Id) && f.Hex.DistanceTo(healer.Hex) == 1
+                            && !s.AreEnemies(s.OwnerOf(f), owner))
+                .OrderByDescending(f => f.Wounds).ThenBy(f => f.Id)
+                .FirstOrDefault();
+            if (patient is null) continue;
+            healed.Add(patient.Id);
+            result.Add((healer, patient));
+        }
+        return result;
+    }
+
     public static Figure? BellFor(GameState s, Figure defender)
     {
         var owner = s.OwnerOf(defender);
