@@ -124,10 +124,15 @@ public sealed class MovePreviewController
         if (pinned)
         {
             text += ShowLoad(figureId, hex);
-            var fig = State.Figures[figureId];
-            int facing = _facing ?? Movement.DefaultFacing(State, fig, shown.Path);
-            _board.ShowFacingArrows(hex, Movement.LandingFacings(State, fig, hex), facing);
-            text += _facing is null ? " · Click an arrow to land facing that way, or the hex again to face the way it steps." : " · Click to land facing this way.";
+            // While a passenger waits to be set down, the hexes beside the destination are for it, not for facing.
+            if (_loading is null)
+            {
+                var fig = State.Figures[figureId];
+                int facing = _facing ?? Movement.DefaultFacing(State, fig, shown.Path);
+                _board.ShowFacingArrows(hex, Movement.LandingFacings(State, fig, hex), facing);
+                text += _facing is null ? " · Click an arrow to land facing that way, or the hex again to face the way it steps." : " · Click to land facing this way.";
+            }
+            else _board.HideFacingArrows();
         }
         _hud.Move.Show(text, choice, _useLeap, pinned, LavaWarning(shown));
         return shown;
@@ -205,9 +210,12 @@ public sealed class MovePreviewController
     /// <summary>The pinned move as it will be sent: with its load, if any.</summary>
     private MoveFigure WithLoad(MoveFigure move) => _load.Count == 0 ? move : move with { Carried = _load.ToList() };
 
-    /// <summary>The facing that a click on <paramref name="hex"/> chooses for the pinned move: toward it, if it's beside the destination and the figure can land facing it.</summary>
+    /// <summary>
+    /// The facing that a click on <paramref name="hex"/> chooses for the pinned move: toward it, if it's beside the
+    /// destination and the figure can land facing it. None while a passenger waits to be set down.
+    /// </summary>
     private int? FacingAt(Hex? hex) =>
-        _pendingMove is { } pending && hex is Hex h && Facings.DirectionOf(pending.Destination, h) is int f
+        _pendingMove is { } pending && _loading is null && hex is Hex h && Facings.DirectionOf(pending.Destination, h) is int f
         && Movement.LandingFacings(State, State.Figures[pending.FigureId], pending.Destination).Contains(f) ? f : null;
 
     /// <summary>A click while a destination is pinned on a hex beside it (under one of its arrows): moves there facing it. False otherwise.</summary>

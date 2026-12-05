@@ -396,6 +396,9 @@ public partial class BoardView : Node3D
     /// <summary>The facing a facing arrow's pick body stands for, or null for any other node.</summary>
     public static int? FacingOf(Node node) => node.HasMeta(FacingMeta) ? node.GetMeta(FacingMeta).AsInt32() : null;
 
+    /// <summary>How many facing arrows are showing, for dev scripts.</summary>
+    public int FacingArrowCount => _facingArrows is { } arrows && IsInstanceValid(arrows) ? arrows.GetChildCount() : 0;
+
     public void HideFacingArrows()
     {
         _facingArrows?.QueueFree();

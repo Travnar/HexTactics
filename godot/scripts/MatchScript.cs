@@ -25,7 +25,7 @@ namespace Tactics.Game;
 /// <item>face N (with a destination pinned by the last click: click its arrow for facing N, 0 east then
 /// counter-clockwise) · turn N (click the selected figure's arrow to turn it in place to N) · expectfacing &lt;unit id&gt; N
 /// (some figure of the unit faces N) · expectmoved (the figure selected at the last click or turn has moved or turned this
-/// activation)</item>
+/// activation) · expectarrows N (that many facing arrows are showing)</item>
 /// <item>print · wait N (frames) · screenshot &lt;path&gt; · quit</item>
 /// </list>
 /// Every command and its result is printed; checks print PASS or FAIL, and quit prints the tally.
@@ -181,6 +181,9 @@ public partial class MatchScript : Node
                 };
                 return;
             }
+            case "expectarrows":
+                Check(_board.FacingArrowCount == int.Parse(rest), $"{rest} facing arrows showing (saw {_board.FacingArrowCount})");
+                break;
             case "expectmoved":
                 Check(_clicked is int moved && State.Current?.Moved.Contains(moved) == true, "the figure last clicked or turned has moved or turned this activation");
                 break;
