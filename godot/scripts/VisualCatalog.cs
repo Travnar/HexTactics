@@ -16,7 +16,7 @@ public static class VisualCatalog
     public static Color TerrainTop(Terrain terrain) => terrain switch
     {
         Terrain.Rock => new Color(0.40f, 0.38f, 0.36f),
-        Terrain.Water => new Color(0.16f, 0.33f, 0.46f, 0.78f),
+        Terrain.Water => new Color(0.11f, 0.22f, 0.26f, 0.84f),
         Terrain.Lava => new Color(0.42f, 0.12f, 0.05f),
         Terrain.Ice => new Color(0.80f, 0.90f, 0.97f),
         _ => new Color(0.24f, 0.35f, 0.16f), // a muted moss green, after the logo's earthy palette
@@ -47,10 +47,58 @@ public static class VisualCatalog
 
     /// <summary>Terrain pieces (see <see cref="FeatureModels"/>): pine trunks and needles, boulders, mountain rock and snow.</summary>
     public static readonly Color TreeTrunk = new(0.36f, 0.24f, 0.14f);
-    public static readonly Color TreeNeedles = new(0.13f, 0.33f, 0.18f);
+    public static readonly Color TreeNeedles = new(0.09f, 0.2f, 0.12f);
     public static readonly Color BoulderStone = new(0.50f, 0.49f, 0.47f);
     public static readonly Color MountainStone = new(0.36f, 0.34f, 0.33f);
     public static readonly Color MountainSnow = new(0.93f, 0.95f, 0.98f);
+
+    // Photo-scanned CC0 ground textures from Poly Haven (res://assets/free/polyhaven/textures; see CREDITS.md). Pass
+    // --tiles=flat for the flat colors instead. With a texture, TerrainTop and TerrainSide aren't used for land: the tint
+    // multiplies the photo.
+    public static readonly bool TexturedTiles = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--tiles=flat") < 0;
+    private const string Tex = "res://assets/free/polyhaven/textures/";
+
+    public static StandardMaterial3D? TexturedTop(Terrain terrain, Color tint) => !TexturedTiles ? null : terrain switch
+    {
+        Terrain.Ground => Textured("leafy_grass", tint * new Color(0.6f, 0.72f, 0.5f), 0.45f),
+        Terrain.Rock => Textured("rock_ground_02", tint * StoneTint, 0.45f),
+        Terrain.Ice => Textured("snow_02", tint * new Color(1f, 1.03f, 1.1f), 0.35f),
+        _ => null,
+    };
+
+    public static StandardMaterial3D? TexturedSide(Terrain terrain) => !TexturedTiles ? null : terrain switch
+    {
+        Terrain.Rock or Terrain.Ice => Textured("rock_ground", StoneTint * 0.8f, 0.6f),
+        Terrain.Ground or Terrain.Water => Textured("excavated_soil_wall", new Color(0.7f, 0.62f, 0.55f), 0.6f),
+        _ => null,
+    };
+
+    /// <summary>The rock hexes' photo stone for a terrain piece's stone surfaces, toned by its flat color (grey = as is).</summary>
+    public static StandardMaterial3D? TexturedStone(Color color) =>
+        !TexturedTiles ? null : Textured("rock_ground_02", (color * 2f * StoneTint) with { A = 1f }, 0.6f);
+
+    /// <summary>Takes the scans' brown cast out of the rock, toward the logo's cold gunmetal grey.</summary>
+    private static readonly Color StoneTint = new(0.72f, 0.77f, 0.87f);
+
+    /// <summary>The ice hexes' photo snow, for the snow caps on mountain pieces.</summary>
+    public static StandardMaterial3D? TexturedSnow() => TexturedTop(Terrain.Ice, Colors.White);
+
+    public static StandardMaterial3D? TexturedTable() => !TexturedTiles ? null : Textured("dark_wooden_planks", new Color(0.55f, 0.48f, 0.42f), 0.25f);
+
+    /// <summary>A photo texture laid in world space from all three sides, so it needs no UVs and runs on across hexes.</summary>
+    private static StandardMaterial3D Textured(string name, Color tint, float scale) => new()
+    {
+        AlbedoTexture = GD.Load<Texture2D>($"{Tex}{name}_diff.jpg"),
+        AlbedoColor = tint,
+        NormalEnabled = true,
+        NormalTexture = GD.Load<Texture2D>($"{Tex}{name}_nor.jpg"),
+        RoughnessTexture = GD.Load<Texture2D>($"{Tex}{name}_rough.jpg"),
+        Roughness = 1f,
+        Uv1Triplanar = true,
+        Uv1WorldTriplanar = true,
+        Uv1Scale = Vector3.One * scale,
+        TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
+    };
 
     /// <summary>A figure burned by lava flashes this before its wound shows.</summary>
     public static readonly Color BurnColor = new(1f, 0.55f, 0.1f);

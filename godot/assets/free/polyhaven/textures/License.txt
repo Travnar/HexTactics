@@ -1,0 +1,3 @@
+Textures from Poly Haven (https://polyhaven.com), released under CC0 1.0 Universal (public domain):
+https://creativecommons.org/publicdomain/zero/1.0/
+leafy_grass, rock_ground, rock_ground_02, snow_02, excavated_soil_wall, dark_wooden_planks (1k JPG: diffuse, OpenGL normal, roughness).

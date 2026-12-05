@@ -131,6 +131,10 @@ public static class SceneModels
     /// Gives each mesh surface its own copy of its material (so a flash tints this figure only) and collects them.
     /// Capes are tinted with the faction color, so the two sides read apart beyond their bases.
     /// </summary>
+    // KayKit's textures are toy-bright; this dulls them toward weathered paint, to sit on the photo-textured board.
+    private const bool Grim = true;
+    private static readonly Color GrimTint = new(0.66f, 0.6f, 0.55f);
+
     private static void OwnMaterials(Node node, List<StandardMaterial3D> materials, Color faction)
     {
         foreach (var mesh in node.FindChildren("*", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>())
@@ -139,7 +143,8 @@ public static class SceneModels
             {
                 if (mesh.GetActiveMaterial(s) is not StandardMaterial3D source) continue;
                 var copy = (StandardMaterial3D)source.Duplicate();
-                if (mesh.Name.ToString().EndsWith("_Cape")) copy.AlbedoColor = faction;
+                if (mesh.Name.ToString().EndsWith("_Cape")) copy.AlbedoColor = faction.Darkened(Grim ? 0.3f : 0f);
+                else if (Grim) { copy.AlbedoColor = GrimTint; copy.Roughness = 0.9f; }
                 mesh.SetSurfaceOverrideMaterial(s, copy);
                 materials.Add(copy);
             }
@@ -190,7 +195,7 @@ public static class SceneModels
         foreach (var mesh in model.FindChildren("*", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>())
             for (int s = 0; s < mesh.GetSurfaceOverrideMaterialCount(); s++)
                 if (mesh.GetActiveMaterial(s) is StandardMaterial3D source)
-                    mesh.SetSurfaceOverrideMaterial(s, PieceMaterial(palette(source.ResourceName)));
+                    mesh.SetSurfaceOverrideMaterial(s, PieceMaterial(palette(source.ResourceName), IsStone(source.ResourceName)));
         var aabb = Bounds(model);
         float byHeight = height / Mathf.Max(aabb.Size.Y, 0.01f);
         float byWidth = 2f * radius / Mathf.Max(Mathf.Max(aabb.Size.X, aabb.Size.Z), 0.01f);
@@ -211,10 +216,19 @@ public static class SceneModels
         : name.StartsWith("leaf") || name == "grass" ? cap
         : stone;
 
-    private static readonly Dictionary<Color, StandardMaterial3D> PieceMaterials = new();
+    private static bool IsStone(string material) => !material.StartsWith("wood") && !material.StartsWith("leaf") && material != "grass";
 
-    private static StandardMaterial3D PieceMaterial(Color color) =>
-        PieceMaterials.TryGetValue(color, out var m) ? m : PieceMaterials[color] = new StandardMaterial3D { AlbedoColor = color, Roughness = 0.85f };
+    private static readonly Dictionary<(Color, bool), StandardMaterial3D> PieceMaterials = new();
+
+    /// <summary>
+    /// One shared material per color. Stone surfaces wear the same photo rock as the rock hexes (tinted by the color),
+    /// so boulders and crags read as the board's own stone.
+    /// </summary>
+    private static StandardMaterial3D PieceMaterial(Color color, bool stone) =>
+        PieceMaterials.TryGetValue((color, stone), out var m) ? m
+        : PieceMaterials[(color, stone)] = (stone ? VisualCatalog.TexturedStone(color)
+            : color == VisualCatalog.MountainSnow ? VisualCatalog.TexturedSnow() : null)
+            ?? new StandardMaterial3D { AlbedoColor = color, Roughness = 0.85f };
 
     private static Aabb Bounds(Node3D model)
     {

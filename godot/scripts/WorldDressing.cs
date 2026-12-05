@@ -76,7 +76,7 @@ public static class WorldDressing
             Mesh = new PlaneMesh { Size = new Vector2(size, size) },
             // A hair below the columns' feet, so they never fight over the same depth.
             Position = new Vector3(boardCenter.X, -0.02f, boardCenter.Z),
-            MaterialOverride = new StandardMaterial3D
+            MaterialOverride = VisualCatalog.TexturedTable() ?? new StandardMaterial3D
             {
                 AlbedoTexture = grain,
                 Roughness = 0.75f,

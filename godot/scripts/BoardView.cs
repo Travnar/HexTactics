@@ -360,7 +360,9 @@ public partial class BoardView : Node3D
         color = color.Lightened(height * 0.035f);
         color = jitter >= 0 ? color.Lightened(jitter) : color.Darkened(-jitter);
         color.A = alpha;
-        m = terrain == Terrain.Water
+        var jitterTint = Colors.White.Lightened(height * 0.035f);
+        jitterTint = jitter >= 0 ? jitterTint.Lightened(jitter) : jitterTint.Darkened(-jitter * 2f);
+        m = VisualCatalog.TexturedTop(terrain, jitterTint) ?? (terrain == Terrain.Water
             ? new StandardMaterial3D
             {
                 AlbedoColor = color,
@@ -370,7 +372,7 @@ public partial class BoardView : Node3D
             }
             : terrain == Terrain.Ice
                 ? new StandardMaterial3D { AlbedoColor = color, Roughness = VisualCatalog.IceRoughness, MetallicSpecular = 0.8f }
-                : new StandardMaterial3D { AlbedoColor = color, Roughness = terrain == Terrain.Rock ? 0.8f : 0.95f };
+                : new StandardMaterial3D { AlbedoColor = color, Roughness = terrain == Terrain.Rock ? 0.8f : 0.95f });
         _topMaterials[key] = m;
         return m;
     }
@@ -428,13 +430,14 @@ void fragment() {
     private StandardMaterial3D SideMaterial(Terrain terrain)
     {
         if (_sideMaterials.TryGetValue(terrain, out var m)) return m;
-        m = new StandardMaterial3D
+        m = VisualCatalog.TexturedSide(terrain) ?? new StandardMaterial3D
         {
             AlbedoColor = VisualCatalog.TerrainSide(terrain),
             Roughness = 1f,
             // Seen through the water's surface, a pond's banks show from the inside too.
             CullMode = terrain == Terrain.Water ? BaseMaterial3D.CullModeEnum.Disabled : BaseMaterial3D.CullModeEnum.Back,
         };
+        if (terrain == Terrain.Water) m.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
         _sideMaterials[terrain] = m;
         return m;
     }
