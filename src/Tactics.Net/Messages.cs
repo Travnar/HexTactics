@@ -47,3 +47,15 @@ public sealed record BackToLobby : Message;
 
 /// <summary>A client is leaving on purpose.</summary>
 public sealed record Leave : Message;
+
+/// <summary>The lobby changed: here it is as this player may see it, and the seat they sit in.</summary>
+public sealed record LobbyChanged(LobbyView Lobby, int YourSeat) : Message;
+
+/// <summary>A client moves to another open seat.</summary>
+public sealed record TakeSeat(int Seat) : Message;
+
+/// <summary>A client's army for its seat, as card ids.</summary>
+public sealed record SetArmy(IReadOnlyList<string> CardIds) : Message;
+
+/// <summary>A client is (or is no longer) ready to start.</summary>
+public sealed record SetReady(bool Ready) : Message;

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -54,6 +55,13 @@ public static class Wire
                 break;
             case ResyncRequest or BackToLobby or Leave:
                 break;
+            case LobbyChanged l:
+                o["lobby"] = WriteLobby(l.Lobby.Lobby);
+                o["yourSeat"] = l.YourSeat;
+                break;
+            case TakeSeat t: o["seat"] = t.Seat; break;
+            case SetArmy a: o["cards"] = Strings(a.CardIds); break;
+            case SetReady r: o["ready"] = r.Ready; break;
             default:
                 throw new ArgumentException($"No wire format for {m.GetType().Name}.");
         }
@@ -74,8 +82,37 @@ public static class Wire
         nameof(ResyncRequest) => new ResyncRequest(),
         nameof(BackToLobby) => new BackToLobby(),
         nameof(Leave) => new Leave(),
+        nameof(LobbyChanged) => new LobbyChanged(new LobbyView(ReadLobby(o["lobby"]!.AsObject())), (int)o["yourSeat"]!),
+        nameof(TakeSeat) => new TakeSeat((int)o["seat"]!),
+        nameof(SetArmy) => new SetArmy(ReadStrings(o["cards"])),
+        nameof(SetReady) => new SetReady((bool)o["ready"]!),
         var other => throw new FormatException($"Unknown message '{other}'."),
     };
+
+    private static JsonArray Strings(IEnumerable<string> items) => new(items.Select(x => (JsonNode)x).ToArray());
+
+    private static List<string> ReadStrings(JsonNode? n) => n!.AsArray().Select(x => (string)x!).ToList();
+
+    private static JsonObject WriteLobby(Lobby l) => new()
+    {
+        ["mapId"] = l.MapId,
+        ["mapName"] = l.MapName,
+        ["board"] = l.BoardJson,
+        ["zones"] = new JsonArray(l.ZoneSizes.Select(z => (JsonNode)z).ToArray()),
+        ["armiesShown"] = l.ArmiesShown,
+        ["seats"] = new JsonArray(l.Seats.Select(s => (JsonNode)new JsonObject
+        {
+            ["index"] = s.Index, ["kind"] = s.Kind.ToString(), ["name"] = s.Name, ["peer"] = s.Peer, ["team"] = s.Team,
+            ["army"] = Strings(s.Army.IsDefault ? [] : s.Army), ["ready"] = s.Ready, ["away"] = s.Away,
+        }).ToArray()),
+    };
+
+    private static Lobby ReadLobby(JsonObject o) => new(
+        (string)o["mapId"]!, (string)o["mapName"]!, (string)o["board"]!,
+        o["zones"]!.AsArray().Select(z => (int)z!).ToImmutableArray(),
+        (bool)o["armiesShown"]!,
+        o["seats"]!.AsArray().Select(x => new Seat((int)x!["index"]!, Enum.Parse<SeatKind>((string)x["kind"]!), (string?)x["name"],
+            (int?)x["peer"], (int)x["team"]!, ReadStrings(x["army"]).ToImmutableArray(), (bool)x["ready"]!, (bool)x["away"]!)).ToImmutableArray());
 
     private static JsonObject WriteStart(StartInfo s) => new()
     {
