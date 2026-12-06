@@ -18,6 +18,8 @@ products over 1 million monthly users need Tencent's permission. See its LICENSE
 The figures in godot/assets/generated made this way:
     ruinmaw.glb  from the project owner's AI-generated red dragon (three-quarter view): --faces 30000 --seed 1
                  (2.4 minutes for the texture on an RTX 2080 Ti, peaking at 7.1 GB)
+    linkward_guard.glb  from The Met's photo of Armor for Field and Tournament (object 24696, CC0):
+                 --faces 12000 --seed 1 --trim-bottom 0.02
 """
 import argparse
 import os
@@ -40,6 +42,7 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--octree-resolution", type=int, default=380)
     ap.add_argument("--yaw", type=float, default=0.0, help="degrees to turn about the vertical so the figure faces +Z")
+    ap.add_argument("--trim-bottom", type=float, default=0.0, help="cut off this fraction of the height (a stand)")
     ap.add_argument("--preview")
     args = ap.parse_args()
 
@@ -74,7 +77,7 @@ def main() -> None:
     mesh = painter(mesh, image=image)
     print(f"texture: {time.time() - t:.0f} s, peak {torch.cuda.max_memory_allocated() / 1e9:.1f} GB")
 
-    mesh = orient(mesh, args.yaw, z_up=False)
+    mesh = orient(mesh, args.yaw, args.trim_bottom, z_up=False)
     os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)
     mesh.export(args.output)
     print(f"{len(mesh.vertices)} vertices, {len(mesh.faces)} faces, extents {np.round(mesh.extents, 3)}")

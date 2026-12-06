@@ -11,9 +11,7 @@ uses its functions to make a textured figure straight from an image):
 It needs trimesh, fast-simplification, scipy and Pillow, which TripoSR's own environment has:
     C:\\Tools\\TripoSR\\.venv\\Scripts\\python tools/prepare_generated_model.py in.glb out.glb --yaw 0 --preview sheet.png
 
-The figures in godot/assets/generated were made with:
-    linkward_guard.glb  --yaw -90 --faces 4000 --straighten
-    ruinmaw.glb         by tools/generate_hunyuan_model.py (see there)
+No figure in godot/assets/generated uses it now; tools/generate_hunyuan_model.py makes them.
 """
 import argparse
 
