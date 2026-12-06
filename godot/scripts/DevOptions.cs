@@ -25,7 +25,11 @@ namespace Tactics.Game;
 /// draft screen: a built-in id from data/maps or a saved map id from user://maps, file name without ".json"; default
 /// ridge, for every match: autoplay, --start and screenshots; an unknown or broken map falls back to ridge), --pick-map=<id> (with --open=draft: pick that map from the draft screen's list, as
 /// a player would), --dump-sfx=<dir> (write every sound effect to
-/// that directory as a .wav file and quit).
+/// that directory as a .wav file and quit), --host[=port] (host an online game on that port, default 24680, with the map from
+/// --map), --join=address[:port] (join one), --net-name=<name> (the player's name online), --net-seats=N (host: N seats,
+/// seat 2 open for a player and the rest played by the computer), --net-game-version=<v> (pretend to be another version
+/// of the game, to see the host refuse it). With --autoplay online, the computer drafts, readies and plays this
+/// player's seat, the host starts once everyone is ready, and each computer prints "Online game over: ..., hash ...".
 /// Both --autoplay and --start skip the title screen; --start is ignored under --autoplay, which drafts every army.
 /// </summary>
 public sealed record DevOptions
@@ -63,6 +67,13 @@ public sealed record DevOptions
     public string Map { get; init; } = MapCatalog.DefaultId;
     /// <summary>A directory to write the synthesized sound effects to (as .wav files) before quitting, or null.</summary>
     public string? DumpSfx { get; init; }
+    /// <summary>The port to host an online game on, or null.</summary>
+    public int? Host { get; init; }
+    /// <summary>The address (and port) of an online game to join, or null.</summary>
+    public string? Join { get; init; }
+    public string? NetName { get; init; }
+    public int? NetSeats { get; init; }
+    public string? NetGameVersion { get; init; }
 
     /// <summary>The rules event type names --screenshot-event accepts.</summary>
     private static readonly HashSet<string> EventNames = typeof(Tactics.Rules.GameEvent).Assembly.GetTypes()
@@ -116,6 +127,21 @@ public sealed record DevOptions
             else if (arg.StartsWith("--builder-map=")) options = options with { BuilderMap = arg["--builder-map=".Length..] };
             else if (arg.StartsWith("--builder-script=")) options = options with { BuilderScript = arg["--builder-script=".Length..] };
             else if (arg.StartsWith("--match-script=")) options = options with { MatchScript = arg["--match-script=".Length..] };
+            else if (arg == "--host") options = options with { Host = Tactics.Net.Protocol.DefaultPort };
+            else if (arg.StartsWith("--host="))
+            {
+                if (int.TryParse(arg["--host=".Length..], out int port) && port is > 0 and < 65536) options = options with { Host = port };
+                else Godot.GD.PrintErr($"--host takes a port from 1 to 65535; '{arg}' ignored.");
+            }
+            else if (arg.StartsWith("--join=")) options = options with { Join = arg["--join=".Length..] };
+            else if (arg.StartsWith("--net-name=")) options = options with { NetName = arg["--net-name=".Length..] };
+            else if (arg.StartsWith("--net-game-version=")) options = options with { NetGameVersion = arg["--net-game-version=".Length..] };
+            else if (arg.StartsWith("--net-seats="))
+            {
+                if (int.TryParse(arg["--net-seats=".Length..], out int n) && n >= Tactics.Rules.Constants.MinPlayers && n <= Tactics.Rules.Constants.MaxPlayers)
+                    options = options with { NetSeats = n };
+                else Godot.GD.PrintErr($"--net-seats must be {Tactics.Rules.Constants.MinPlayers} to {Tactics.Rules.Constants.MaxPlayers}; '{arg}' ignored.");
+            }
             else if (arg.StartsWith("--dump-sfx=")) options = options with { DumpSfx = arg["--dump-sfx=".Length..] };
             else if (arg.StartsWith("--restart-at-frame=")) options = options with { RestartAtFrame = int.Parse(arg["--restart-at-frame=".Length..]) };
         }
@@ -124,6 +150,11 @@ public sealed record DevOptions
             // Under --autoplay nobody could resume, so the run would stay paused forever.
             Godot.GD.PrintErr("--pause-at-frame can't be used with --autoplay (nobody could resume); ignored.");
             options = options with { PauseAtFrame = 0 };
+        }
+        if (options.Host is not null && options.Join is not null)
+        {
+            Godot.GD.PrintErr("--host and --join can't be used together; joining.");
+            options = options with { Host = null };
         }
         if (options.Autoplay && options.StartArmy is not null)
             Godot.GD.PrintErr($"Warning: --start={options.StartArmy} is ignored under --autoplay: the computer drafts every army.");

@@ -93,10 +93,12 @@ public sealed class HostSession : IMatchLink
 
     public void Propose(Command c) => Handle(Protocol.HostPeer, c);
 
-    /// <summary>A command for a seat the computer plays.</summary>
-    public void ProposeFor(PlayerId seat, Command c)
+    /// <summary>A command for a seat the computer plays; null once applied, or why it wasn't.</summary>
+    public string? ProposeFor(PlayerId seat, Command c)
     {
-        if (InMatch && ComputerSeats.Contains(seat.Index) && c.Player == seat) Apply(c, null);
+        if (!InMatch) return "The match hasn't started.";
+        if (!ComputerSeats.Contains(seat.Index) || c.Player != seat) return "The computer doesn't play that seat.";
+        return Apply(c, null);
     }
 
     public void Poll() => _t.Poll();
@@ -208,13 +210,14 @@ public sealed class HostSession : IMatchLink
         Apply(c, peer);
     }
 
-    private void Apply(Command c, int? proposer)
+    private string? Apply(Command c, int? proposer)
     {
         var r = GameRules.Apply(_state!, c);
         if (!r.Ok)
         {
-            if (proposer is int p) Reject(p, r.Error ?? "That can't be done.");
-            return;
+            string error = r.Error ?? "That can't be done.";
+            if (proposer is int p) Reject(p, error);
+            return error;
         }
         _state = r.State;
         int seq = _log.Count;
@@ -222,6 +225,7 @@ public sealed class HostSession : IMatchLink
         Broadcast(new Applied(seq, c, StateHash.Of(_state)));
         Applied?.Invoke(c, r);
         ReleaseRejoined(c);
+        return null;
     }
 
     /// <summary>

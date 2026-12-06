@@ -116,7 +116,11 @@ public partial class GameController : Node
             if (screen == Screen.MapBuilder) _builder.Enter();
         };
         _flow.RestartRequested += RestartMatch;
-        _flow.MainMenuRequested += () => NewGame(_humanCards, Screen.Title);
+        _flow.MainMenuRequested += () =>
+        {
+            LeaveOnline();
+            NewGame(_humanCards, Screen.Title);
+        };
         _flow.MatchEscape = () => _turn.BackOut();
         _builder = new MapBuilder
         {
@@ -165,7 +169,13 @@ public partial class GameController : Node
                     () => !_player.Busy && !_aiThinking);
             return;
         }
-        NewGame(armies.Values.First().CardIds, _dev.Autoplay ? Screen.Match : Screen.Title);
+        bool online = _dev.Host is not null || _dev.Join is not null;
+        NewGame(armies.Values.First().CardIds, _dev.Autoplay && !online ? Screen.Match : Screen.Title);
+        if (online)
+        {
+            GoOnlineFromDevOptions();
+            return;
+        }
         if (_flow.Current == Screen.Title && _dev.Open is { } open)
         {
             if (open == "settings") _flow.OpenOverlay(_hud.SettingsPanel);
@@ -393,7 +403,7 @@ public partial class GameController : Node
     /// <summary>Restart match and Rematch: the same armies with a new seed.</summary>
     private void RestartMatch()
     {
-        if (_armies is null) return;
+        if (_armies is null || _link is not null) return; // online, only the host's Rematch restarts
         GD.Print($"Restart match: round {State.Round}, playback {(_player.Busy ? "running" : "idle")}, computer {(_aiThinking ? "thinking" : "idle")}");
         StartGame(_armies, Screen.Match, _map);
     }
@@ -409,22 +419,34 @@ public partial class GameController : Node
         _map = map;
         var board = map.Board!;
         var cards = CardLoader.FromJson(DataPaths.Read("cards.json"));
-        var presets = ArmyLoader.FromJson(DataPaths.Read("armies.json"));
         // The view layer is the only place allowed to pick a random seed.
         ulong seed = (ulong)Random.Shared.NextInt64();
         _armies = armies;
+        ShowGame(GameSetup.Create(board, cards, armies, _slots, seed), armies, screen, seed);
+    }
 
+    /// <summary>
+    /// Puts <paramref name="state"/> on the table and shows <paramref name="screen"/>: offline a game just set up, online
+    /// the match the host started (or, on rejoining, the match so far).
+    /// </summary>
+    private void ShowGame(GameState state, IReadOnlyDictionary<string, Army> armies, Screen screen, ulong seed)
+    {
+        var board = state.Board;
+        var cards = state.Cards;
+        var presets = ArmyLoader.FromJson(DataPaths.Read("armies.json"));
         _player.Reset();
         _player.Interactive = !_dev.Autoplay;
         _player.IsHumanFigure = id => State.Units.Values.Any(u => u.Owner == _localSeat && u.FigureIds.Contains(id));
         _player.IsFlyer = id => State.Figures.TryGetValue(id, out var f) && Abilities.Flies(State.CardOf(f));
         _gameId++;
-        State = GameSetup.Create(board, cards, armies, _slots, seed);
+        State = state;
 
+        // Online every seat gets an agent, used only while the computer on this machine plays it (PlaysHere).
         _aiSeats.Clear();
-        foreach (var slot in _slots)
-            if (slot.Id != _localSeat || _dev.Autoplay)
+        foreach (var slot in State.Players)
+            if (slot.Id != _localSeat || _dev.Autoplay || _link is not null)
                 _aiSeats[slot.Id] = new GreedyAgent(seed + (ulong)slot.Id.Index + 1);
+        _awaitingHost = false;
 
         _turn.ClearSelection();
         _attack.Close();
@@ -447,7 +469,7 @@ public partial class GameController : Node
         _hud.SetMessage("");
         _hud.Card.Visible = false;
         // Keeps the human's last picks, so the draft screen reopens with them.
-        _hud.Start.Draft.Setup(cards, presets, board.StartZones[_slots.First(s => s.Id == _localSeat).StartZone].Count, _humanCards);
+        _hud.Start.Draft.Setup(cards, presets, board.StartZones[State.Slot(_localSeat).StartZone].Count, _humanCards);
         _hud.Start.Draft.SetMaps(_maps, _map.Id);
         _flow.Show(screen);
         if (_preview)
@@ -457,10 +479,10 @@ public partial class GameController : Node
         }
         _hud.Log($"New game on {board.Name}.");
         GD.Print($"New game on {board.Name}.");
-        foreach (var slot in _slots)
+        foreach (var slot in State.Players)
         {
             if (slot.Id == _localSeat && !_dev.Autoplay) continue;
-            string who = _dev.Autoplay ? $"{_naming.PlayerName(slot.Id)}'s army" : "Computer's army";
+            string who = _dev.Autoplay || _link is not null ? $"{_naming.PlayerName(slot.Id)}'s army" : "Computer's army";
             string line = $"{who}: {string.Join(", ", armies[slot.ArmyId].CardIds.Select(id => cards[id].Name))}";
             _hud.Log(line);
             GD.Print(line);
@@ -567,10 +589,17 @@ public partial class GameController : Node
     /// <summary>A command from the player's UI or a computer seat. Offline it is applied at once.</summary>
     public void Propose(Command command)
     {
+        if (_link is not null)
+        {
+            if (_awaitingHost) return; // one proposal at a time: the host answers each
+            _awaitingHost = true;
+            _link.Propose(command);
+            return;
+        }
         var result = GameRules.Apply(State, command);
         if (!result.Ok)
         {
-            OnRejected(command, result.Error ?? "Not allowed.");
+            OnRejected(command.ToString(), result.Error ?? "Not allowed.");
             return;
         }
         OnApplied(command, result);
@@ -592,9 +621,9 @@ public partial class GameController : Node
         _player.Enqueue(result.Events);
     }
 
-    private void OnRejected(Command command, string reason)
+    private void OnRejected(string what, string reason)
     {
-        GD.PrintErr($"Rejected {command}: {reason}");
+        GD.PrintErr($"Rejected {what}: {reason}");
         _attack.Close();
         _move.ClearMovePreview();
         _turn.ClearSelection();
@@ -603,8 +632,13 @@ public partial class GameController : Node
         _hud.SetMessage(reason);
     }
 
-    /// <summary>Whether the computer on this machine plays <paramref name="seat"/>.</summary>
-    private bool PlaysHere(PlayerId seat) => _aiSeats.ContainsKey(seat);
+    /// <summary>
+    /// Whether the computer on this machine plays <paramref name="seat"/>: offline the computer seats; online the host
+    /// plays the computer seats and those of players who dropped out, and --autoplay plays the local seat.
+    /// </summary>
+    private bool PlaysHere(PlayerId seat) => _link is null
+        ? _aiSeats.ContainsKey(seat)
+        : (_dev.Autoplay && seat == _localSeat) || (_hostSession?.ComputerSeats.Contains(seat.Index) ?? false);
 
     /// <summary>Called when all events have played: decide who acts next.</summary>
     private void AfterEvents()
@@ -638,7 +672,7 @@ public partial class GameController : Node
 
     private void RunAi(PlayerId seat)
     {
-        if (_aiThinking) return;
+        if (_aiThinking || (_awaitingHost && seat == _localSeat)) return;
         _aiThinking = true;
         var view = PlayerView.For(State, seat);
         var agent = _aiSeats[seat];
@@ -653,7 +687,11 @@ public partial class GameController : Node
             // A decision can arrive while the game is paused: hold it until play resumes.
             if (GetTree().Paused) { GetTree().CreateTimer(0, processAlways: false).Timeout += SubmitWhenReady; return; }
             _aiThinking = false;
-            Propose(decision);
+            if (_hostSession is not null && seat != _localSeat)
+            {
+                if (_hostSession.ProposeFor(seat, decision) is { } refused) OnRejected(decision.ToString(), refused);
+            }
+            else Propose(decision);
         }
         GetTree().CreateTimer(Pacing.AiMinThink, processAlways: false).Timeout += () => { minTimeDone = true; SubmitWhenReady(); };
         Task.Run(() => DecideWithoutCollections(agent, view, seat)).ContinueWith(t =>
