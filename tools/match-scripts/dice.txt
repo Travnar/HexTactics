@@ -1,0 +1,6 @@
+# The 3D dice: every die thrown (combat d6s and initiative d20s) comes to rest showing the face the rules rolled.
+# Run: <godot> --audio-driver Dummy --position -10000,-10000 --path godot -- --start=master_grell,ruinmaw --match-script=../tools/match-scripts/dice.txt
+untilfallen
+expectdice d6
+expectdice d20
+quit

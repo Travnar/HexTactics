@@ -28,7 +28,8 @@ namespace Tactics.Game;
 /// friend), or off (a hex on the board that isn't lit). The camera centers on H first.</item>
 /// <item>expect &lt;text&gt; (the message line contains it) · expectaiming yes|no · expectlit &lt;n&gt; (that many hexes
 /// lit as special targets) · expectcard &lt;unit id&gt;|none (the large card is out for that unit, or put away) · expectcardclear (it sits below the log, on screen) · expectcolumnclear (the left card column ends before the
-/// centred dice tray, move, attack and initiative panels begin) · expectused (the figure selected at the last click has used a special this activation)</item>
+/// centred dice tray, move, attack and initiative panels begin) · expectdice d6|d20 (at least one die of that kind was
+/// thrown this run, and every one came to rest showing the face the rules rolled) · expectused (the figure selected at the last click has used a special this activation)</item>
 /// <item>face N (with a destination pinned by the last click: click its arrow for facing N, 0 east then
 /// counter-clockwise) · turn N (click the selected figure's arrow to turn it in place to N) · expectfacing &lt;unit id&gt; N
 /// (some figure of the unit faces N) · expectmoved (the figure selected at the last click or turn has moved or turned this
@@ -275,6 +276,13 @@ public partial class MatchScript : Node
             {
                 string? want = rest == "none" ? null : UnitArg(rest);
                 Check(_hud.Card.UnitId == want, $"large card shows {rest} (it shows {_hud.Card.UnitId ?? "none"})");
+                break;
+            }
+            case "expectdice":
+            {
+                var kind = rest == "d20" ? DieKind.D20 : DieKind.D6;
+                var (thrown, wrong) = DiceStage.Tally[kind];
+                Check(thrown > 0 && wrong == 0, $"every {rest} thrown came to rest on its rolled face ({thrown} thrown, {wrong} wrong)");
                 break;
             }
             case "expect": Check(Message.Contains(rest, StringComparison.OrdinalIgnoreCase), $"message has \"{rest}\""); break;

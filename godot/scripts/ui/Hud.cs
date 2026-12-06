@@ -89,6 +89,7 @@ public partial class Hud : CanvasLayer
     private const float StatusWidth = 300;
     // Where the dice tray, move panel and message line sit with nothing along the bottom-left edge.
     private static readonly Vector2 DiceAt = new(-220, -290), MoveAt = new(-212, -150);
+    private const float DiceFoot = 150; // the dice tray's foot, above the screen's bottom edge (clear of the move panel)
     private const float MessageBottom = 22; // the message line's foot, above the screen's bottom edge
 
     /// <summary>Keeps the dice tray and move panel above your row of cards, and the marker holder and message line beside it.</summary>
@@ -97,7 +98,8 @@ public partial class Hud : CanvasLayer
         if (Table is null || !MatchLayer.Visible) return;
         var row = Table.YourRow;
         float lift = row.Visible ? row.Size.Y + 10 : 0;
-        Dice.Position = Dice.Position with { Y = Dice.GetParentAreaSize().Y + DiceAt.Y - lift };
+        // The dice tray stands on its foot, so its table of dice grows upward over the board.
+        Dice.Position = Dice.Position with { Y = Dice.GetParentAreaSize().Y - DiceFoot - Dice.PanelHeight - lift };
         Move.Position = Move.Position with { Y = Move.GetParentAreaSize().Y + MoveAt.Y - lift };
         // The marker holder sits beside your row, its foot on the row's.
         float height = Orders.GetParentAreaSize().Y;

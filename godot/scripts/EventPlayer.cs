@@ -365,13 +365,12 @@ public partial class EventPlayer : Node
                 string verdict = o.Success ? "it holds" : "it fails";
                 Hud.Log($"[color=#{Ui.Hex(VisualCatalog.OmenColor)}]{Capitalize(FigureName(o.FigureId))}'s {o.AbilityName}: the omen die shows {o.Roll} " +
                         $"(needs {o.Needed}), {verdict}.[/color]");
-                SoundBank.Play(Sfx.Dice);
                 if (FigureLookup(o.FigureId) is { } seer)
                 {
                     seer.Flash(VisualCatalog.OmenColor);
                     TrackEffect(FloatingText.Spawn(Effects, TextAbove(seer), $"Omen {o.Roll}", o.Success ? VisualCatalog.OmenColor : VisualCatalog.BlockedColor));
                 }
-                After(Pacing.Omen);
+                Hud.Dice.PlayOmen($"{Capitalize(FigureName(o.FigureId))}: {o.AbilityName}", o.Roll, o.Needed, o.Success, done: Guard(Next));
                 return;
             }
             case DisengageStruck d:

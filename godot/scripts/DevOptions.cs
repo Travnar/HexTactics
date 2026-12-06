@@ -13,7 +13,7 @@ namespace Tactics.Game;
 /// --screenshot=path.png --frames=N (save a screenshot after N frames and quit; with --frames=0, F12 saves one),
 /// --screenshot-screen=title|draft|match|paused|result (count the screenshot frames only once that screen is up),
 /// --screenshot-event=AttackResolved|FigureMoved|FigureDestroyed|... (count them only once a rules event of that type plays),
-/// --open=settings|howto|draft|draft-maps|builder|online|lobby|lobby-draft (open that panel over the title screen, or go on to
+/// --open=settings|howto|draft|draft-maps|builder|online|lobby|lobby-draft|cards|dice (open that panel over the title screen, or go on to
 /// the draft screen, with draft-maps also opening its map list, or to the map builder, the Play online screen, or with --host
 /// the lobby, or the lobby's draft screen), --builder-map=<id> (with --open=builder: load that map into
 /// the builder, a built-in one as a copy), --builder-script=<file> (with --open=builder: replay the builder commands in that
@@ -52,7 +52,7 @@ public sealed record DevOptions
     public Screen? ScreenshotScreen { get; init; }
     /// <summary>A rules event type name; the screenshot frames are counted only once one of these starts playing.</summary>
     public string? ScreenshotEvent { get; init; }
-    /// <summary>"settings", "howto", "draft", "draft-maps", "builder" or "cards" (every card size and state): a panel to open over the title screen at start, or the draft screen (with its map list open), or the map builder.</summary>
+    /// <summary>"settings", "howto", "draft", "draft-maps", "builder" "cards" (every card size and state) or "dice" (a combat, omen and initiative roll): a panel to open over the title screen at start, or the draft screen (with its map list open), or the map builder.</summary>
     public string? Open { get; init; }
     public int PauseAtFrame { get; init; }
     public int RestartAtFrame { get; init; }

@@ -66,7 +66,9 @@ public partial class HowToPlayPanel : Control
             H("Dice") +
             "Combat dice have six faces: two Blades, two Shields, one Crest and one blank. On attack every Blade is a hit; on " +
             "defense every Shield blocks one hit. The Crest counts on both rolls, as a hit when attacking and a block when " +
-            "defending. Each hit not blocked is one wound.\n\n" +
+            "defending. Each hit not blocked is one wound. The attack dice roll in from the left and the defense dice from " +
+            "the right; dice that don't count grey out. When one of your figures defends, its dice shake in your hand: " +
+            "click them, or Roll defense, to throw.\n\n" +
             H("Disengaging") +
             $"Moving a figure away from an enemy standing next to it gives that enemy a free disengage strike: {Constants.DisengageDice} " +
             "attack die with no defense roll. Some abilities let a figure slip away without one.\n\n" +

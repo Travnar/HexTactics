@@ -18,8 +18,6 @@ public static class Pacing
     public const float DevPopupDelay = 0.3f;
     /// <summary>Seconds the pointer rests on a small card before its full card shows beside it.</summary>
     public const float CardPreviewDelay = 0.3f;
-    /// <summary>Time between dice appearing in the tray.</summary>
-    public static float DieReveal => Scaled(0.25f);
     /// <summary>Time the roll result stays up after the last die.</summary>
     public static float ResultHold => Scaled(1.2f);
     /// <summary>Time a turn banner stays up.</summary>
@@ -59,8 +57,6 @@ public static class Pacing
     /// <summary>Time a figure burned by lava shows its orange flash before the wound plays.</summary>
     public static float Burn => Scaled(0.3f);
 
-    /// <summary>How long an omen die result shows before playback goes on.</summary>
-    public static float Omen => Scaled(0.6f);
     /// <summary>The hold after a sealed coffer breaks open, so its contents can be read.</summary>
     public static float Coffer => Scaled(0.7f);
     /// <summary>Two figures trading places by an Exchange.</summary>
