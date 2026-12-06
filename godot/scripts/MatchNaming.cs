@@ -13,13 +13,14 @@ namespace Tactics.Game;
 public sealed class MatchNaming
 {
     private readonly Func<GameState> _state;
-    private readonly PlayerId _human;
+    private readonly Func<PlayerId> _seat;
+    private PlayerId _human => _seat();
     private readonly bool _autoplay;
 
-    public MatchNaming(Func<GameState> state, PlayerId human, bool autoplay)
+    public MatchNaming(Func<GameState> state, Func<PlayerId> human, bool autoplay)
     {
         _state = state;
-        _human = human;
+        _seat = human;
         _autoplay = autoplay;
     }
 

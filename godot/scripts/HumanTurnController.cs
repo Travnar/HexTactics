@@ -28,7 +28,8 @@ public sealed class HumanTurnController
     private readonly MovePreviewController _move;
     private readonly AttackPreviewController _attack;
     private readonly IReadOnlyDictionary<int, FigureView> _figures;
-    private readonly PlayerId _human;
+    private readonly Func<PlayerId> _seat;
+    private PlayerId _human => _seat();
     private readonly Func<GameState> _state;
     private readonly Func<bool> _mayAct;
     private readonly Func<bool> _preview;
@@ -53,7 +54,7 @@ public sealed class HumanTurnController
     /// <param name="preview">Whether the game is only a preview behind the title and draft screens.</param>
     /// <param name="hoverAllowed">Whether a match is being played by the human with the cursor in the window.</param>
     public HumanTurnController(BoardView board, Hud hud, CameraRig camera, OrderMarkers markers, MovePreviewController move,
-        AttackPreviewController attack, IReadOnlyDictionary<int, FigureView> figures, PlayerId human, Func<GameState> state,
+        AttackPreviewController attack, IReadOnlyDictionary<int, FigureView> figures, Func<PlayerId> human, Func<GameState> state,
         Func<bool> mayAct, Func<bool> preview, Func<bool> hoverAllowed, Func<Viewport> viewport, Action<Command> submit)
     {
         _board = board;
@@ -63,7 +64,7 @@ public sealed class HumanTurnController
         _move = move;
         _attack = attack;
         _figures = figures;
-        _human = human;
+        _seat = human;
         _state = state;
         _mayAct = mayAct;
         _preview = preview;
@@ -75,7 +76,7 @@ public sealed class HumanTurnController
         hud.Orders.ChipPressed += markers.OnChipPressed;
         hud.Orders.Confirmed += markers.OnOrdersConfirmed;
         hud.Roster.UnitClicked += OnRosterUnitClicked;
-        hud.EndActivationPressed += () => { if (CanAct()) submit(new EndActivation(human)); };
+        hud.EndActivationPressed += () => { if (CanAct()) submit(new EndActivation(human())); };
         hud.Attack.Rolled += attack.OnAttackRolled;
         hud.Attack.Cancelled += attack.OnAttackCancelled;
         hud.Move.MovePressed += move.OnMovePressed;
@@ -102,7 +103,7 @@ public sealed class HumanTurnController
         var figs = State.LivingFigures(unit).ToList();
         var legal = Legal();
         var ready = figs.Where(f => legal.Any(c => ActsWith(c, f.Id))).ToList();
-        // Submit sets a rejection reason after this runs, so it isn't replaced.
+        // OnRejected sets a rejection reason after this runs, so it isn't replaced.
         _hud.SetMessage(ready.Count > 0
             ? "Your turn: click a highlighted figure to act with it."
             : "Nothing left to do: press End activation.");

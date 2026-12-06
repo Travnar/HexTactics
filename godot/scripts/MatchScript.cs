@@ -52,10 +52,11 @@ public partial class MatchScript : Node
     private Action<Command> _submit = null!;
     private Func<bool> _settled = null!;
     private OrderMarkers _markers = null!;
-    private PlayerId _human;
+    private Func<PlayerId> _seat = null!;
+    private PlayerId _human => _seat();
 
     public static void Attach(Node parent, string path, HumanTurnController turn, Hud hud, BoardView board, CameraRig camera,
-        OrderMarkers markers, PlayerId human, Func<GameState> state, Action<Command> submit, Func<bool> settled)
+        OrderMarkers markers, Func<PlayerId> human, Func<GameState> state, Action<Command> submit, Func<bool> settled)
     {
         string[] lines;
         try { lines = File.ReadAllLines(path); }
@@ -67,7 +68,7 @@ public partial class MatchScript : Node
         parent.AddChild(new MatchScript
         {
             Name = "MatchScript", _lines = lines, _turn = turn, _hud = hud, _board = board, _camera = camera, _markers = markers,
-            _human = human, _state = state, _submit = submit, _settled = settled,
+            _seat = human, _state = state, _submit = submit, _settled = settled,
         });
     }
 

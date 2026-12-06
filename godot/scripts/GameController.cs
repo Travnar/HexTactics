@@ -10,8 +10,8 @@ using Tactics.Rules;
 namespace Tactics.Game;
 
 /// <summary>
-/// Owns the game state. Every change goes through <see cref="Submit"/>, which calls the rules and hands
-/// the resulting events to the <see cref="EventPlayer"/>. AI seats decide on a background thread.
+/// Owns the game state. Every change is asked for through <see cref="Propose"/> and made in <see cref="OnApplied"/>,
+/// which hands the resulting events to the <see cref="EventPlayer"/>; offline the one leads straight to the other. AI seats decide on a background thread.
 /// Each seat drafts its own army before the match: the human on the draft screen, the computer with <see cref="ArmyDrafter"/>.
 /// <see cref="AppFlow"/> decides which screen is up; this class starts, restarts and leaves matches.
 /// Command-line dev options are described in <see cref="DevOptions"/>.
@@ -32,7 +32,8 @@ public partial class GameController : Node
 
     private MatchNaming _naming = null!;
     private HumanTurnController _turn = null!;
-    private readonly PlayerId _human = new(0);
+    // The seat this computer's player plays: 0 offline; online, the seat the host gave.
+    private PlayerId _localSeat = new(0);
     private bool _aiThinking;
     private bool _preview; // the game behind the title and draft screens: the computer's army stays hidden until Start
     private int _gameId;
@@ -101,7 +102,7 @@ public partial class GameController : Node
             return;
         }
         _map = startMap;
-        _naming = new MatchNaming(() => State, _human, _dev.Autoplay);
+        _naming = new MatchNaming(() => State, () => _localSeat, _dev.Autoplay);
         BuildWorld();
         _flow = new AppFlow { Name = "AppFlow", Hud = _hud, PauseAtFrame = _dev.PauseAtFrame, RestartAtFrame = _dev.RestartAtFrame };
         AddChild(_flow);
@@ -138,14 +139,14 @@ public partial class GameController : Node
         _builder.TestPlayRequested += TestPlay;
         _flow.BuilderEscape = _builder.Escape;
         if (_dev.ScreenshotPath is not null) ScreenshotCapture.Attach(this, _dev, _flow, _player);
-        _markers = new OrderMarkers(_figures, _hud, _human, () => State, Submit);
-        _move = new MovePreviewController(_board, _hud, _human, () => State, () => _turn.Selected, () => _turn.CanAct(),
-            () => _turn.Legal(), id => _turn.ShowSelection(id), Submit, _naming.FigureName, screen => _turn.Pick(screen));
+        _markers = new OrderMarkers(_figures, _hud, () => _localSeat, () => State, Propose);
+        _move = new MovePreviewController(_board, _hud, () => _localSeat, () => State, () => _turn.Selected, () => _turn.CanAct(),
+            () => _turn.Legal(), id => _turn.ShowSelection(id), Propose, _naming.FigureName, screen => _turn.Pick(screen));
         _attack = new AttackPreviewController(_hud, () => State, () => _turn.Selected, () => _turn.CanAct(), id => _turn.Select(id),
-            Submit, _naming.FigureName);
-        _turn = new HumanTurnController(_board, _hud, _camera, _markers, _move, _attack, _figures, _human, () => State,
+            Propose, _naming.FigureName);
+        _turn = new HumanTurnController(_board, _hud, _camera, _markers, _move, _attack, _figures, () => _localSeat, () => State,
             () => !_dev.Autoplay && !_player.Busy && !_aiThinking && _flow.Current == Screen.Match, () => _preview,
-            () => !_dev.Autoplay && _mouseInWindow && State is not null && _flow.Current == Screen.Match, GetViewport, Submit);
+            () => !_dev.Autoplay && _mouseInWindow && State is not null && _flow.Current == Screen.Match, GetViewport, Propose);
         _hud.Start.StartRequested += ids => NewGame(ids, Screen.Match);
         _hud.Start.Draft.MapPicked += PickMap;
         _markers.DraftChanged = RefreshRoster;
@@ -160,7 +161,7 @@ public partial class GameController : Node
             string? failed = NewGame(startCards, Screen.Match);
             if (failed is not null) GD.PrintErr($"--start: {failed}");
             if (_dev.MatchScript is { } matchScript && State is not null)
-                MatchScript.Attach(this, matchScript, _turn, _hud, _board, _camera, _markers, _human, () => State, Submit,
+                MatchScript.Attach(this, matchScript, _turn, _hud, _board, _camera, _markers, () => _localSeat, () => State, Propose,
                     () => !_player.Busy && !_aiThinking);
             return;
         }
@@ -278,7 +279,7 @@ public partial class GameController : Node
         foreach (var slot in _slots)
         {
             int zoneSize = board.StartZones[slot.StartZone].Count;
-            bool drafted = slot.Id != _human || _dev.Autoplay;
+            bool drafted = slot.Id != _localSeat || _dev.Autoplay;
             var ids = drafted
                 ? ArmyDrafter.Choose(cards, Constants.ArmyPointBudget, zoneSize, (ulong)Random.Shared.NextInt64())
                 : screen == Screen.Match ? humanCards : PreviewArmy(cards, humanCards, zoneSize);
@@ -288,7 +289,7 @@ public partial class GameController : Node
                 GD.PrintErr(error);
                 return error;
             }
-            string name = slot.Id == _human ? "Your army" : "Computer's army";
+            string name = slot.Id == _localSeat ? "Your army" : "Computer's army";
             armies[slot.ArmyId] = new Army(slot.ArmyId, name, ids);
         }
         _humanCards = humanCards;
@@ -415,14 +416,14 @@ public partial class GameController : Node
 
         _player.Reset();
         _player.Interactive = !_dev.Autoplay;
-        _player.IsHumanFigure = id => State.Units.Values.Any(u => u.Owner == _human && u.FigureIds.Contains(id));
+        _player.IsHumanFigure = id => State.Units.Values.Any(u => u.Owner == _localSeat && u.FigureIds.Contains(id));
         _player.IsFlyer = id => State.Figures.TryGetValue(id, out var f) && Abilities.Flies(State.CardOf(f));
         _gameId++;
         State = GameSetup.Create(board, cards, armies, _slots, seed);
 
         _aiSeats.Clear();
         foreach (var slot in _slots)
-            if (slot.Id != _human || _dev.Autoplay)
+            if (slot.Id != _localSeat || _dev.Autoplay)
                 _aiSeats[slot.Id] = new GreedyAgent(seed + (ulong)slot.Id.Index + 1);
 
         _turn.ClearSelection();
@@ -446,7 +447,7 @@ public partial class GameController : Node
         _hud.SetMessage("");
         _hud.Card.Visible = false;
         // Keeps the human's last picks, so the draft screen reopens with them.
-        _hud.Start.Draft.Setup(cards, presets, board.StartZones[_slots.First(s => s.Id == _human).StartZone].Count, _humanCards);
+        _hud.Start.Draft.Setup(cards, presets, board.StartZones[_slots.First(s => s.Id == _localSeat).StartZone].Count, _humanCards);
         _hud.Start.Draft.SetMaps(_maps, _map.Id);
         _flow.Show(screen);
         if (_preview)
@@ -458,7 +459,7 @@ public partial class GameController : Node
         GD.Print($"New game on {board.Name}.");
         foreach (var slot in _slots)
         {
-            if (slot.Id == _human && !_dev.Autoplay) continue;
+            if (slot.Id == _localSeat && !_dev.Autoplay) continue;
             string who = _dev.Autoplay ? $"{_naming.PlayerName(slot.Id)}'s army" : "Computer's army";
             string line = $"{who}: {string.Join(", ", armies[slot.ArmyId].CardIds.Select(id => cards[id].Name))}";
             _hud.Log(line);
@@ -509,7 +510,7 @@ public partial class GameController : Node
         foreach (var f in State.Figures.Values.OrderBy(f => f.Id))
         {
             // While drafting, the human must not see (and counter) the computer's army.
-            if (_preview && State.OwnerOf(f) != _human) continue;
+            if (_preview && State.OwnerOf(f) != _localSeat) continue;
             var view = FigureView.Create(f, State.CardOf(f), State.OwnerOf(f).Index);
             view.Position = _board.FigureSpot(f.Hex, f.Tail);
             if (f.Tail is { } tail) view.Align(_board.TopCenter(f.Hex), _board.TopCenter(tail));
@@ -558,35 +559,52 @@ public partial class GameController : Node
         var draft = _markers.Draft is { } d && State.Phase == Phase.AssignOrders
             ? Enumerable.Range(0, d.Slots).Select(k => d[k]?.UnitId).ToList()
             : null;
-        _hud.Roster.Refresh(State, _human, _naming.PlayerName, draft);
+        _hud.Roster.Refresh(State, _localSeat, _naming.PlayerName, draft);
     }
 
     // ---------- the one way state changes ----------
 
-    public void Submit(Command command)
+    /// <summary>A command from the player's UI or a computer seat. Offline it is applied at once.</summary>
+    public void Propose(Command command)
     {
-        // Read before applying: once the activation ends, State.Current is the next unit.
-        string? endingUnit = command is EndActivation && _aiSeats.ContainsKey(command.Player) && State.Current is not null
+        var result = GameRules.Apply(State, command);
+        if (!result.Ok)
+        {
+            OnRejected(command, result.Error ?? "Not allowed.");
+            return;
+        }
+        OnApplied(command, result);
+    }
+
+    /// <summary>A command that was applied: the new state, and its events to play.</summary>
+    private void OnApplied(Command command, ApplyResult result)
+    {
+        // Read before taking the new state: once the activation ends, State.Current is the next unit.
+        string? endingUnit = command is EndActivation && PlaysHere(command.Player) && State.Current is not null
             ? _naming.UnitName(State.Current.UnitId)
             : null;
         _attack.Close();
         _move.ClearMovePreview();
-        var result = GameRules.Apply(State, command);
-        if (!result.Ok)
-        {
-            GD.PrintErr($"Rejected {command}: {result.Error}");
-            _turn.ClearSelection();
-            AfterEvents();
-            // After AfterEvents, so the turn prompt doesn't replace the reason.
-            _hud.SetMessage(result.Error ?? "Not allowed.");
-            return;
-        }
         _hud.SetMessage("");
         State = result.State;
         _turn.ClearSelection();
         if (endingUnit is not null && _player.Interactive) _player.EnqueueBanner($"{endingUnit}'s turn is over");
         _player.Enqueue(result.Events);
     }
+
+    private void OnRejected(Command command, string reason)
+    {
+        GD.PrintErr($"Rejected {command}: {reason}");
+        _attack.Close();
+        _move.ClearMovePreview();
+        _turn.ClearSelection();
+        AfterEvents();
+        // After AfterEvents, so the turn prompt doesn't replace the reason.
+        _hud.SetMessage(reason);
+    }
+
+    /// <summary>Whether the computer on this machine plays <paramref name="seat"/>.</summary>
+    private bool PlaysHere(PlayerId seat) => _aiSeats.ContainsKey(seat);
 
     /// <summary>Called when all events have played: decide who acts next.</summary>
     private void AfterEvents()
@@ -604,12 +622,12 @@ public partial class GameController : Node
             case Phase.AssignOrders:
             {
                 var waiting = State.Players.Select(p => p.Id).Where(p => !State.IsEliminated(p) && !State.Orders.ContainsKey(p)).ToList();
-                var ai = waiting.FirstOrDefault(p => _aiSeats.ContainsKey(p), new PlayerId(-1));
+                var ai = waiting.FirstOrDefault(PlaysHere, new PlayerId(-1));
                 if (ai.Index >= 0) { RunAi(ai); return; }
-                if (waiting.Contains(_human) && !_hud.Orders.Visible) _markers.OpenOrderTray();
+                if (waiting.Contains(_localSeat) && !_hud.Orders.Visible) _markers.OpenOrderTray();
                 return;
             }
-            case Phase.Turns when _aiSeats.ContainsKey(State.ActivePlayer):
+            case Phase.Turns when PlaysHere(State.ActivePlayer):
                 RunAi(State.ActivePlayer);
                 return;
             case Phase.Turns:
@@ -635,7 +653,7 @@ public partial class GameController : Node
             // A decision can arrive while the game is paused: hold it until play resumes.
             if (GetTree().Paused) { GetTree().CreateTimer(0, processAlways: false).Timeout += SubmitWhenReady; return; }
             _aiThinking = false;
-            Submit(decision);
+            Propose(decision);
         }
         GetTree().CreateTimer(Pacing.AiMinThink, processAlways: false).Timeout += () => { minTimeDone = true; SubmitWhenReady(); };
         Task.Run(() => DecideWithoutCollections(agent, view, seat)).ContinueWith(t =>

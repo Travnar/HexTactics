@@ -14,15 +14,16 @@ public sealed class OrderMarkers
 {
     private readonly IReadOnlyDictionary<int, FigureView> _figures;
     private readonly Hud _hud;
-    private readonly PlayerId _human;
+    private readonly Func<PlayerId> _seat;
+    private PlayerId _human => _seat();
     private readonly Func<GameState> _state;
     private readonly Action<Command> _submit;
 
-    public OrderMarkers(IReadOnlyDictionary<int, FigureView> figures, Hud hud, PlayerId human, Func<GameState> state, Action<Command> submit)
+    public OrderMarkers(IReadOnlyDictionary<int, FigureView> figures, Hud hud, Func<PlayerId> human, Func<GameState> state, Action<Command> submit)
     {
         _figures = figures;
         _hud = hud;
-        _human = human;
+        _seat = human;
         _state = state;
         _submit = submit;
     }

@@ -17,7 +17,8 @@ public sealed class MovePreviewController
 {
     private readonly BoardView _board;
     private readonly Hud _hud;
-    private readonly PlayerId _human;
+    private readonly Func<PlayerId> _seat;
+    private PlayerId _human => _seat();
     private readonly Func<GameState> _state;
     private readonly Func<int?> _selected;
     private readonly Func<bool> _canAct;
@@ -39,13 +40,13 @@ public sealed class MovePreviewController
     /// <param name="legal">The human's legal commands (empty when they can't act).</param>
     /// <param name="showSelection">Highlights the selected figure, its moves and its targets.</param>
     /// <param name="pick">The node under a screen position.</param>
-    public MovePreviewController(BoardView board, Hud hud, PlayerId human, Func<GameState> state, Func<int?> selected,
+    public MovePreviewController(BoardView board, Hud hud, Func<PlayerId> human, Func<GameState> state, Func<int?> selected,
         Func<bool> canAct, Func<IReadOnlyList<Command>> legal, Action<int> showSelection, Action<Command> submit,
         Func<int, string> figureName, Func<Vector2, Node?> pick)
     {
         _board = board;
         _hud = hud;
-        _human = human;
+        _seat = human;
         _state = state;
         _selected = selected;
         _canAct = canAct;
