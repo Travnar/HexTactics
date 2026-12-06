@@ -310,7 +310,7 @@ public partial class CardView : Control
         row.AddThemeConstantOverride("separation", 4);
         bar.AddChild(row);
         _name = Text(Card.Name, Mathf.Max(9, _w * (Format == CardSize.Full ? 0.062f : 0.075f)), UiTheme.DisplayBold, UiTheme.Parchment);
-        _name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _name.AutowrapMode = TextServer.AutowrapMode.Word; // never splits a word; a long one ends in "…"
         _name.MaxLinesVisible = 2;
         _name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         _name.SizeFlagsHorizontal = SizeFlags.ExpandFill;

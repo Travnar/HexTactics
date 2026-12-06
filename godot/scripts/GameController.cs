@@ -174,7 +174,8 @@ public partial class GameController : Node
         // Show the board behind the title screen, with the first preset army picked to start the draft from.
         // --autoplay and --start skip the title screen.
         var armies = ArmyLoader.FromJson(DataPaths.Read("armies.json"));
-        if (_dev.StartArmy is { } start && !_dev.Autoplay && StartCards(start, armies) is { } startCards)
+        // With --open=draft, --start picks the draft's army instead of starting a match.
+        if (_dev.StartArmy is { } start && !_dev.Autoplay && _dev.Open is null && StartCards(start, armies) is { } startCards)
         {
             string? failed = NewGame(startCards, Screen.Match);
             if (failed is not null) GD.PrintErr($"--start: {failed}");
@@ -184,7 +185,9 @@ public partial class GameController : Node
             return;
         }
         bool online = _dev.Host is not null || _dev.Join is not null;
-        NewGame(armies.Values.First().CardIds, _dev.Autoplay && !online ? Screen.Match : Screen.Title);
+        var firstArmy = _dev.Open == "draft" && _dev.StartArmy is { } draftArmy && StartCards(draftArmy, armies) is { } listed
+            ? listed : armies.Values.First().CardIds;
+        NewGame(firstArmy, _dev.Autoplay && !online ? Screen.Match : Screen.Title);
         if (online)
         {
             GoOnlineFromDevOptions();
@@ -194,7 +197,11 @@ public partial class GameController : Node
         {
             if (open == "settings") _flow.OpenOverlay(_hud.SettingsPanel);
             else if (open == "howto") _flow.OpenOverlay(_hud.HowToPlay);
-            else if (open == "draft") _flow.Show(Screen.Draft);
+            else if (open == "draft")
+            {
+                _flow.Show(Screen.Draft);
+                if (_dev.DraftQuery is { } query) _hud.Start.Draft.SetQuery(ParseDraftQuery(query));
+            }
             else if (open == "online") _flow.Show(Screen.Online);
             else if (open == "cards") _hud.AddOverlay(CardGallery.Build(CardLoader.FromJson(DataPaths.Read("cards.json"))));
             else if (open == "builder")
@@ -222,6 +229,26 @@ public partial class GameController : Node
             if (_flow.Current == Screen.Draft && _dev.PickMap is { } pick)
                 GetTree().CreateTimer(Pacing.DevPopupDelay).Timeout += () => _hud.Start.Draft.PickMap(pick);
         }
+    }
+
+    /// <summary>--draft-query's "text|chips" as a card query (see <see cref="DevOptions.DraftQuery"/>).</summary>
+    private static CardQuery ParseDraftQuery(string query)
+    {
+        var parts = query.Split('|', 2);
+        var q = new CardQuery { Text = parts[0] };
+        var factions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var kinds = new HashSet<UnitKind>();
+        foreach (var chip in (parts.Length > 1 ? parts[1] : "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (chip == "hero") kinds.Add(UnitKind.Hero);
+            else if (chip == "squad") kinds.Add(UnitKind.Squad);
+            else if (chip == "ranged") q = q with { Ranged = true };
+            else if (chip == "special") q = q with { Special = true };
+            else if (chip == "flying") q = q with { Flying = true };
+            else if (chip.StartsWith("max=") && int.TryParse(chip[4..], out int max)) q = q with { MaxCost = max };
+            else factions.Add(char.ToUpperInvariant(chip[0]) + chip[1..]);
+        }
+        return q with { Factions = factions, Kinds = kinds };
     }
 
     /// <summary>--start's cards: a preset army's, or a comma list of card ids; null (after saying why) if it's neither.</summary>

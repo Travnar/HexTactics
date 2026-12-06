@@ -7,12 +7,15 @@ using Tactics.Rules;
 namespace Tactics.Game.UI;
 
 /// <summary>
-/// Builds the human's army: one row per card with an Add/Remove toggle, the preset armies, the point total and
-/// figure count, and the reason the army isn't legal yet. <b>Start</b> is enabled only for a legal army and raises
-/// <see cref="StartRequested"/> with the chosen card ids, in card-list order. The rules (<see cref="Draft"/>) decide legality.
-/// Above the army, a dropdown picks the map (<see cref="SetMaps"/>); maps that can't be played are greyed out, and
-/// each one's file and reason is listed under it. Picking one raises <see cref="MapPicked"/>, and GameController calls <see cref="Setup"/> again
-/// with that map's start zone size.
+/// Builds the human's army by browsing unit cards. A bar on top searches and filters the cards (<see cref="CardSearch"/>),
+/// which lie in one row that scrolls left and right; clicking a card adds it (a unique card already taken is taken back
+/// out; a common card adds another copy). Your army lies along the bottom as smaller cards with a ✕ each, beside the
+/// point total, figure count, the reason the army isn't legal yet, the preset armies, Clear and <b>Start</b>. Start is
+/// enabled only for a legal army and raises <see cref="StartRequested"/> with the chosen card ids in card-list order, the
+/// order figures deploy in. The rules (<see cref="Draft"/>) decide legality. Under the bar, a dropdown picks the map
+/// (<see cref="SetMaps"/>); maps that can't be played are greyed out, and each one's file and reason is listed under it.
+/// Picking one raises <see cref="MapPicked"/>, and GameController calls <see cref="Setup"/> again with that map's start
+/// zone size.
 /// </summary>
 public partial class DraftPanel : VBoxContainer
 {
@@ -20,16 +23,36 @@ public partial class DraftPanel : VBoxContainer
     /// <summary>Raised with a map id when the player picks a playable map other than the current one.</summary>
     public event Action<string>? MapPicked;
 
-    private static readonly Color RowColor = new(0.12f, 0.10f, 0.085f, 0.92f);       // worn leather
-    private static readonly Color PickedRowColor = new(0.27f, 0.17f, 0.08f, 0.95f);  // warm bronze: in your army
+    /// <summary>The cost limits the "Up to" chip cycles through; null is no limit.</summary>
+    private static readonly int?[] CostSteps = [null, 60, 80, 100, 150];
+    private const int CardGap = 14;
+    /// <summary>The draft row's cards are as wide as its height allows, within these limits.</summary>
+    private const float MinCardWidth = 130, ArmyCardWidth = 104;
+    private float _cardWidth = CardView.FullWidth;
 
     private IReadOnlyDictionary<string, UnitCard> _cards = new Dictionary<string, UnitCard>();
     private int _zoneSize;
     // How many of each card are picked: a unique card 0 or 1, a common card any number.
     private readonly Dictionary<string, int> _picked = new();
-    private readonly Dictionary<string, (StyleBoxFlat Style, Button Toggle, Button? Minus, Label? Count)> _rows = new();
+    private readonly Dictionary<string, CardView> _shown = new();
 
-    private VBoxContainer _list = null!;
+    // The query, and the bar's controls that show it.
+    private string _text = "";
+    private readonly HashSet<string> _factions = new();
+    private readonly HashSet<UnitKind> _kinds = new();
+    private bool _ranged, _special, _flying;
+    private int _costStep;
+    private CardSort _sort = CardSort.Cost;
+    private LineEdit _search = null!;
+    private HBoxContainer _factionChips = null!;
+    private Button _all = null!, _heroes = null!, _squads = null!, _rangedChip = null!, _specialChip = null!, _flyingChip = null!, _cost = null!;
+    private OptionButton _sortPicker = null!;
+    private Label _count = null!;
+
+    private ScrollContainer _rowScroll = null!;
+    private HBoxContainer _row = null!;
+    private VBoxContainer _empty = null!;
+    private HBoxContainer _hand = null!;
     private HBoxContainer _presets = null!;
     private Label _totals = null!;
     private Label _reason = null!;
@@ -42,8 +65,6 @@ public partial class DraftPanel : VBoxContainer
     private Label _mapError = null!;
     /// <summary>The most broken maps listed by name under the map row; the rest are counted in a "+N more" line.</summary>
     private const int MaxBrokenLines = 4;
-    /// <summary>How tall the scrolling card list is, in pixels: about five cards.</summary>
-    private const int CardListHeight = 440;
     private static readonly Color HintColor = new(0.75f, 0.75f, 0.78f);
     private static readonly Color ProblemColor = UiTheme.Problem;
     private readonly List<string> _mapIds = new();
@@ -54,7 +75,11 @@ public partial class DraftPanel : VBoxContainer
     public override void _Ready()
     {
         AddThemeConstantOverride("separation", 8);
+        SizeFlagsVertical = SizeFlags.ExpandFill;
+        var bar = Bar();
+        AddChild(bar);
 
+        // The map picker sits at the end of the bar, so it shares the bar's second line on a narrow screen.
         var mapRow = _mapRow = new HBoxContainer();
         mapRow.AddThemeConstantOverride("separation", 12);
         var mapLabel = Ui.Label("Map:", 15);
@@ -73,11 +98,11 @@ public partial class DraftPanel : VBoxContainer
         };
         mapRow.AddChild(_maps);
         _mapHint = Ui.Label("", 13);
-        _mapHint.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _mapHint.AutowrapMode = TextServer.AutowrapMode.Off;
         _mapHint.VerticalAlignment = VerticalAlignment.Center;
         _mapHint.AddThemeColorOverride("font_color", HintColor);
         mapRow.AddChild(_mapHint);
-        AddChild(mapRow);
+        bar.AddChild(mapRow);
         _brokenList = new VBoxContainer { Visible = false };
         _brokenList.AddThemeConstantOverride("separation", 0);
         AddChild(_brokenList);
@@ -86,31 +111,8 @@ public partial class DraftPanel : VBoxContainer
         _mapError.Visible = false;
         AddChild(_mapError);
 
-        _presets = new HBoxContainer();
-        _presets.AddThemeConstantOverride("separation", 12);
-        AddChild(_presets);
-
-        // The card list scrolls, so the totals and Start button stay on screen however many cards there are.
-        _list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _list.AddThemeConstantOverride("separation", 4);
-        var scroll = new ScrollContainer
-        {
-            CustomMinimumSize = new Vector2(0, CardListHeight),
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
-        };
-        scroll.AddChild(_list);
-        AddChild(scroll);
-
-        _totals = Ui.Label("", 18);
-        AddChild(_totals);
-        _reason = Ui.Label("", 15);
-        _reason.AddThemeColorOverride("font_color", new Color(1f, 0.55f, 0.45f));
-        AddChild(_reason);
-
-        _start = Ui.Button("Start", () => StartRequested?.Invoke(Picked()));
-        _start.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
-        _start.Disabled = true; // until Setup shows a legal army
-        AddChild(_start);
+        AddChild(CardRow());
+        AddChild(ArmyBand());
     }
 
     /// <summary>
@@ -132,26 +134,51 @@ public partial class DraftPanel : VBoxContainer
     /// </summary>
     public void Setup(IReadOnlyDictionary<string, UnitCard> cards, IReadOnlyDictionary<string, Army> armies, int zoneSize, IReadOnlyList<string> initial)
     {
+        bool newCards = !ReferenceEquals(cards, _cards);
         _cards = cards;
         _zoneSize = zoneSize;
         foreach (var gone in _picked.Keys.Where(id => !cards.ContainsKey(id)).ToList()) _picked.Remove(gone);
-        if (_picked.Count == 0) Load(initial);
+        if (_picked.Values.All(n => n == 0)) Load(initial);
 
-        foreach (var child in _presets.GetChildren()) child.QueueFree();
-        var label = Ui.Label("Presets:", 15);
-        label.AutowrapMode = TextServer.AutowrapMode.Off;
-        _presets.AddChild(label);
+        foreach (var child in _presets.GetChildren()) { _presets.RemoveChild(child); child.QueueFree(); }
         foreach (var army in armies.Values)
         {
             var ids = army.CardIds;
-            _presets.AddChild(Ui.Button(army.Name, () => { Load(ids); Refresh(); }));
+            var preset = Ui.Button($"Preset: {army.Name}", () => { Load(ids); RefreshArmy(); });
+            preset.CustomMinimumSize = new Vector2(0, 36);
+            _presets.AddChild(preset);
         }
+        var clear = Ui.Button("Clear", () => { _picked.Clear(); RefreshArmy(); });
+        clear.CustomMinimumSize = new Vector2(0, 36);
+        _presets.AddChild(clear);
 
-        foreach (var child in _list.GetChildren()) child.QueueFree();
-        _rows.Clear();
-        foreach (var card in cards.Values) _list.AddChild(Row(card));
-        Refresh();
+        if (newCards) BuildFactionChips();
+        RefreshCards();
     }
+
+    /// <summary>Sets the search and filters as a player would (for --draft-query screenshots).</summary>
+    public void SetQuery(CardQuery q)
+    {
+        _text = q.Text;
+        _search.Text = q.Text;
+        _factions.Clear();
+        _factions.UnionWith(q.Factions);
+        _kinds.Clear();
+        _kinds.UnionWith(q.Kinds);
+        _ranged = q.Ranged;
+        _special = q.Special;
+        _flying = q.Flying;
+        _costStep = Math.Max(0, Array.IndexOf(CostSteps, q.MaxCost));
+        _sort = q.Sort;
+        _sortPicker.Select((int)q.Sort);
+        RefreshCards();
+    }
+
+    private CardQuery Query() => new()
+    {
+        Text = _text, Factions = new HashSet<string>(_factions), Kinds = new HashSet<UnitKind>(_kinds),
+        Ranged = _ranged, Special = _special, Flying = _flying, MaxCost = CostSteps[_costStep], Sort = _sort,
+    };
 
     /// <summary>
     /// Fills the map dropdown: playable maps by name, broken ones greyed out as "Name (can't be played)" (a broken
@@ -229,55 +256,169 @@ public partial class DraftPanel : VBoxContainer
         _maps.EmitSignal(OptionButton.SignalName.ItemSelected, (long)index);
     }
 
-    private Control Row(UnitCard card)
+    private HFlowContainer Bar()
     {
-        var text = Ui.Rich(14);
-        text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        text.MouseFilter = MouseFilterEnum.Ignore;
-        var color = Ui.Hex(VisualCatalog.FactionColor(card.Faction));
-        string kind = card.FigureCount > 1 ? $"{card.Kind} of {card.FigureCount}" : card.Kind.ToString();
-        text.Text =
-            $"[b][color=#{color}]{card.Name}[/color][/b]  [i]{card.Faction} {kind}[/i]  ·  [b]{card.Points} points[/b]  {UnitCardPanel.TypeLine(card)}\n" +
-            $"Life {card.Life} · Move {card.Move} · Range {card.Range} · Attack {card.Attack} · Defense {card.Defense}\n" +
-            UnitCardPanel.AbilityLines(card);
+        // Wraps onto a second line on a narrow screen.
+        var bar = new HFlowContainer();
+        bar.AddThemeConstantOverride("h_separation", 8);
+        bar.AddThemeConstantOverride("v_separation", 6);
+        _search = new LineEdit { PlaceholderText = "Search name, ability, kin…", CustomMinimumSize = new Vector2(260, 0), ClearButtonEnabled = true };
+        _search.TextChanged += t => { _text = t; RefreshCards(); };
+        bar.AddChild(_search);
+        _all = Chip(bar, "All", () => { _factions.Clear(); RefreshCards(); });
+        _factionChips = new HBoxContainer();
+        _factionChips.AddThemeConstantOverride("separation", 8);
+        bar.AddChild(_factionChips);
+        bar.AddChild(new VSeparator());
+        _heroes = Chip(bar, "Heroes", () => { Toggle(_kinds, UnitKind.Hero); RefreshCards(); });
+        _squads = Chip(bar, "Squads", () => { Toggle(_kinds, UnitKind.Squad); RefreshCards(); });
+        bar.AddChild(new VSeparator());
+        _rangedChip = Chip(bar, "Ranged", () => { _ranged = !_ranged; RefreshCards(); });
+        _specialChip = Chip(bar, "Special attack", () => { _special = !_special; RefreshCards(); });
+        _flyingChip = Chip(bar, "Flying", () => { _flying = !_flying; RefreshCards(); });
+        bar.AddChild(new VSeparator());
+        _cost = Chip(bar, "Any cost", () => { _costStep = (_costStep + 1) % CostSteps.Length; RefreshCards(); });
+        var sortLabel = Ui.Label("Sort:", 14);
+        sortLabel.AutowrapMode = TextServer.AutowrapMode.Off;
+        sortLabel.VerticalAlignment = VerticalAlignment.Center;
+        bar.AddChild(sortLabel);
+        _sortPicker = new OptionButton();
+        foreach (var name in new[] { "Cost", "Name", "Faction", "Life" }) _sortPicker.AddItem(name);
+        _sortPicker.ItemSelected += i => { _sort = (CardSort)(int)i; RefreshCards(); };
+        bar.AddChild(_sortPicker);
+        _count = Ui.Label("", 14);
+        _count.AutowrapMode = TextServer.AutowrapMode.Off;
+        _count.VerticalAlignment = VerticalAlignment.Center;
+        _count.AddThemeColorOverride("font_color", HintColor);
+        bar.AddChild(_count);
+        return bar;
+    }
 
-        var id = card.Id;
+    private void BuildFactionChips()
+    {
+        foreach (var child in _factionChips.GetChildren()) { _factionChips.RemoveChild(child); child.QueueFree(); }
+        foreach (var faction in _cards.Values.Select(c => c.Faction).Distinct().Order(StringComparer.OrdinalIgnoreCase))
+        {
+            var chip = Chip(_factionChips, faction, () => { Toggle(_factions, faction); RefreshCards(); });
+            chip.SetMeta("faction", faction);
+        }
+    }
+
+    private static Button Chip(Container parent, string text, Action onPressed)
+    {
+        var chip = Ui.Button(text, onPressed);
+        chip.CustomMinimumSize = new Vector2(0, 32);
+        chip.AddThemeFontSizeOverride("font_size", 14);
+        parent.AddChild(chip);
+        return chip;
+    }
+
+    private static void Toggle<T>(HashSet<T> set, T value)
+    {
+        if (!set.Remove(value)) set.Add(value);
+    }
+
+    private Control CardRow()
+    {
+        var line = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        line.AddThemeConstantOverride("separation", 6);
+        line.AddChild(Arrow("‹", -1));
+        _rowScroll = new ScrollContainer
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill,
+            // Not Disabled: that would make the row at least as tall as its cards, so it could never shrink them to fit.
+            VerticalScrollMode = ScrollContainer.ScrollMode.ShowNever,
+        };
+        _rowScroll.Resized += FitCards;
+        // The wheel scrolls the row sideways.
+        _rowScroll.GuiInput += e =>
+        {
+            if (e is not InputEventMouseButton { Pressed: true } b || b.ButtonIndex is not (MouseButton.WheelUp or MouseButton.WheelDown)) return;
+            _rowScroll.ScrollHorizontal += (b.ButtonIndex == MouseButton.WheelDown ? 1 : -1) * (int)(_cardWidth / 2);
+            _rowScroll.ScrollVertical = 0;
+            _rowScroll.AcceptEvent();
+        };
+        var pad = new MarginContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        pad.AddThemeConstantOverride("margin_top", 22); // room for the "In army" tags
+        pad.AddThemeConstantOverride("margin_left", 6);
+        _row = new HBoxContainer();
+        _row.AddThemeConstantOverride("separation", CardGap);
+        pad.AddChild(_row);
+        _rowScroll.AddChild(pad);
+        line.AddChild(_rowScroll);
+        line.AddChild(Arrow("›", 1));
+
+        _empty = new VBoxContainer { Visible = false, Alignment = BoxContainer.AlignmentMode.Center };
+        var none = Ui.Label("No cards match.", 18);
+        none.HorizontalAlignment = HorizontalAlignment.Center;
+        _empty.AddChild(none);
+        var clear = Ui.Button("Clear filters", () => SetQuery(new CardQuery { Sort = _sort }));
+        clear.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+        _empty.AddChild(clear);
+        _row.AddChild(_empty);
+        return line;
+    }
+
+    private Button Arrow(string text, int direction)
+    {
+        var b = Ui.Button(text, () =>
+            _rowScroll.ScrollHorizontal += direction * (int)(_cardWidth + CardGap));
+        b.CustomMinimumSize = new Vector2(36, 80);
+        b.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        b.AddThemeFontSizeOverride("font_size", 28);
+        return b;
+    }
+
+    private Control ArmyBand()
+    {
+        var band = new VBoxContainer();
+        band.AddThemeConstantOverride("separation", 6);
+        band.AddChild(new HSeparator());
+        var heading = new HBoxContainer();
+        heading.AddThemeConstantOverride("separation", 18);
+        var title = Ui.Label("Your army", 20);
+        title.AutowrapMode = TextServer.AutowrapMode.Off;
+        UiTheme.StyleHeading(title, 20);
+        heading.AddChild(title);
+        _totals = Ui.Label("", 16);
+        _totals.AutowrapMode = TextServer.AutowrapMode.Off;
+        _totals.VerticalAlignment = VerticalAlignment.Center;
+        heading.AddChild(_totals);
+        _reason = Ui.Label("", 15);
+        _reason.AutowrapMode = TextServer.AutowrapMode.Off;
+        _reason.VerticalAlignment = VerticalAlignment.Center;
+        _reason.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _reason.ClipText = true;
+        _reason.AddThemeColorOverride("font_color", ProblemColor);
+        heading.AddChild(_reason);
+        _presets = new HBoxContainer();
+        _presets.AddThemeConstantOverride("separation", 8);
+        heading.AddChild(_presets);
+        band.AddChild(heading);
+
         var line = new HBoxContainer();
         line.AddThemeConstantOverride("separation", 12);
-        line.AddChild(text);
-        Button toggle;
-        Button? minus = null;
-        Label? count = null;
-        if (card.Unique)
+        var handScroll = new ScrollContainer
         {
-            // A unique card is in the army or not.
-            toggle = Ui.Button("Add", () => { _picked[id] = _picked.GetValueOrDefault(id) > 0 ? 0 : 1; Refresh(); });
-            toggle.CustomMinimumSize = new Vector2(100, 36);
-        }
-        else
-        {
-            // A common card can be taken again: - count +.
-            minus = Ui.Button("-", () => { _picked[id] = Math.Max(0, _picked.GetValueOrDefault(id) - 1); Refresh(); });
-            minus.CustomMinimumSize = new Vector2(36, 36);
-            minus.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-            count = Ui.Label("0", 16);
-            count.CustomMinimumSize = new Vector2(24, 0);
-            count.HorizontalAlignment = HorizontalAlignment.Center;
-            count.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-            toggle = Ui.Button("+", () => { _picked[id] = _picked.GetValueOrDefault(id) + 1; Refresh(); });
-            toggle.CustomMinimumSize = new Vector2(36, 36);
-            line.AddChild(minus);
-            line.AddChild(count);
-        }
-        toggle.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        line.AddChild(toggle);
-
-        var row = Ui.Panel(line, RowColor);
-        var style = (StyleBoxFlat)row.GetThemeStylebox("panel");
-        style.ContentMarginTop = 6;
-        style.ContentMarginBottom = 6;
-        _rows[id] = (style, toggle, minus, count);
-        return row;
+            SizeFlagsHorizontal = SizeFlags.ExpandFill, VerticalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            CustomMinimumSize = new Vector2(0, ArmyCardWidth * CardView.Aspect + 24),
+        };
+        var pad = new MarginContainer();
+        pad.AddThemeConstantOverride("margin_top", 10);
+        pad.AddThemeConstantOverride("margin_right", 10);
+        _hand = new HBoxContainer();
+        _hand.AddThemeConstantOverride("separation", 14);
+        pad.AddChild(_hand);
+        handScroll.AddChild(pad);
+        line.AddChild(handScroll);
+        _start = Ui.Button("Start", () => StartRequested?.Invoke(Picked()));
+        _start.CustomMinimumSize = new Vector2(160, 52);
+        _start.AddThemeFontSizeOverride("font_size", 22);
+        _start.SizeFlagsVertical = SizeFlags.ShrinkEnd;
+        _start.Disabled = true; // until Setup shows a legal army
+        line.AddChild(_start);
+        band.AddChild(line);
+        return band;
     }
 
     private void Load(IReadOnlyList<string> ids)
@@ -291,24 +432,92 @@ public partial class DraftPanel : VBoxContainer
     /// <summary>The picked card ids in card-list order, which is also the order figures deploy in.</summary>
     private List<string> Picked() => _cards.Keys.SelectMany(id => Enumerable.Repeat(id, _picked.GetValueOrDefault(id))).ToList();
 
-    private void Refresh()
+    private void OnCardClicked(UnitCard card)
     {
-        foreach (var (id, (style, toggle, minus, count)) in _rows)
+        int n = _picked.GetValueOrDefault(card.Id);
+        if (card.Unique && n > 0) _picked[card.Id] = 0;
+        else if (WhyNotAdd(card) is null) _picked[card.Id] = n + 1;
+        else return;
+        SoundBank.Play(Sfx.Click);
+        RefreshArmy();
+    }
+
+    /// <summary>Why <paramref name="card"/> can't join the army now (over the budget, or the start zone is full), or null.</summary>
+    private string? WhyNotAdd(UnitCard card)
+    {
+        if (card.Unique && _picked.GetValueOrDefault(card.Id) > 0) return null;
+        var ids = Picked().Append(card.Id).ToList();
+        bool over = Draft.Cost(_cards, ids) > Constants.ArmyPointBudget || Draft.Figures(_cards, ids) > _zoneSize;
+        return over ? Draft.Validate(_cards, ids, Constants.ArmyPointBudget, _zoneSize) ?? "It doesn't fit." : null;
+    }
+
+    /// <summary>Rebuilds the card row from the query, then the army.</summary>
+    private void RefreshCards()
+    {
+        if (_row is null) return;
+        foreach (var view in _shown.Values) { _row.RemoveChild(view); view.QueueFree(); }
+        _shown.Clear();
+        var found = CardSearch.Find(_cards, Query());
+        foreach (var card in found)
         {
-            int n = _picked.GetValueOrDefault(id);
-            style.BgColor = n > 0 ? PickedRowColor : RowColor;
-            if (count is null) toggle.Text = n > 0 ? "Remove" : "Add";
-            else
-            {
-                count.Text = n.ToString();
-                minus!.Disabled = n == 0;
-            }
+            var view = new CardView(card, CardSize.Full, _cardWidth) { MouseDefaultCursorShape = CursorShape.PointingHand };
+            view.Clicked += () => OnCardClicked(card);
+            _row.AddChild(view);
+            _shown[card.Id] = view;
+        }
+        _empty.Visible = found.Count == 0;
+        _count.Text = found.Count == _cards.Count ? $"· {_cards.Count} cards" : $"· {found.Count} of {_cards.Count} cards";
+        _all.Modulate = _factions.Count == 0 ? VisualCatalog.MarkerColor : Colors.White;
+        foreach (var chip in _factionChips.GetChildren().OfType<Button>())
+            chip.Modulate = _factions.Contains((string)chip.GetMeta("faction")) ? VisualCatalog.MarkerColor : Colors.White;
+        Lit(_heroes, _kinds.Contains(UnitKind.Hero));
+        Lit(_squads, _kinds.Contains(UnitKind.Squad));
+        Lit(_rangedChip, _ranged);
+        Lit(_specialChip, _special);
+        Lit(_flyingChip, _flying);
+        _cost.Text = CostSteps[_costStep] is int max ? $"Up to {max} pts" : "Any cost";
+        Lit(_cost, _costStep > 0);
+        if (_search.Text != _text) _search.Text = _text;
+        RefreshArmy();
+    }
+
+    /// <summary>Sizes the row's cards to the height the row has (room for the tags and scroll bar), rebuilding them if it changed.</summary>
+    private void FitCards()
+    {
+        float w = Mathf.Clamp((_rowScroll.Size.Y - 50) / CardView.Aspect, MinCardWidth, CardView.FullWidth);
+        if (Mathf.Abs(w - _cardWidth) < 6) return;
+        _cardWidth = w;
+        Callable.From(RefreshCards).CallDeferred(); // not while the container is sorting
+    }
+
+    private static void Lit(Button chip, bool on) => chip.Modulate = on ? VisualCatalog.MarkerColor : Colors.White;
+
+    /// <summary>The army band, and each shown card's picked and dimmed state.</summary>
+    private void RefreshArmy()
+    {
+        foreach (var (id, view) in _shown)
+        {
+            view.SetPicked(_picked.GetValueOrDefault(id));
+            view.SetDimmed(WhyNotAdd(view.Card));
+        }
+        foreach (var child in _hand.GetChildren()) { _hand.RemoveChild(child); child.QueueFree(); }
+        foreach (var id in Picked())
+        {
+            var card = _cards[id];
+            var holder = new Control { CustomMinimumSize = new Vector2(ArmyCardWidth, ArmyCardWidth * CardView.Aspect) };
+            holder.AddChild(new CardView(card, CardSize.Compact, ArmyCardWidth) { HoverPreview = true });
+            var remove = Ui.Button("✕", () => { _picked[id] = Math.Max(0, _picked.GetValueOrDefault(id) - 1); RefreshArmy(); });
+            remove.CustomMinimumSize = new Vector2(26, 26);
+            remove.TooltipText = card.Unique ? $"Take {card.Name} out" : $"Take one {card.Name} out";
+            remove.Position = new Vector2(ArmyCardWidth - 16, -10);
+            holder.AddChild(remove);
+            _hand.AddChild(holder);
         }
         var ids = Picked();
-        _totals.Text = $"Points {Draft.Cost(_cards, ids)} / {Constants.ArmyPointBudget} · {Draft.Figures(_cards, ids)} figures";
+        _totals.Text = $"{Draft.Cost(_cards, ids)} / {Constants.ArmyPointBudget} points · {Draft.Figures(_cards, ids)} of {_zoneSize} figures";
         var reason = Draft.Validate(_cards, ids, Constants.ArmyPointBudget, _zoneSize);
         _reason.Text = reason ?? "";
-        _reason.Visible = reason is not null;
+        _reason.TooltipText = reason ?? "";
         _start.Disabled = reason is not null;
     }
 }

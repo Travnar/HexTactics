@@ -40,6 +40,11 @@ public sealed record DevOptions
 {
     public bool Autoplay { get; init; }
     public string? StartArmy { get; init; }
+    /// <summary>
+    /// --draft-query=text|chips: with --open=draft, types the text in the draft's search box and turns on the chips, a comma
+    /// list of ironbound, unfettered (any faction name), hero, squad, ranged, special, flying and max=N.
+    /// </summary>
+    public string? DraftQuery { get; init; }
     /// <summary>A game speed that overrides the saved setting for this run (Settings.OverrideSpeed, which scales Pacing), or null.</summary>
     public double? Speed { get; init; }
     public string? ScreenshotPath { get; init; }
@@ -110,6 +115,7 @@ public sealed record DevOptions
                 else Godot.GD.PrintErr($"Unknown --screenshot-event '{name}', ignored. Choose one of: {string.Join(", ", EventNames.Order())}.");
             }
             else if (arg.StartsWith("--open=")) options = options with { Open = arg["--open=".Length..] };
+            else if (arg.StartsWith("--draft-query=")) options = options with { DraftQuery = arg["--draft-query=".Length..] };
             else if (arg.StartsWith("--pause-at-frame=")) options = options with { PauseAtFrame = int.Parse(arg["--pause-at-frame=".Length..]) };
             else if (arg.StartsWith("--start-at-frame=")) options = options with { StartAtFrame = int.Parse(arg["--start-at-frame=".Length..]) };
             else if (arg.StartsWith("--camera-focus="))

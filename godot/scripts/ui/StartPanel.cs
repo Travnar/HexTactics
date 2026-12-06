@@ -16,6 +16,9 @@ public partial class StartPanel : Control
 
     private static readonly string OfflineIntro = $"You against the computer. Pick a map and draft an army of up to {Constants.ArmyPointBudget} points.";
     private Label _intro = null!;
+    private Label _hint = null!;
+    /// <summary>Screens at least this tall show the intro and camera-help lines.</summary>
+    private const float TallEnough = 820;
 
     /// <summary>Drafting for an online lobby on <paramref name="mapName"/>, or (null) for a match against the computer.</summary>
     public void SetLobbyMode(string? mapName)
@@ -25,28 +28,38 @@ public partial class StartPanel : Control
         Draft.SetLobbyMode(mapName is not null);
     }
 
+    private void FitHelp() => _intro.Visible = _hint.Visible = GetViewportRect().Size.Y >= TallEnough;
+
     public override void _Ready()
     {
-        var box = new VBoxContainer { CustomMinimumSize = new Vector2(760, 0) };
+        var box = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         box.AddThemeConstantOverride("separation", 6);
-        box.AddChild(Ui.Heading("Draft your army"));
+        // The heading, with Back at the right (balanced by an empty box of the same width at the left).
+        var top = new HBoxContainer();
+        var back = Ui.Button("Back", () => BackPressed?.Invoke());
+        top.AddChild(new Control { CustomMinimumSize = back.CustomMinimumSize });
+        var heading = Ui.Heading("Draft your army");
+        heading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        top.AddChild(heading);
+        back.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        top.AddChild(back);
+        box.AddChild(top);
         _intro = Ui.Label(OfflineIntro, 15);
         box.AddChild(_intro);
+        _hint = Ui.Label("In a match, right-drag orbits the camera, middle-drag or WASD pans and the wheel zooms.", 13);
+        box.AddChild(_hint);
         Draft = new DraftPanel();
         Draft.StartRequested += ids => StartRequested?.Invoke(ids);
         box.AddChild(Draft);
-        var footer = new HBoxContainer();
-        var hint = Ui.Label("In a match, right-drag orbits the camera, middle-drag or WASD pans and the wheel zooms.", 13);
-        hint.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        hint.VerticalAlignment = VerticalAlignment.Center;
-        footer.AddChild(hint);
-        footer.AddChild(Ui.Button("Back", () => BackPressed?.Invoke()));
-        box.AddChild(footer);
-        // Centered on whatever size the screen is; the panel is tall, so it isn't placed by a fixed offset.
+        // On a short screen the two lines of help give their room to the cards.
+        Resized += FitHelp;
+        Callable.From(FitHelp).CallDeferred();
+        // Fills the screen, 24 pixels in from each edge, so the card row has room.
         MouseFilter = MouseFilterEnum.Ignore;
-        var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
-        center.SetAnchorsPreset(LayoutPreset.FullRect);
-        center.AddChild(Ui.Panel(box));
-        AddChild(center);
+        var margin = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
+        foreach (var side in new[] { "left", "top", "right", "bottom" }) margin.AddThemeConstantOverride("margin_" + side, 24);
+        margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        margin.AddChild(Ui.Panel(box));
+        AddChild(margin);
     }
 }
