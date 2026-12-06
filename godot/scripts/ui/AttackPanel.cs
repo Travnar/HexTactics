@@ -81,6 +81,7 @@ public partial class AttackPanel : Control
     {
         ModifierKind.Base => $"{stat} {m.Dice}",
         ModifierKind.HigherGround => $"Higher ground {Signed(m.Dice)}",
+        ModifierKind.Behind => $"From behind {Signed(m.Dice)}",
         ModifierKind.Ability => $"{m.AbilityName} {Signed(m.Dice)}",
         ModifierKind.Terrain => $"On ice {Signed(m.Dice)}",
         ModifierKind.Shrine => $"{VisualCatalog.ShrineName(m.Shrine)} {Signed(m.Dice)}",

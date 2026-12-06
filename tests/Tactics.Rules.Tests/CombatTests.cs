@@ -70,7 +70,7 @@ public class CombatTests
     [Fact]
     public void HigherAttacker_GetsPlusOneAttack()
     {
-        var s = Game((c, r) => c == 4 && r == 5 ? 1 : 0).Only(1, 6).Place(1, 4, 5).Place(6, 5, 5);
+        var s = Game((c, r) => c == 4 && r == 5 ? 1 : 0).Only(1, 6).Place(1, 4, 5).Place(6, 5, 5).FaceToward(1, H(5, 5)).FaceToward(6, H(4, 5));
         Assert.Equal(3 + 1, Combat.AttackDice(s, s.Figures[1], s.Figures[6]));
         Assert.Equal(2, Combat.DefenseDice(s, s.Figures[1], s.Figures[6]));
     }

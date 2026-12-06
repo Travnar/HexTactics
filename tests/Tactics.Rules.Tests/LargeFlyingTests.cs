@@ -70,7 +70,7 @@ public class LargeFlyingTests
         Assert.DoesNotContain(H(7, 5), reach.Keys);
         Assert.All(reach, kv =>
         {
-            var tail = Movement.TailAfter(s.Figures[1], kv.Value)!.Value;
+            var tail = Movement.TailAfter(s, s.Figures[1], kv.Value)!.Value;
             Assert.Equal(Feature.None, s.Board.Tiles[tail].Feature);
             Assert.True(s.FigureAt(tail) is null || s.FigureAt(tail)!.Id == 1);
             Assert.Equal(s.HeightAt(kv.Key), s.HeightAt(tail));
@@ -102,7 +102,24 @@ public class LargeFlyingTests
         var s = Ready().Place(6, 4, 5);
         var preview = Movement.Preview(s, 1, H(4, 6), useLeap: false);
         Assert.NotNull(preview);
-        Assert.Contains(Movement.TailAfter(s.Figures[1], preview!.Path)!.Value, H(4, 5).Neighbors());
+        Assert.Contains(Movement.TailAfter(s, s.Figures[1], preview!.Path)!.Value, H(4, 5).Neighbors());
         Assert.Empty(preview.Strikers);
+    }
+
+    [Fact]
+    public void LandingWithAChosenFacing_DrawsNoPivotStrike()
+    {
+        // It flies to (9,4) facing back west, so its tail lands on (10,4), not on (8,4) where the flight's tail would be.
+        // Kesh beside (8,4) would strike a walker as it pivoted away from him; a flier only answers to where it took off.
+        var s = Ready().Place(6, 7, 4);
+        int west = Enumerable.Range(0, 6).Single(i => Movement.TailFor(H(9, 4), i) == H(10, 4));
+        var preview = Movement.Preview(s, 1, H(9, 4), useLeap: false, west);
+        Assert.NotNull(preview);
+        Assert.Equal(H(8, 4), preview!.Path[^2]);
+        Assert.Empty(preview.Strikers);
+        var events = Do(ref s, new MoveFigure(P(0), 1, H(9, 4), false, Facing: west));
+        Assert.Empty(events.OfType<DisengageStruck>());
+        Assert.Equal(H(10, 4), s.Figures[1].Tail);
+        Assert.Equal(west, s.Figures[1].Facing);
     }
 }

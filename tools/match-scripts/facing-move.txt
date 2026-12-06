@@ -1,0 +1,16 @@
+# Facing on landing: a hero lands facing west (3) by its arrow; then Old Tether lands facing north-east (1), its tail swinging behind it.
+# Run: <godot> --audio-driver Dummy --position -10000,-10000 --path godot -- --start=old_tether,gaol_sentinels,warden_halveth --speed=4 --map=ridge --match-script=../tools/match-scripts/facing-move.txt
+approach 0:warden_halveth
+select 0:warden_halveth
+click farmove
+face 3
+wait 120
+expectfacing 0:warden_halveth 3
+end
+approach 0:old_tether
+select 0:old_tether
+click farmove
+face 1
+wait 160
+expectfacing 0:old_tether 1
+quit

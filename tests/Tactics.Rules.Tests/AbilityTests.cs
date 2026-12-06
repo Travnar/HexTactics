@@ -41,7 +41,8 @@ public class AbilityTests
     [Fact]
     public void Volley_SecondAttackOnSameTarget_GetsBonus()
     {
-        var s = ActiveTurn(Game(), P(1), "warden_halveth", "ashmark_skirmishers").Only(1, 8, 9).Place(1, 5, 5).Place(8, 8, 5).Place(9, 8, 6);
+        var s = ActiveTurn(Game(), P(1), "warden_halveth", "ashmark_skirmishers").Only(1, 8, 9).Place(1, 5, 5).Place(8, 8, 5).Place(9, 8, 6)
+            .FaceToward(8, H(5, 5)).FaceToward(9, H(5, 5)).FaceToward(1, H(8, 5));
         Assert.Equal(2, Combat.AttackDice(s, s.Figures[9], s.Figures[1]));
         Do(ref s, new AttackFigure(P(1), 8, 1));
         if (!s.Figures.ContainsKey(1)) return; // killed outright: nothing to check
@@ -51,7 +52,8 @@ public class AbilityTests
     [Fact]
     public void Volley_DifferentTarget_NoBonus()
     {
-        var s = ActiveTurn(Game(), P(1), "warden_halveth", "ashmark_skirmishers").Only(1, 2, 8, 9).Place(1, 5, 5).Place(2, 5, 7).Place(8, 8, 5).Place(9, 8, 6);
+        var s = ActiveTurn(Game(), P(1), "warden_halveth", "ashmark_skirmishers").Only(1, 2, 8, 9).Place(1, 5, 5).Place(2, 5, 7).Place(8, 8, 5).Place(9, 8, 6)
+            .FaceToward(8, H(5, 5)).FaceToward(9, H(5, 7)).FaceToward(1, H(8, 5)).FaceToward(2, H(8, 6));
         Do(ref s, new AttackFigure(P(1), 8, 1));
         Assert.Equal(2, Combat.AttackDice(s, s.Figures[9], s.Figures[2]));
     }

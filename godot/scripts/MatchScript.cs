@@ -22,6 +22,10 @@ namespace Tactics.Game;
 /// friend), or off (a hex on the board that isn't lit). The camera centers on H first.</item>
 /// <item>expect &lt;text&gt; (the message line contains it) · expectaiming yes|no · expectlit &lt;n&gt; (that many hexes
 /// lit as special targets) · expectused (the figure selected at the last click has used a special this activation)</item>
+/// <item>face N (with a destination pinned by the last click: click its arrow for facing N, 0 east then
+/// counter-clockwise) · turn N (click the selected figure's arrow to turn it in place to N) · expectfacing &lt;unit id&gt; N
+/// (some figure of the unit faces N) · expectmoved (the figure selected at the last click or turn has moved or turned this
+/// activation) · expectarrows N (that many facing arrows are showing)</item>
 /// <item>print · wait N (frames) · screenshot &lt;path&gt; · quit</item>
 /// </list>
 /// Every command and its result is printed; checks print PASS or FAIL, and quit prints the tally.
@@ -37,6 +41,7 @@ public partial class MatchScript : Node
     private int _untilFrames;
     private int _passed, _failed;
     private string? _aimName;
+    private Hex? _lastClickHex; // the hex the last click aimed at: a pinned destination, for face
     private int? _clicked;
 
     private HumanTurnController _turn = null!;
@@ -136,6 +141,7 @@ public partial class MatchScript : Node
             case "click":
             {
                 var hex = Resolve(rest);
+                _lastClickHex = hex;
                 _clicked = _turn.Selected;
                 _wait = Aim(hex, screen =>
                 {
@@ -143,6 +149,49 @@ public partial class MatchScript : Node
                     Push(new InputEventMouseButton { Position = screen, GlobalPosition = screen, ButtonIndex = MouseButton.Left, Pressed = false });
                 });
                 return;
+            }
+            case "face":
+            {
+                // With a destination pinned by the last click: click the hex beside it in that direction (under its arrow).
+                if (_lastClickHex is not Hex dest) throw new ArgumentException("face needs a pinned destination (click one first)");
+                var spot = _board.FacingArrowSpot(dest, int.Parse(rest));
+                _camera.Focus(spot, 7f);
+                _wait = 16;
+                GetTree().CreateTimer(0.05).Timeout += () =>
+                {
+                    var screen = _camera.Camera.UnprojectPosition(spot);
+                    Push(new InputEventMouseButton { Position = screen, GlobalPosition = screen, ButtonIndex = MouseButton.Left, Pressed = true });
+                    Push(new InputEventMouseButton { Position = screen, GlobalPosition = screen, ButtonIndex = MouseButton.Left, Pressed = false });
+                };
+                return;
+            }
+            case "turn":
+            {
+                // Click the selected figure's own arrow for that facing, as a player would.
+                if (_turn.Selected is not int sel || !State.Figures.TryGetValue(sel, out var turner)) throw new ArgumentException("turn needs a selected figure");
+                _clicked = sel;
+                var spot = _board.FacingArrowSpot(turner.Hex, int.Parse(rest));
+                _camera.Focus(spot, 7f);
+                _wait = 16;
+                GetTree().CreateTimer(0.05).Timeout += () =>
+                {
+                    var screen = _camera.Camera.UnprojectPosition(spot);
+                    Push(new InputEventMouseButton { Position = screen, GlobalPosition = screen, ButtonIndex = MouseButton.Left, Pressed = true });
+                    Push(new InputEventMouseButton { Position = screen, GlobalPosition = screen, ButtonIndex = MouseButton.Left, Pressed = false });
+                };
+                return;
+            }
+            case "expectarrows":
+                Check(_board.FacingArrowCount == int.Parse(rest), $"{rest} facing arrows showing (saw {_board.FacingArrowCount})");
+                break;
+            case "expectmoved":
+                Check(_clicked is int moved && State.Current?.Moved.Contains(moved) == true, "the figure last clicked or turned has moved or turned this activation");
+                break;
+            case "expectfacing":
+            {
+                int want = int.Parse(parts[2]);
+                Check(State.Units.TryGetValue(parts[1], out var u) && State.LivingFigures(u).Any(f => f.Facing == want), $"{parts[1]} has a figure facing {want}");
+                break;
             }
             case "esc":
                 Push(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = true });
@@ -173,7 +222,10 @@ public partial class MatchScript : Node
                 Check(State.Units.TryGetValue(parts[1], out var u) && State.LivingFigures(u).Any(f => f.Hex == at), $"{parts[1]} has a figure at {parts[2]}");
                 break;
             }
-            case "print": break;
+            case "print":
+                if (_turn.Selected is int shown && State.Figures.TryGetValue(shown, out var pf))
+                    GD.Print($"match: selected {pf.UnitId} at {pf.Hex} facing {pf.Facing}, moved {State.Current?.Moved.Contains(shown) == true}");
+                break;
             case "wait": _wait = int.Parse(parts[1]); return;
             case "screenshot":
                 GetViewport().GetTexture().GetImage().SavePng(rest);

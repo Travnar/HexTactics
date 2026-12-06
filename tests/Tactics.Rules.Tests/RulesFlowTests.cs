@@ -98,7 +98,7 @@ public class RulesFlowTests
         var s = Flat2(seed);
         AllOrders(ref s, Three(Halveth), Three(Kesh));
         EndUntilActive(ref s, P(0));
-        s = s.Place(1, 5, 5).Place(6, 6, 5);
+        s = s.Place(1, 5, 5).Place(6, 6, 5).FaceToward(1, H(6, 5)).FaceToward(6, H(5, 5));
         s = s with { Figures = s.Figures.SetItem(1, s.Figures[1] with { Wounds = halvethWounds }) };
         return s;
     }

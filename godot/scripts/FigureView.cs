@@ -42,6 +42,10 @@ public partial class FigureView : Node3D
     private Node3D? _bob;
     private Node3D? _model;
     private Node3D? _longBase;
+    private Node3D _facingPivot = null!; // the facing wedge and the front-arc shade, turned to the figure's facing
+    private MeshInstance3D _frontArc = null!;
+    private float _facingYaw;
+    private float _headOffset;           // for a large figure, from the middle of its base to its head
     /// <summary>How the rings are stretched (across, along): 1 by 1 for a round base, an ellipse for a long one.</summary>
     private Vector2 _ringShape = Vector2.One;
     private float _phase;
@@ -135,6 +139,7 @@ public partial class FigureView : Node3D
             view.AddChild(view._selectedRing);
             view.AddChild(view._activeRing);
         }
+        view.AddFacingMark(figure.IsLarge ? LongBaseRadius : radius);
 
         view._name = new Label3D
         {
@@ -233,6 +238,76 @@ public partial class FigureView : Node3D
         AddChild(_longBase);
     }
 
+    /// <summary>
+    /// The facing wedge (a small pointer just past the front of the base) and the front-arc shade (a faint half-disc,
+    /// shown while the figure is selected), on a pivot that <see cref="SetFacingYaw"/> turns.
+    /// </summary>
+    private void AddFacingMark(float radius)
+    {
+        _facingPivot = new Node3D { Name = "Facing" };
+        var mark = new StandardMaterial3D { AlbedoColor = VisualCatalog.FacingMark, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
+        _facingPivot.AddChild(new MeshInstance3D
+        {
+            Mesh = new PrismMesh { Size = new Vector3(0.22f, 0.2f, 0.04f) },
+            MaterialOverride = mark,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Rotation = new Vector3(Mathf.Pi / 2f, 0, 0), // lying flat, its point toward +Z
+            Position = new Vector3(0, 0.07f, radius + 0.16f),
+        });
+        _frontArc = new MeshInstance3D
+        {
+            Mesh = HalfDisc(BoardView.HexSize * 1.7f, 24),
+            MaterialOverride = new StandardMaterial3D
+            {
+                AlbedoColor = VisualCatalog.FrontArc,
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Position = new Vector3(0, 0.05f, 0),
+            Visible = false,
+        };
+        _facingPivot.AddChild(_frontArc);
+        AddChild(_facingPivot);
+    }
+
+    /// <summary>A flat half-disc on the XZ plane, centered on the origin and spanning the +Z half.</summary>
+    private static ArrayMesh HalfDisc(float radius, int segments)
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        for (int i = 0; i < segments; i++)
+        {
+            float a0 = -Mathf.Pi / 2f + Mathf.Pi * i / segments, a1 = -Mathf.Pi / 2f + Mathf.Pi * (i + 1) / segments;
+            st.AddVertex(Vector3.Zero);
+            st.AddVertex(new Vector3(Mathf.Sin(a1), 0, Mathf.Cos(a1)) * radius);
+            st.AddVertex(new Vector3(Mathf.Sin(a0), 0, Mathf.Cos(a0)) * radius);
+        }
+        return st.Commit();
+    }
+
+    /// <summary>The way the figure faces, as a yaw about the vertical (0 faces +Z).</summary>
+    public float FacingYaw => _facingYaw;
+
+    /// <summary>Faces the figure along <paramref name="direction"/> (flat; see <see cref="BoardView.DirectionVector"/>).</summary>
+    public void SetFacing(Vector3 direction) => SetFacingYaw(Mathf.Atan2(direction.X, direction.Z));
+
+    /// <summary>
+    /// Turns the facing wedge and front arc, and a one-hex figure's model, to <paramref name="yaw"/>. A large figure's
+    /// model and base turn with <see cref="Align"/> instead; its wedge and arc sit at its head.
+    /// </summary>
+    public void SetFacingYaw(float yaw)
+    {
+        _facingYaw = yaw;
+        _facingPivot.Rotation = new Vector3(0, yaw, 0);
+        _facingPivot.Position = new Vector3(Mathf.Sin(yaw), 0, Mathf.Cos(yaw)) * _headOffset;
+        if (!IsLarge && _model is not null) _model.Rotation = new Vector3(0, yaw, 0);
+    }
+
+    /// <summary>Turns the model back to its facing after it leaned toward something (an attack).</summary>
+    public void RestoreFacing() => SetFacingYaw(_facingYaw);
+
     /// <summary>Turns a large figure's base and model to lie from its tail (at <paramref name="tail"/>) to its head.</summary>
     public void Align(Vector3 head, Vector3 tail)
     {
@@ -242,6 +317,8 @@ public partial class FigureView : Node3D
         float yaw = Mathf.Atan2(along.X, along.Z);
         if (_longBase is not null) _longBase.Rotation = new Vector3(0, yaw, 0);
         if (_model is not null) _model.Rotation = new Vector3(0, yaw, 0);
+        _headOffset = BoardView.HexSize * Mathf.Sqrt(3f) / 2f;
+        SetFacingYaw(yaw);
     }
 
     /// <summary>Turns the model to face a point; a large figure always faces along its long base instead.</summary>
@@ -266,6 +343,7 @@ public partial class FigureView : Node3D
         _markers.Visible = false;
         _selectedRing.Visible = false;
         _activeRing.Visible = false;
+        _facingPivot.Visible = false;
     }
 
     /// <summary>Clears any topple from the model, keeping the way it faces.</summary>
@@ -283,7 +361,11 @@ public partial class FigureView : Node3D
     }
 
     /// <summary>A gold ring at the base: this is the figure you've chosen.</summary>
-    public void SetSelected(bool selected) => _selectedRing.Visible = selected;
+    public void SetSelected(bool selected)
+    {
+        _selectedRing.Visible = selected;
+        _frontArc.Visible = selected;
+    }
 
     /// <summary>A pulsing ring in the owner's color at the base: this figure's unit is taking its turn.</summary>
     public void SetActive(bool active) => _activeRing.Visible = active;

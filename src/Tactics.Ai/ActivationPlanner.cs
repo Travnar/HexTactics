@@ -45,18 +45,24 @@ public static class ActivationPlanner
                     options.AddRange(Movement.Reachable(view, f.Id, true).Where(kv => !plain.ContainsKey(kv.Key)).Select(kv => (Dest: kv.Key, Path: kv.Value, Leap: true)));
                 foreach (var (dest, path, useLeap) in options.OrderBy(o => o.Dest.Q).ThenBy(o => o.Dest.R))
                 {
-                    var moved = Evaluation.WithFigureAt(view, f.Id, dest, Movement.TailAfter(f, path));
-                    double value = PositionValue(moved, moved.Figures[f.Id], me) - DisengageCost * RiskDice(view, f, path)
-                        - Evaluation.TerrainLoss(view, f, dest);
+                    // It lands facing what it means to attack, else away from the least threat.
+                    if (FacingPlanner.FacingFor(view, f, dest, me, path) is not { } fc) continue;
+                    var moved = FacingPlanner.WithFacing(view, f, dest, fc);
+                    double value = PositionValue(moved, moved.Figures[f.Id], me) - DisengageCost * RiskDice(view, f, path, fc)
+                        - Evaluation.TerrainLoss(view, f, dest, f.IsLarge ? Movement.TailFor(dest, fc) : null);
                     double gain = value - stay;
                     if (gain > bestGain)
                     {
                         bestGain = gain;
-                        bestMove = new MoveFigure(me, f.Id, dest, useLeap);
+                        bestMove = new MoveFigure(me, f.Id, dest, useLeap, Facing: fc);
                     }
                 }
             }
             if (bestMove is not null) return WithLoad(view, bestMove, me);
+
+            // 1b. A figure that isn't moving may turn in place: to attack something better, or to face a threat.
+            foreach (var f in figures.Where(f => !act.Moved.Contains(f.Id)))
+                if (TurnFor(view, f, me) is { } turn) return turn;
         }
 
         // 2. Best attack available now.
@@ -92,6 +98,48 @@ public static class ActivationPlanner
 
         // 3. Nothing worth doing.
         return new EndActivation(me);
+    }
+
+    /// <summary>
+    /// Whether a figure that isn't moving should turn in place, and which way (see <see cref="FacingPlanner.Best"/>): when
+    /// turning lets it attack something worth more than its best attack now, after what a large figure's pivot costs
+    /// (disengage strikes it draws, lava under the swung tail); or when an enemy that could reach it next turn stands
+    /// behind it and some facing leaves less threat behind at no such cost. Null to stay as it is.
+    /// </summary>
+    internal static TurnFigure? TurnFor(GameState s, Figure f, PlayerId me)
+    {
+        Figure? current = null;
+        double now = 0;
+        foreach (var e in Evaluation.Enemies(s, me).OrderBy(e => e.Id))
+            if (Abilities.MayAttack(s, f, e) && Combat.CanAttack(s, f, e) && Evaluation.AttackScore(s, f, e) is var sc && sc > now)
+                (current, now) = (e, sc);
+
+        if (FacingPlanner.PlannedTarget(s, f, f.Hex, me) is { } wanted && wanted.Id != current?.Id
+            && FacingPlanner.Best(s, f, f.Hex, wanted, me) is { } toward && toward != f.Facing)
+        {
+            var turned = Evaluation.WithFigureAt(s, f.Id, f.Hex, f.IsLarge ? Movement.TailFor(f.Hex, toward) : null, toward);
+            var tf = turned.Figures[f.Id];
+            if (Combat.CanAttack(turned, tf, wanted) && Abilities.MayAttack(turned, tf, wanted)
+                && Evaluation.AttackScore(turned, tf, wanted) - PivotCost(s, f, toward) > now)
+                return new TurnFigure(me, f.Id, toward);
+        }
+
+        bool threatBehind = Evaluation.Enemies(s, me).Any(e => e.DistanceTo(f) <= s.CardOf(e).Move + 1 && !Facings.Sees(s, f, e));
+        if (threatBehind && FacingPlanner.Best(s, f, f.Hex, current, me) is { } safer && safer != f.Facing && PivotCost(s, f, safer) == 0)
+            return new TurnFigure(me, f.Id, safer);
+        return null;
+    }
+
+    /// <summary>
+    /// What turning a large figure in place to <paramref name="facing"/> risks: <see cref="DisengageCost"/> per strike the
+    /// pivot draws, plus any lava under the swung tail. 0 for a figure on one hex.
+    /// </summary>
+    private static double PivotCost(GameState s, Figure f, int facing)
+    {
+        if (f.Tail is not { } old) return 0;
+        var swung = Movement.TailFor(f.Hex, facing);
+        int strikes = Abilities.IgnoresDisengage(s.CardOf(f)) ? 0 : Disengage.Strikers(s, f, [f.Hex, old], [f.Hex, swung]).Count;
+        return DisengageCost * strikes + (Movement.Burns(s, f, swung) ? Evaluation.TerrainLoss(s, f, f.Hex, swung) : 0);
     }
 
     /// <summary>
@@ -171,12 +219,15 @@ public static class ActivationPlanner
         s.Figures.Values.Count(o => o.Id != bell.Id && !s.AreEnemies(s.OwnerOf(o), s.OwnerOf(bell)) && o.DistanceTo(bell) <= Constants.AuraRange
                                     && Abilities.Affects(s.CardOf(bell).Get(Abilities.GaolBell)!.Settings, s.CardOf(o)));
 
-    /// <summary>Dice the move risks along its path: one per disengage strike, plus fall dice for hard landings.</summary>
-    private static int RiskDice(GameState s, Figure f, IReadOnlyList<Hex> path)
+    /// <summary>
+    /// Dice the move risks along its path: one per disengage strike (a large figure's landing pivot to
+    /// <paramref name="facing"/> included), plus fall dice for hard landings.
+    /// </summary>
+    private static int RiskDice(GameState s, Figure f, IReadOnlyList<Hex> path, int facing)
     {
         bool strikes = !Abilities.IgnoresDisengage(s.CardOf(f));
         if (Abilities.Flies(s.CardOf(f))) // flyers never fall, and only take-off strikes count
-            return strikes && path.Count > 0 ? Disengage.TakeOffStrikers(s, f, path[^1]).Count : 0;
+            return strikes && path.Count > 0 ? Disengage.TakeOffStrikers(s, f, path[^1], Movement.LandedTail(s, f, path, facing)).Count : 0;
         int n = 0;
         var at = f.Hex;
         Hex? tail = f.Tail;
@@ -188,6 +239,8 @@ public static class ActivationPlanner
             if (tail is not null) tail = at;
             at = step;
         }
+        if (strikes && tail is { } walked && Movement.TailFor(at, facing) is var endTail && endTail != walked)
+            n += Disengage.Strikers(s, f, [at, walked], [at, endTail]).Count;
         return n;
     }
 }

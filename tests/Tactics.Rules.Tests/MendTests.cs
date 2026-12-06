@@ -49,7 +49,7 @@ public class MendTests
     [Fact]
     public void AfterAttacking_NoMend()
     {
-        var s = Hurt(Ready().Place(2, 4, 5).Place(1, 5, 5), 1, 1).Place(6, 4, 1);
+        var s = Hurt(Ready().Place(2, 4, 5).Place(1, 5, 5), 1, 1).Place(6, 4, 1).FaceToward(2, Hex.FromOffsetOddR(4, 1));
         Do(ref s, new AttackFigure(P(0), 2, 6));
         if (s.Phase == Phase.GameOver) return;
         var events = Do(ref s, new EndActivation(P(0)));

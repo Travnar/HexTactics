@@ -68,6 +68,20 @@ public partial class HowToPlayPanel : Control
             H("Disengaging") +
             $"Moving a figure away from an enemy standing next to it gives that enemy a free disengage strike: {Constants.DisengageDice} " +
             "attack die with no defense roll. Some abilities let a figure slip away without one.\n\n" +
+            H("Facing") +
+            "Every figure faces one side of its hex (the wedge on its base points the way) and sees the half of the field " +
+            "in front of it, the line straight out to either side included. It can only attack, aim a special attack or " +
+            "power, or strike an enemy leaving its side, at what it sees. An attack on a figure that doesn't see its attacker " +
+            $"comes from behind and rolls {Constants.BehindBonusDice} extra attack die (special attacks get no such die), and " +
+            "the defender doesn't turn to meet it. When a figure ends a move you choose which way it faces, free: click one " +
+            "of the arrows around the destination, or click the hex again to face the way it last stepped. A large figure " +
+            "looks out from its head and its tail is its back; choosing its facing swings the tail round behind the head, " +
+            "which can draw disengage strikes from enemies only the old tail stood beside. A figure that hasn't moved can " +
+            "turn in place instead: select it and click one of the arrows round it. That uses up its move, but it can " +
+            "still attack afterwards. Nobody turns once its unit has attacked, and nobody turns on the enemy's turn.\n\n" +
+            H("Watchful") +
+            "A watchful figure sees all round: it attacks, aims and strikes a leaving enemy in any direction, and no attack " +
+            "on it ever comes from behind.\n\n" +
             H("Falling") +
             $"Climbing down is free, but a figure can only drop {Constants.SafeDrop} levels in one step and land safely. Each level " +
             $"beyond that rolls a fall die (at most {Constants.MaxFallDice}) with no defense, and every hit is a wound. A moving figure " +

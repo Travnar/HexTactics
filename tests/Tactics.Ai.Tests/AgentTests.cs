@@ -69,6 +69,110 @@ public class AgentTests
     }
 
     [Fact]
+    public void Agent_NeverAttacksWhatItCantSee()
+    {
+        // Halveth has moved and faces east; Kesh stands right behind it.
+        var s = TwoPlayer(1, Flat(14, 10));
+        AllOrders(ref s, Three("warden_halveth"), Three("kesh_brokenchain"));
+        EndUntilActive(ref s, P(0));
+        s = s.Only(1, 6).Place(1, 5, 5).Place(6, 4, 5).Face(1, 0);
+        s = s with { Current = s.Current! with { Moved = ImmutableHashSet.Create(1) } };
+        var c = new GreedyAgent(1).Decide(PlayerView.For(s, P(0)), P(0));
+        Assert.False(c is AttackFigure { TargetId: 6 }, $"{c}");
+    }
+
+    [Fact]
+    public void Agent_FacesTheThreatWhenItLands()
+    {
+        // Halveth faces north with Kesh two hexes west; wherever it goes, it ends facing Kesh.
+        var s = TwoPlayer(1, Flat(14, 10));
+        AllOrders(ref s, Three("warden_halveth"), Three("kesh_brokenchain"));
+        EndUntilActive(ref s, P(0));
+        s = s.Only(1, 6).Place(1, 5, 5).Place(6, 3, 5).FaceToward(1, Hex.FromOffsetOddR(5, 0));
+        var c = Assert.IsType<MoveFigure>(new GreedyAgent(1).Decide(PlayerView.For(s, P(0)), P(0)));
+        Do(ref s, c);
+        Assert.True(Facings.Sees(s, s.Figures[1], s.Figures[6]), $"{c} left Kesh behind");
+    }
+
+    [Fact]
+    public void Agent_FinishesASeededGame_WithNoRejectedCommands()
+    {
+        // MatchRunner throws on any command the rules reject.
+        var (final, _) = MatchRunner.Run(TwoPlayer(5, Ridge), Agents(2));
+        Assert.Equal(Phase.GameOver, final.Phase);
+    }
+
+    /// <summary>
+    /// Halveth at (5,5) facing east, walled in by tall columns on every side (but the west, if <paramref name="westOpen"/>);
+    /// Kesh at <paramref name="keshAt"/>, west of it.
+    /// </summary>
+    private static GameState WalledIn(Hex keshAt, bool westOpen = true)
+    {
+        var halveth = Hex.FromOffsetOddR(5, 5);
+        Hex? open = westOpen ? halveth + Hex.Directions[3] : null;
+        var board = Flat(14, 10, heightAt: (c, r) =>
+        {
+            var h = Hex.FromOffsetOddR(c, r);
+            return h.DistanceTo(halveth) == 1 && h != open ? 5 : 0;
+        });
+        var s = TwoPlayer(1, board);
+        AllOrders(ref s, Three("warden_halveth"), Three("kesh_brokenchain"));
+        EndUntilActive(ref s, P(0));
+        return s.Only(1, 6).Place(1, halveth).Place(6, keshAt).Face(1, 0).FaceToward(6, halveth);
+    }
+
+    /// <summary>The commands the opponent issues for the active unit, applied in turn, up to its EndActivation.</summary>
+    private static List<Command> Activation(ref GameState s)
+    {
+        var issued = new List<Command>();
+        var agent = new GreedyAgent(1);
+        for (int i = 0; i < 10; i++)
+        {
+            var c = agent.Decide(PlayerView.For(s, P(0)), P(0));
+            issued.Add(c);
+            if (c is EndActivation) break;
+            Do(ref s, c);
+            if (s.Phase == Phase.GameOver) break;
+        }
+        return issued;
+    }
+
+    [Fact]
+    public void Agent_TurnsToAttack_WhenItStandsStill()
+    {
+        // Kesh stands on the one open hex, right behind Halveth: Halveth can't go anywhere, but it can turn and strike.
+        var s = WalledIn(Hex.FromOffsetOddR(4, 5));
+        Assert.Empty(Movement.Reachable(s, 1, false));
+        var before = s;
+        var issued = Activation(ref s);
+        var turn = Assert.IsType<TurnFigure>(issued[0]);
+        Assert.Equal(1, turn.FigureId);
+        Assert.True(Facings.InFront(before.Figures[1].Hex, turn.Facing, before.Figures[6].Hex));
+        Assert.Equal(new AttackFigure(P(0), 1, 6), issued[1]);
+    }
+
+    [Fact]
+    public void Agent_TurnsToFaceAThreat_WhenItWontMove()
+    {
+        // Kesh three hexes west can reach Halveth next turn; Halveth is walled in, so it turns to face him.
+        var s = WalledIn(Hex.FromOffsetOddR(2, 5), westOpen: false);
+        Assert.Empty(Movement.Reachable(s, 1, false));
+        var issued = Activation(ref s);
+        Assert.Contains(issued, c => c is TurnFigure);
+        Assert.True(Facings.Sees(s, s.Figures[1], s.Figures[6]));
+    }
+
+    [Fact]
+    public void Agent_DoesNotTurnForNothing()
+    {
+        var s = TwoPlayer(1, Flat(14, 10));
+        AllOrders(ref s, Three("warden_halveth"), Three("kesh_brokenchain"));
+        EndUntilActive(ref s, P(0));
+        s = s.Only(1, 6).Place(1, 1, 1).Place(6, 12, 8);
+        Assert.DoesNotContain(Activation(ref s), c => c is TurnFigure);
+    }
+
+    [Fact]
     public void Agent_TakesAvailableKill()
     {
         var s = TwoPlayer(1, Flat(14, 10));

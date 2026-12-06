@@ -108,6 +108,7 @@ public partial class EventPlayer : Node
                     fig.Tail = tail;
                     fig.Align(Board.TopCenter(large.Hex), Board.TopCenter(tail));
                 }
+                else if (RulesFigure(fig.FigureId) is { } small) fig.SetFacing(BoardView.DirectionVector(small.Facing));
             }
             else
             {
@@ -228,6 +229,32 @@ public partial class EventPlayer : Node
                 }
                 return;
             }
+            case FigureTurned ft when FigureLookup(ft.FigureId) is { } turner:
+            {
+                if (ft.Tail is { } newTail)
+                {
+                    // A large figure pivots on its head: its tail swings round behind its facing.
+                    if (turner.Tail == newTail) break;
+                    var a = turner.Position;
+                    var b = Board.FigureSpot(turner.Head, newTail);
+                    var headTop = Board.TopCenter(turner.Head);
+                    var oldTail = Board.TopCenter(turner.Tail ?? newTail);
+                    var tailTop = Board.TopCenter(newTail);
+                    turner.Tail = newTail;
+                    var pivot = NewTween(Next);
+                    pivot.TweenMethod(Callable.From<float>(t =>
+                    {
+                        turner.Align(headTop, oldTail.Lerp(tailTop, t));
+                        turner.Position = a.Lerp(b, t);
+                    }), 0f, 1f, Pacing.Turn * 1.5f);
+                    return;
+                }
+                float from = turner.Model?.Rotation.Y ?? turner.FacingYaw, to = Mathf.Atan2(BoardView.DirectionVector(ft.Facing).X, BoardView.DirectionVector(ft.Facing).Z);
+                if (Mathf.Abs(Mathf.AngleDifference(from, to)) < 0.01f) { turner.SetFacingYaw(to); break; }
+                var turn = NewTween(Next);
+                turn.TweenMethod(Callable.From<float>(t => turner.SetFacingYaw(Mathf.LerpAngle(from, to, t))), 0f, 1f, Pacing.Turn);
+                return;
+            }
             case ShrineClaimed c:
                 Hud.Log($"[color=#{VisualCatalog.ShrineColor(c.Shrine).ToHtml(false)}]{FigureName(c.FigureId)} holds the {VisualCatalog.ShrineName(c.Shrine)}.[/color]");
                 break;
@@ -284,6 +311,8 @@ public partial class EventPlayer : Node
                 tween.TweenProperty(rider, "position", Board.TopCenter(fc.From) + up, Pacing.Carry).SetTrans(Tween.TransitionType.Sine);
                 tween.TweenProperty(rider, "position", Board.TopCenter(fc.To) + up, Pacing.Carry).SetTrans(Tween.TransitionType.Sine);
                 tween.TweenProperty(rider, "position", Board.TopCenter(fc.To), Pacing.Carry).SetTrans(Tween.TransitionType.Sine);
+                if (FigureLookup(fc.CarrierId) is { } carrier)
+                    tween.TweenCallback(Callable.From(() => rider.SetFacingYaw(carrier.FacingYaw)));
                 return;
             }
             case FigureRaised fr:
@@ -446,8 +475,9 @@ public partial class EventPlayer : Node
         _lastHit = (target.FigureId, attacker.Position);
         attacker.FaceToward(target.Position, leanToCamera: false);
         int distance = BoardView.HexAt(attacker.Position).DistanceTo(BoardView.HexAt(target.Position));
-        if (alwaysMelee || distance <= 1) Lunge(attacker, target, then);
-        else Shoot(attacker, target, distance, then);
+        void Done() { if (IsInstanceValid(attacker)) attacker.RestoreFacing(); then(); }
+        if (alwaysMelee || distance <= 1) Lunge(attacker, target, Done);
+        else Shoot(attacker, target, distance, Done);
     }
 
     private void Lunge(FigureView attacker, FigureView target, Action then)
@@ -543,6 +573,7 @@ public partial class EventPlayer : Node
             if (i >= sa.Hits.Count)
             {
                 Board.ClearHighlights();
+                if (attacker is not null && IsInstanceValid(attacker)) attacker.RestoreFacing();
                 After(Pacing.WoundFlash);
                 return;
             }

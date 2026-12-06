@@ -15,6 +15,21 @@ public static class GameSetup
     public static int CopyOf(string unitId) =>
         unitId.LastIndexOf('#') is int i and >= 0 && int.TryParse(unitId[(i + 1)..], out int n) ? n : 1;
 
+    /// <summary>The hex at the rounded mean of every tile's axial coordinates: what figures face at the start.</summary>
+    public static Hex BoardCenter(Board board) =>
+        new((int)Math.Round(board.Tiles.Keys.Average(h => h.Q)), (int)Math.Round(board.Tiles.Keys.Average(h => h.R)));
+
+    /// <summary><paramref name="first"/>, then alternately clockwise and counter-clockwise by 1, 2 and 3 steps.</summary>
+    private static IEnumerable<int> FacingsOutward(int first)
+    {
+        yield return first;
+        for (int k = 1; k <= 3; k++)
+        {
+            yield return (first + 6 - k) % 6;
+            if (k < 3) yield return (first + k) % 6;
+        }
+    }
+
     /// <summary>
     /// Creates a new game. Figures are auto-deployed into each player's start zone in army card order,
     /// filling the zone's hexes in list order. Figure ids start at 1.
@@ -38,6 +53,7 @@ public static class GameSetup
         var units = ImmutableDictionary.CreateBuilder<string, Unit>();
         var figures = ImmutableDictionary.CreateBuilder<int, Figure>();
         int nextId = 1;
+        var center = BoardCenter(board);
         foreach (var slot in players)
         {
             if (slot.StartZone < 0 || slot.StartZone >= board.StartZones.Count)
@@ -57,19 +73,29 @@ public static class GameSetup
                     if (free.Count == 0) throw new ArgumentException($"Start zone {slot.StartZone} is too small for army '{army.Id}'.");
                     var head = free[0];
                     Hex? tail = null;
+                    int facing = Facings.Toward(head, center);
                     if (card.Size == 2)
                     {
-                        // A long base takes the first free zone hex that has another free zone hex beside it at the same
-                        // height: the head on the first, the tail on the second.
+                        // A long base takes the first free zone hex where some facing, tried from "toward the center"
+                        // outward, puts the tail on a free zone hex of the same height directly behind it.
                         int Height(Hex h) => board.Tiles[h].Height;
-                        int hi = free.FindIndex(h => free.Any(t => t.DistanceTo(h) == 1 && Height(t) == Height(h)));
-                        if (hi < 0) throw new ArgumentException($"Start zone {slot.StartZone} has no level room for the long base of '{cardId}'.");
-                        head = free[hi];
-                        tail = free.First(t => t.DistanceTo(head) == 1 && Height(t) == Height(head));
+                        (Hex Head, int Facing)? pick = null;
+                        foreach (var h in free)
+                        {
+                            foreach (int f in FacingsOutward(Facings.Toward(h, center)))
+                            {
+                                var t = h - Hex.Directions[f];
+                                if (free.Contains(t) && Height(t) == Height(h)) { pick = (h, f); break; }
+                            }
+                            if (pick is not null) break;
+                        }
+                        if (pick is not { } p) throw new ArgumentException($"Start zone {slot.StartZone} has no level room for the long base of '{cardId}'.");
+                        (head, facing) = p;
+                        tail = head - Hex.Directions[facing];
                         free.Remove(tail.Value);
                     }
                     free.Remove(head);
-                    figures.Add(nextId, new Figure(nextId, unitId, head, 0) { Tail = tail });
+                    figures.Add(nextId, new Figure(nextId, unitId, head, 0) { Tail = tail, Facing = facing });
                     ids.Add(nextId++);
                 }
                 units.Add(unitId, new Unit(unitId, cardId, slot.Id, ids.ToImmutable()));

@@ -111,7 +111,7 @@ public class MovementTests
     [Fact]
     public void Strikers_OnlyWhenLeavingAdjacency()
     {
-        var s = Game().Only(1, 6).Place(1, 4, 5).Place(6, 5, 5);
+        var s = Game().Only(1, 6).Place(1, 4, 5).Place(6, 5, 5).FaceToward(6, H(4, 5));
         var mover = s.Figures[1];
         // from (4,5) to (4,4): (4,4) odd-r neighbours of (5,5)? compute via hex adjacency instead of guessing
         var enemy = H(5, 5);
@@ -128,7 +128,8 @@ public class MovementTests
     public void Strikers_MultipleEnemies_Ascending()
     {
         var from = H(4, 5);
-        var s = Game().Only(1, 6, 7).Place(1, from).Place(7, from + Hex.Directions[0]).Place(6, from + Hex.Directions[1]);
+        var s = Game().Only(1, 6, 7).Place(1, from).Place(7, from + Hex.Directions[0]).Place(6, from + Hex.Directions[1])
+            .FaceToward(6, from).FaceToward(7, from);
         var away = from + Hex.Directions[3];
         Assert.Equal(new[] { 6, 7 }, Disengage.StrikersForStep(s, s.Figures[1], from, away));
     }

@@ -20,6 +20,8 @@ public partial class BoardView : Node3D
     public const float LevelHeight = 0.5f; // one height level
     public const string HexQMeta = "hex_q";
     public const string HexRMeta = "hex_r";
+    /// <summary>Set on a facing arrow's pick body: the facing it stands for.</summary>
+    public const string FacingMeta = "facing";
     /// <summary>
     /// The physics layer bit every hex pick body (and ghost hex) is on besides the default layer, so the builder can pick
     /// hexes alone, never a figure left on the board.
@@ -64,6 +66,9 @@ public partial class BoardView : Node3D
 
     /// <summary>The map builder's start zone ring color for a hex (its zone's player color), or null for none; null in a match.</summary>
     public System.Func<Hex, Color?>? ZoneRing { get; set; }
+
+    /// <summary>The flat unit vector from a hex's center toward its neighbor in direction <paramref name="facing"/>.</summary>
+    public static Vector3 DirectionVector(int facing) => Center(Hex.Directions[facing]).Normalized();
 
     public static Vector3 Center(Hex h) =>
         new(HexSize * Mathf.Sqrt(3f) * (h.Q + h.R / 2f), 0f, HexSize * 1.5f * h.R);
@@ -338,6 +343,66 @@ public partial class BoardView : Node3D
     public void ClearHighlights()
     {
         foreach (var m in _highlights.Values) m.Visible = false;
+        HideFacingArrows();
+    }
+
+    private Node3D? _facingArrows;
+
+    /// <summary>
+    /// Arrows just past the edges of <paramref name="at"/>, one per facing in <paramref name="facings"/>, each pointing
+    /// out over the neighbor it faces; <paramref name="chosen"/> is drawn brighter. Each has a pick body carrying
+    /// <see cref="FacingMeta"/> (see <see cref="FacingOf"/>), so it can be clicked even where no hex lies beyond it.
+    /// </summary>
+    public void ShowFacingArrows(Hex at, IEnumerable<int> facings, int chosen)
+    {
+        HideFacingArrows();
+        _facingArrows = new Node3D { Name = "FacingArrows" };
+        var top = TopCenter(at);
+        foreach (int f in facings)
+        {
+            var dir = DirectionVector(f);
+            var material = new StandardMaterial3D
+            {
+                AlbedoColor = f == chosen ? VisualCatalog.FacingArrowChosen : VisualCatalog.FacingArrow,
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                NoDepthTest = true,
+            };
+            float size = f == chosen ? 0.42f : 0.32f;
+            var pivot = new Node3D
+            {
+                Position = FacingArrowSpot(at, f),
+                Rotation = new Vector3(0, Mathf.Atan2(dir.X, dir.Z), 0),
+            };
+            pivot.AddChild(new MeshInstance3D
+            {
+                Mesh = new PrismMesh { Size = new Vector3(size, size, 0.05f) },
+                MaterialOverride = material,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Rotation = new Vector3(Mathf.Pi / 2f, 0, 0), // flat, pointing +Z (outward)
+            });
+            var body = new StaticBody3D();
+            body.SetMeta(FacingMeta, f);
+            body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(0.5f, 0.2f, 0.5f) } });
+            pivot.AddChild(body);
+            _facingArrows.AddChild(pivot);
+        }
+        AddChild(_facingArrows);
+    }
+
+    /// <summary>Where a facing arrow (see <see cref="ShowFacingArrows"/>) sits, for dev scripts to aim at.</summary>
+    public Vector3 FacingArrowSpot(Hex at, int facing) => TopCenter(at) + DirectionVector(facing) * HexSize + Vector3.Up * 0.15f;
+
+    /// <summary>The facing a facing arrow's pick body stands for, or null for any other node.</summary>
+    public static int? FacingOf(Node node) => node.HasMeta(FacingMeta) ? node.GetMeta(FacingMeta).AsInt32() : null;
+
+    /// <summary>How many facing arrows are showing, for dev scripts.</summary>
+    public int FacingArrowCount => _facingArrows is { } arrows && IsInstanceValid(arrows) ? arrows.GetChildCount() : 0;
+
+    public void HideFacingArrows()
+    {
+        _facingArrows?.QueueFree();
+        _facingArrows = null;
     }
 
     /// <summary>Outlines the hex under the cursor with a thin gold ring, or hides the outline (null, or a hex off the board).</summary>

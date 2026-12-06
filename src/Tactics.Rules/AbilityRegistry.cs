@@ -28,6 +28,7 @@ public static class AbilityRegistry
         [Abilities.TwinShot] = [],
         [Abilities.Mend] = [],
         [Abilities.Undermine] = [],
+        [Abilities.Watchful] = [],
         [Abilities.AreaAttack] =
         [
             new("shape", Kind.Word, Required: true, Words: ["line", "burst"]),

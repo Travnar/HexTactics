@@ -70,7 +70,7 @@ public static class Carrying
         foreach (var c in carriedList)
         {
             var f = s.Figures[c.FigureId];
-            s = s with { Figures = s.Figures.SetItem(f.Id, f with { Hex = c.SetDown }) };
+            s = s with { Figures = s.Figures.SetItem(f.Id, f with { Hex = c.SetDown, Facing = s.Figures[carrierId].Facing }) };
             events.Add(new FigureCarried(carrierId, f.Id, f.Hex, c.SetDown));
         }
         foreach (var c in carriedList)

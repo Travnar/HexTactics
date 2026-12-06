@@ -32,6 +32,7 @@ public sealed class MovePreviewController
     private bool _useLeap;            // the Use Leap toggle, for the previewed hex only
     private readonly List<CarriedFigure> _load = new(); // figures a carrier takes along on the pinned move
     private int? _loading;            // a figure picked up, waiting for a hex to be set down on
+    private int? _facing;             // the facing under the cursor while a destination is pinned (null: the default)
 
     /// <param name="selected">The selected figure, if any.</param>
     /// <param name="canAct">Whether the human may act now.</param>
@@ -68,6 +69,8 @@ public sealed class MovePreviewController
         _useLeap = false;
         _load.Clear();
         _loading = null;
+        _facing = null;
+        _board.HideFacingArrows();
         _hud.Move.Hide();
     }
 
@@ -82,11 +85,11 @@ public sealed class MovePreviewController
     /// The routes to <paramref name="hex"/> if it's a legal (blue) destination for the figure: the plain route, and the
     /// Leap route for figures that have Leap when it differs from the plain one. Null if the hex isn't a legal destination.
     /// </summary>
-    private (MovePreview? Plain, MovePreview? Leap)? MoveRoutes(int figureId, Hex hex)
+    private (MovePreview? Plain, MovePreview? Leap)? MoveRoutes(int figureId, Hex hex, int? facing = null)
     {
         if (!_legal().Any(c => c is MoveFigure m && m.FigureId == figureId && m.Destination == hex)) return null;
-        var plain = Movement.Preview(State, figureId, hex, useLeap: false);
-        var leap = Abilities.HasLeap(State.CardOf(State.Figures[figureId])) ? Movement.Preview(State, figureId, hex, useLeap: true) : null;
+        var plain = Movement.Preview(State, figureId, hex, useLeap: false, facing);
+        var leap = Abilities.HasLeap(State.CardOf(State.Figures[figureId])) ? Movement.Preview(State, figureId, hex, useLeap: true, facing) : null;
         // Leap routes include every plain route; only offer Leap as a choice when it changes the move.
         if (plain is not null && leap is not null && SameRoute(plain, leap)) leap = null;
         return plain is null && leap is null ? null : (plain, leap);
@@ -103,7 +106,7 @@ public sealed class MovePreviewController
     {
         bool newHex = _previewHex != hex;
         _previewHex = hex;
-        if (MoveRoutes(figureId, hex) is not { } routes)
+        if (MoveRoutes(figureId, hex, pinned ? _facing : null) is not { } routes)
         {
             if (newHex) _useLeap = false;
             _hud.Move.Hide();
@@ -118,7 +121,19 @@ public sealed class MovePreviewController
         _showSelection(figureId);
         _board.Highlight(shown.Path, VisualCatalog.PathHighlight);
         var text = MoveText(figureId, shown, leapOnly: plain is null);
-        if (pinned) text += ShowLoad(figureId, hex);
+        if (pinned)
+        {
+            text += ShowLoad(figureId, hex);
+            // While a passenger waits to be set down, the hexes beside the destination are for it, not for facing.
+            if (_loading is null)
+            {
+                var fig = State.Figures[figureId];
+                int facing = _facing ?? Movement.DefaultFacing(State, fig, shown.Path);
+                _board.ShowFacingArrows(hex, Movement.LandingFacings(State, fig, hex), facing);
+                text += _facing is null ? " · Click an arrow to land facing that way, or the hex again to face the way it steps." : " · Click to land facing this way.";
+            }
+            else _board.HideFacingArrows();
+        }
         _hud.Move.Show(text, choice, _useLeap, pinned, LavaWarning(shown));
         return shown;
     }
@@ -195,12 +210,41 @@ public sealed class MovePreviewController
     /// <summary>The pinned move as it will be sent: with its load, if any.</summary>
     private MoveFigure WithLoad(MoveFigure move) => _load.Count == 0 ? move : move with { Carried = _load.ToList() };
 
-    /// <summary>Hovering previews a destination, unless one is pinned.</summary>
+    /// <summary>
+    /// The facing that a click on <paramref name="hex"/> chooses for the pinned move: toward it, if it's beside the
+    /// destination and the figure can land facing it. None while a passenger waits to be set down.
+    /// </summary>
+    private int? FacingAt(Hex? hex) =>
+        _pendingMove is { } pending && _loading is null && hex is Hex h && Facings.DirectionOf(pending.Destination, h) is int f
+        && Movement.LandingFacings(State, State.Figures[pending.FigureId], pending.Destination).Contains(f) ? f : null;
+
+    /// <summary>A click while a destination is pinned on a hex beside it (under one of its arrows): moves there facing it. False otherwise.</summary>
+    public bool ClickFacing(Hex hex)
+    {
+        if (_pendingMove is not { } pending || !_canAct() || FacingAt(hex) is not int f) return false;
+        _submit(WithLoad(pending) with { Facing = f });
+        return true;
+    }
+
+    /// <summary>For dev scripts: moves to the pinned destination facing <paramref name="facing"/>, if it can land that way.</summary>
+    public bool ChooseFacing(int facing) =>
+        _pendingMove is { } pending && facing is >= 0 and < 6 && ClickFacing(pending.Destination + Hex.Directions[facing]);
+
+    /// <summary>Hovering previews a destination, unless one is pinned; then hovering one of its arrows previews that facing.</summary>
     public void OnHover(Vector2 screen)
     {
-        if (_selected() is not int sel || _pendingMove is not null || !_canAct()) return;
+        if (_selected() is not int sel || !_canAct()) return;
         var hit = _pick(screen);
         Hex? hex = hit is null ? null : FigureView.FigureOf(hit) is int fid && State.Figures.TryGetValue(fid, out var fig) ? fig.Hex : BoardView.HexOf(hit);
+        if (_pendingMove is { } pinnedMove)
+        {
+            var facing = hit is not null && BoardView.FacingOf(hit) is int arrow && FacingAt(pinnedMove.Destination + Hex.Directions[arrow]) is int ok
+                ? ok : FacingAt(hex);
+            if (facing == _facing) return;
+            _facing = facing;
+            ShowMovePreview(sel, pinnedMove.Destination, pinned: true);
+            return;
+        }
         if (hex == _previewHex) return;
         if (hex is Hex h && MoveRoutes(sel, h) is not null)
         {
@@ -228,6 +272,7 @@ public sealed class MovePreviewController
         _pendingMove = null;
         _load.Clear();
         _loading = null;
+        _facing = null;
         if (ShowMovePreview(figureId, hex, pinned: true) is { } shown)
             _pendingMove = new MoveFigure(_human, figureId, hex, shown.UseLeap);
     }

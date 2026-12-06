@@ -56,10 +56,11 @@ public class SpecialAttackTests
     [Fact]
     public void Line_TargetsAreTheOpenNeighbors()
     {
-        var s = Ready(Line3).Place(2, 0, 5); // on the west edge: only the directions that stay on the board
+        // on the west edge facing west: only the front directions that stay on the board
+        var s = Ready(Line3).Place(2, 0, 5).Face(2, 3);
         var targets = SpecialAttacks.Targets(s, s.Figures[2], Line3);
         Assert.All(targets, t => Assert.Equal(1, t.DistanceTo(H(0, 5))));
-        Assert.Equal(5, targets.Count);
+        Assert.Equal(2, targets.Count);
     }
 
     [Fact]
@@ -106,9 +107,9 @@ public class SpecialAttackTests
     [Fact]
     public void LegalCommands_ListEachSpecialTarget()
     {
-        var s = Ready(Line3).Place(2, 4, 5);
+        var s = Ready(Line3).Place(2, 4, 5).Face(2, 0);
         var specials = LegalCommands.ForTurn(s).OfType<UseSpecialAttack>().ToList();
-        Assert.Equal(6, specials.Count);
+        Assert.Equal(3, specials.Count); // the three neighbors in front
         Assert.All(specials, c => Assert.True(GameRules.Apply(s, c).Ok));
     }
 

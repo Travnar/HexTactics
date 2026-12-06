@@ -494,7 +494,9 @@ public partial class GameController : Node
         var unit = State.Units[r.UnitId];
         var view = FigureView.Create(new Figure(r.FigureId, r.UnitId, r.At, 0), State.Cards[unit.CardId], unit.Owner.Index);
         view.Position = _board.TopCenter(r.At);
-        view.FaceToward(_board.BoardCenter);
+        int facing = State.Figures.TryGetValue(r.FigureId, out var settled) ? settled.Facing
+            : State.Figures.TryGetValue(r.RaiserId, out var raiser) ? Facings.Toward(raiser.Hex, r.At) : 0;
+        view.SetFacing(BoardView.DirectionVector(facing));
         _figuresRoot.AddChild(view);
         _figures[r.FigureId] = view;
         return view;
@@ -511,7 +513,7 @@ public partial class GameController : Node
             var view = FigureView.Create(f, State.CardOf(f), State.OwnerOf(f).Index);
             view.Position = _board.FigureSpot(f.Hex, f.Tail);
             if (f.Tail is { } tail) view.Align(_board.TopCenter(f.Hex), _board.TopCenter(tail));
-            else view.FaceToward(_board.BoardCenter);
+            else view.SetFacing(BoardView.DirectionVector(f.Facing));
             _figuresRoot.AddChild(view);
             _figures[f.Id] = view;
         }

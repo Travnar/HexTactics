@@ -137,7 +137,8 @@ public class ShrineTests
     public void Ember_AddsAnAttackDieForTheHoldingTeam()
     {
         // Sentinel 3 holds the Ember shrine; Halveth attacks Kesh far from it and still gets the die
-        var s = TwoPlayer(1, Map(One('E', 2, 2))).Only(1, 3, 6).Place(3, 2, 2).Place(1, 8, 5).Place(6, 9, 5);
+        var s = TwoPlayer(1, Map(One('E', 2, 2))).Only(1, 3, 6).Place(3, 2, 2).Place(1, 8, 5).Place(6, 9, 5)
+            .FaceToward(1, Hex.FromOffsetOddR(9, 5)).FaceToward(6, Hex.FromOffsetOddR(8, 5));
         var mods = Combat.AttackModifiers(s, s.Figures[1], s.Figures[6]);
         var shrine = Assert.Single(mods, m => m.Kind == ModifierKind.Shrine);
         Assert.Equal(Constants.ShrineBonus, shrine.Dice);

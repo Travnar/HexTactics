@@ -12,6 +12,12 @@ public sealed record Figure(int Id, string UnitId, Hex Hex, int Wounds)
     /// <summary>The second hex of a large figure, beside <see cref="Hex"/>; null for a figure on one hex.</summary>
     public Hex? Tail { get; init; }
 
+    /// <summary>
+    /// The way the figure faces: an index into <see cref="Hex.Directions"/> (see <see cref="Facings"/>). A large figure's
+    /// tail is always the hex directly behind its head.
+    /// </summary>
+    public int Facing { get; init; }
+
     public bool IsLarge => Tail is not null;
 
     /// <summary>Every hex the figure stands on: its head, then its tail if it has one.</summary>

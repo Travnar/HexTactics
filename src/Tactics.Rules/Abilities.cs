@@ -19,6 +19,8 @@ public static class Abilities
     public const string TwinShot = "twin_shot";
     public const string Mend = "mend";
     public const string Undermine = "undermine";
+    /// <summary>Sees all round: attacks and strikes in any direction, and is never attacked from behind.</summary>
+    public const string Watchful = "watchful";
     /// <summary>A special attack: one roll against every figure in a line or burst (<see cref="SpecialAttacks"/>).</summary>
     public const string AreaAttack = "area_attack";
     /// <summary>A special attack: the omen die against one enemy; on the needed roll it takes wounds with no defense.</summary>
@@ -134,6 +136,9 @@ public static class Abilities
         s.CardOf(defender).Has(Spite) && attacker.DistanceTo(defender) == 1 && Dice.Shields(defense) > Dice.Blades(attack);
 
     public static bool IgnoresDisengage(UnitCard c) => c.Has(SlipAway);
+
+    /// <summary>Whether figures of the card see every hex, not only the half in front of them (<see cref="Watchful"/>).</summary>
+    public static bool SeesAllRound(UnitCard c) => c.Has(Watchful);
 
     public static bool HasLeap(UnitCard c) => c.Has(Leap);
 
