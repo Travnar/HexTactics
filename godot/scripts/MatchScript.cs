@@ -27,7 +27,8 @@ namespace Tactics.Game;
 /// <item>hover H · click H · esc. A hex H is "col,row", or best (the lit special target catching the most enemies and no
 /// friend), or off (a hex on the board that isn't lit). The camera centers on H first.</item>
 /// <item>expect &lt;text&gt; (the message line contains it) · expectaiming yes|no · expectlit &lt;n&gt; (that many hexes
-/// lit as special targets) · expectcard &lt;unit id&gt;|none (the large card is out for that unit, or put away) · expectused (the figure selected at the last click has used a special this activation)</item>
+/// lit as special targets) · expectcard &lt;unit id&gt;|none (the large card is out for that unit, or put away) · expectcardclear (it sits below the log, on screen) · expectcolumnclear (the left card column ends before the
+/// centred dice tray, move, attack and initiative panels begin) · expectused (the figure selected at the last click has used a special this activation)</item>
 /// <item>face N (with a destination pinned by the last click: click its arrow for facing N, 0 east then
 /// counter-clockwise) · turn N (click the selected figure's arrow to turn it in place to N) · expectfacing &lt;unit id&gt; N
 /// (some figure of the unit faces N) · expectmoved (the figure selected at the last click or turn has moved or turned this
@@ -256,6 +257,20 @@ public partial class MatchScript : Node
                 Push(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = true });
                 Push(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = false });
                 break;
+            case "expectcolumnclear":
+            {
+                float right = _hud.Table.GetGlobalRect().End.X;
+                float left = new Control[] { _hud.Dice, _hud.Move, _hud.Attack, _hud.Initiative }.Min(c => c.GetGlobalRect().Position.X);
+                Check(right <= left, $"the card column (right edge {right:0}) stays left of the dice tray and panels (from {left:0})");
+                break;
+            }
+            case "expectcardclear":
+            {
+                var rect = _hud.Card.CardRect;
+                Check(_hud.Card.UnitId is not null && rect.Position.Y >= _hud.LogBottom && rect.End.Y <= _hud.Card.GetViewportRect().Size.Y,
+                    $"the large card sits clear of the log and on screen (top {rect.Position.Y:0}, log bottom {_hud.LogBottom:0}, card bottom {rect.End.Y:0})");
+                break;
+            }
             case "expectcard":
             {
                 string? want = rest == "none" ? null : UnitArg(rest);

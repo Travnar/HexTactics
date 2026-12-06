@@ -14,6 +14,7 @@ expecttable 0:master_grell II,F
 confirm
 wait 30
 expectfacedown 1
+expectcolumnclear
 select 1:*
 expectcard 1:*
 screenshot ../.superpowers/sdd/2026-12-06-army-cards/table.png

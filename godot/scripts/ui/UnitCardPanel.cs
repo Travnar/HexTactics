@@ -20,6 +20,9 @@ public partial class UnitCardPanel : Control
     private CardView? _card;
     private Button _close = null!;
 
+    /// <summary>Where the card is drawn on screen (empty when there is none).</summary>
+    public Rect2 CardRect => _card?.GetGlobalRect() ?? new Rect2();
+
     /// <summary>The unit the card shows, or null when it's put away.</summary>
     public string? UnitId => Visible ? _card?.UnitId : null;
 
@@ -62,21 +65,34 @@ public partial class UnitCardPanel : Control
             _card = new CardView(s.CardOf(f), CardSize.Full) { UnitId = unit.Id };
             AddChild(_card);
             MoveChild(_close, -1);
-            _close.Position = new Vector2(CardView.FullWidth - 18, -12);
         }
         else SetSpecials(Array.Empty<(string, string)>());
         Refresh(s);
         Visible = true;
-        Callable.From(Dock).CallDeferred();
+        Dock();
     }
 
-    /// <summary>Right edge, its foot just above the End activation button.</summary>
+    /// <summary>The highest the card's top may reach on screen (just under the log). The HUD sets it.</summary>
+    public Func<float> TopLimit { get; set; } = () => 0;
+
+    // Docked every frame: the card's height settles once its rules text has wrapped, and the screen may be resized.
+    public override void _Process(double delta)
+    {
+        if (Visible) Dock();
+    }
+
+    /// <summary>Right edge, its foot just above the End activation button; scaled down if it would reach the log.</summary>
     private void Dock()
     {
         if (_card is null) return;
         float h = _card.GetCombinedMinimumSize().Y;
-        OffsetLeft = OffsetRight = -CardView.FullWidth - 30; // offsets, not Position: they count from the bottom-right anchor
-        OffsetTop = OffsetBottom = -h - BottomGap;
+        float room = GetViewportRect().Size.Y - BottomGap - TopLimit();
+        float scale = h > room && room > 0 ? room / h : 1;
+        if (_card.Scale.X != scale) _card.Scale = new Vector2(scale, scale);
+        float w = CardView.FullWidth * scale;
+        OffsetLeft = OffsetRight = -w - 30; // offsets, not Position: they count from the bottom-right anchor
+        OffsetTop = OffsetBottom = -h * scale - BottomGap;
+        _close.Position = new Vector2(w - 18, -12);
     }
 
     private const float BottomGap = 62;

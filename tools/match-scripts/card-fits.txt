@@ -1,0 +1,8 @@
+# The large card with a special-attack button fits under the log at 1280x720.
+# Run: <godot> --audio-driver Dummy --position -10000,-10000 --resolution 1280x720 --path godot -- --start=master_grell,ruinmaw --match-script=../tools/match-scripts/card-fits.txt
+approach 0:ruinmaw Chainfire
+select 0:ruinmaw
+wait 10
+expectcardclear
+screenshot ../.superpowers/sdd/2026-12-06-army-cards/card-fits.png
+quit

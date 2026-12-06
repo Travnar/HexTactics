@@ -161,7 +161,7 @@ public partial class CardTable : PanelContainer
             if (p != viewer) _allyFeints[p] = feint;
         if (_turns) KeepHidden(state);
 
-        _otherWidth = OthersHeight(state, viewer, OtherWidth) > room ? OtherWidthTight : OtherWidth;
+        _otherWidth = OthersHeight(state, viewer, OtherWidth) > room || !FitsWide(state, viewer, OtherWidth) ? OtherWidthTight : OtherWidth;
         foreach (var slot in state.Players)
         {
             var p = slot.Id;
@@ -253,6 +253,18 @@ public partial class CardTable : PanelContainer
         grid.AddThemeConstantOverride("v_separation", 6);
         foreach (var unit in units) grid.AddChild(NewCard(s, unit, CardSize.Small, _otherWidth));
         _list.AddChild(grid);
+    }
+
+    /// <summary>How far right the column may reach on screen (where the centred dice tray and panels begin). The HUD sets it.</summary>
+    public Func<float> RightLimit { get; set; } = () => float.MaxValue;
+
+    /// <summary>Whether the widest group, with cards this wide, ends before <see cref="RightLimit"/>.</summary>
+    private bool FitsWide(GameState s, PlayerId viewer, float width)
+    {
+        int perLine = Math.Min(PerLine, s.Players.Where(p => p.Id != viewer)
+            .Select(p => s.Units.Values.Count(u => u.Owner == p.Id)).DefaultIfEmpty(0).Max());
+        float margins = GetThemeStylebox("panel").GetMinimumSize().X;
+        return GlobalPosition.X + margins + perLine * width + (perLine - 1) * 6 + ScrollBarRoom <= RightLimit();
     }
 
     /// <summary>About how tall the other players' groups are with cards this wide.</summary>

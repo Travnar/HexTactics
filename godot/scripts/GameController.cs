@@ -726,7 +726,7 @@ public partial class GameController : Node
             case Phase.Turns:
                 // Online, another player is taking their turn: nothing to click here.
                 _board.ClearHighlights();
-                _hud.Card.Visible = false;
+                _hud.Card.SetSpecials(Array.Empty<(string, string)>());
                 _hud.SetMessage($"Waiting for {_naming.PlayerName(State.ActivePlayer)}.");
                 return;
         }

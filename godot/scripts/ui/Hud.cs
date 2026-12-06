@@ -39,6 +39,10 @@ public partial class Hud : CanvasLayer
 
     private RichTextLabel _status = null!;
     private RichTextLabel _log = null!;
+    private Control _logPanel = null!;
+
+    /// <summary>The log panel's lower edge on screen: the large card keeps below it.</summary>
+    public float LogBottom => _logPanel.GetGlobalRect().End.Y;
     private Label _message = null!;
     private PanelContainer _banner = null!;
     private Label _bannerText = null!;
@@ -124,6 +128,8 @@ public partial class Hud : CanvasLayer
         statusBox.AddChild(Turns);
         column.AddChild(Ui.Panel(statusBox));
         Table = new CardTable();
+        // Left of the centred dice tray, move, attack and initiative panels (the dice tray reaches furthest left).
+        Table.RightLimit = () => layer.GetRect().Size.X / 2 + DiceAt.X - 8;
         column.AddChild(Table);
         var yourRow = Table.YourRow;
         yourRow.SetAnchorsPreset(Control.LayoutPreset.BottomLeft);
@@ -134,6 +140,7 @@ public partial class Hud : CanvasLayer
 
         Card = new UnitCardPanel();
         Card.SetAnchorsPreset(Control.LayoutPreset.BottomRight); // it places itself above End activation, under the log
+        Card.TopLimit = () => LogBottom + 8;
         layer.AddChild(Card);
 
         _log = Ui.Rich(13);
@@ -141,7 +148,7 @@ public partial class Hud : CanvasLayer
         _log.ScrollFollowing = true;
         _log.ScrollActive = true;
         _log.CustomMinimumSize = new Vector2(360, 220);
-        var logPanel = Ui.Panel(_log);
+        var logPanel = _logPanel = Ui.Panel(_log);
         logPanel.SetAnchorsPreset(Control.LayoutPreset.TopRight);
         logPanel.Position = new Vector2(-390, 12);
         layer.AddChild(logPanel);

@@ -99,7 +99,7 @@ public sealed class HumanTurnController
     public void ShowActiveUnit()
     {
         _board.ClearHighlights();
-        _hud.Card.Visible = false;
+        _hud.Card.SetSpecials(Array.Empty<(string, string)>()); // the card stays open; only ✕, Esc or another unit closes it
         if (State.Current is null) return;
         _hud.Dice.Dismiss();
         var unit = State.Units[State.Current.UnitId];
