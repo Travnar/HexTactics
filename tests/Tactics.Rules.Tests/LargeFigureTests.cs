@@ -41,7 +41,7 @@ public class LargeFigureTests
         Assert.Equal(1, CardLoader.FromJson(Card(""))["a"].Size);
         Assert.Equal(2, CardLoader.FromJson(Card(", \"size\": 2"))["a"].Size);
         Assert.Throws<FormatException>(() => CardLoader.FromJson(Card(", \"size\": 3")));
-        Assert.Throws<FormatException>(() => CardLoader.FromJson(Card(", \"size\": 2, \"abilities\": [{ \"id\": \"flying\" }]")));
+        Assert.Throws<FormatException>(() => CardLoader.FromJson(Card(", \"size\": 2, \"abilities\": [{ \"id\": \"leap\" }]")));
     }
 
     [Fact]

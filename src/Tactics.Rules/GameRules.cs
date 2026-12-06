@@ -210,7 +210,7 @@ public static class GameRules
             if (!ignores && (!flies || at == fig.Hex))
             {
                 var strikers = flies
-                    ? Disengage.TakeOffStrikers(s, s.Figures[fig.Id], m.Destination)
+                    ? Disengage.TakeOffStrikers(s, s.Figures[fig.Id], m.Destination, Movement.TailAfter(fig, path))
                     : Disengage.Strikers(s, s.Figures[fig.Id], Movement.Footprint(at, tail), Movement.Footprint(step, tail is null ? null : at));
                 if (strikers.Count > 0 && segment.Count > 0)
                 {

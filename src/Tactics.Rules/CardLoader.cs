@@ -34,7 +34,7 @@ public static class CardLoader
             foreach (var a in abilities) AbilityRegistry.Check(d.Id, a);
             int size = d.Size ?? 1;
             if (size is not (1 or 2)) throw new FormatException($"Card '{d.Id}' has size {size}; a figure stands on 1 or 2 hexes.");
-            if (size == 2 && abilities.FirstOrDefault(a => a.Id is Abilities.Flying or Abilities.Leap or Abilities.Carry
+            if (size == 2 && abilities.FirstOrDefault(a => a.Id is Abilities.Leap or Abilities.Carry
                     or Abilities.Blink or Abilities.Exchange) is { } unfit)
                 throw new FormatException($"Card '{d.Id}': a large figure can't have '{unfit.Id}'.");
             result.Add(d.Id, new UnitCard(d.Id, d.Name, d.Faction, d.Kind, d.FigureCount, d.Life, d.Move, d.Range,

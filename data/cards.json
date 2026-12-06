@@ -54,7 +54,7 @@
     "life": 1, "move": 4, "range": 1, "attack": 3, "defense": 2, "climb": 1,
     "abilities": [{ "id": "undermine", "name": "Undermine",
       "text": "Higher ground gives a defender no extra die against a Hammer's attack." }], "points": 70 },
-  { "id": "ruinmaw", "name": "Ruinmaw, the Loosed Wyrm", "faction": "Unfettered", "kind": "Hero", "figureCount": 1,
+  { "id": "ruinmaw", "name": "Ruinmaw, the Loosed Wyrm", "faction": "Unfettered", "kind": "Hero", "figureCount": 1, "size": 2,
     "kin": "Wyrm", "calling": "Beast",
     "life": 7, "move": 6, "range": 1, "attack": 3, "defense": 3, "climb": 1,
     "abilities": [{ "id": "flying", "name": "Wings", "text": "Flies over height, water, figures and terrain pieces." },

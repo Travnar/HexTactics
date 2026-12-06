@@ -121,12 +121,15 @@ public static class Movement
     /// <see cref="Reachable"/> for a large figure, which moves like a snake: each step takes its head to a hex beside it
     /// (never back onto its tail) and its tail onto the hex the head left. The head's step pays the climb and the Climb
     /// limit; both hexes it ends on must be free of other figures and the same height. Keys are where the head ends; the tail ends on the
-    /// path's second-to-last hex (see <see cref="TailAfter"/>). It never leaps or flies.
+    /// path's second-to-last hex (see <see cref="TailAfter"/>). It never leaps. One that flies takes every step for 1 move
+    /// point over anything (height, water, figures, terrain pieces), never falls, and may not land with either hex on a
+    /// terrain piece; only enemies beside the hexes it takes off from, and beside neither hex it lands on, strike it.
     /// </summary>
     private static IReadOnlyDictionary<Hex, IReadOnlyList<Hex>> ReachableLarge(GameState s, Figure f)
     {
         int budget = MovePoints(s, f);
         bool countStrikes = !Abilities.IgnoresDisengage(s.CardOf(f));
+        bool flies = Abilities.Flies(s.CardOf(f));
         var start = new Snake(f.Hex, f.Tail!.Value, 0);
         var strikes = new Dictionary<Snake, int> { [start] = 0 };
         var prev = new Dictionary<Snake, Snake>();
@@ -136,16 +139,19 @@ public static class Movement
         for (int c = 0; c <= budget; c++)
             foreach (var node in byCost[c].OrderBy(n => n.Head.Q).ThenBy(n => n.Head.R).ThenBy(n => n.Tail.Q).ThenBy(n => n.Tail.R))
             {
-                if (node != start && s.Board.Tiles[node.Head].Terrain == Terrain.Water) continue; // water ends the move
+                if (node != start && !flies && s.Board.Tiles[node.Head].Terrain == Terrain.Water) continue; // water ends the move
                 int fromH = s.HeightAt(node.Head);
                 foreach (var dir in Hex.Directions)
                 {
                     var to = node.Head + dir;
-                    if (to == node.Tail || !s.Board.TryGetTile(to, out var tile) || !CanStep(s, f, node.Head, to, leapStep: false)) continue;
-                    var next = new Snake(to, node.Head, c + StepCost(fromH, tile.Height));
+                    if (to == node.Tail || !s.Board.TryGetTile(to, out var tile)) continue;
+                    if (!flies && !CanStep(s, f, node.Head, to, leapStep: false)) continue;
+                    var next = new Snake(to, node.Head, c + (flies ? 1 : StepCost(fromH, tile.Height)));
                     if (next.Cost > budget) continue;
-                    int step = (countStrikes ? Disengage.Strikers(s, f, [node.Head, node.Tail], [to, node.Head]).Count : 0)
-                               + FallDice(fromH, tile.Height);
+                    // A flier's strikes depend only on where it lands, and are counted there.
+                    int step = flies ? 0
+                        : (countStrikes ? Disengage.Strikers(s, f, [node.Head, node.Tail], [to, node.Head]).Count : 0)
+                          + FallDice(fromH, tile.Height);
                     int total = strikes[node] + step;
                     if (strikes.TryGetValue(next, out var old)) { if (old <= total) continue; }
                     else byCost[next.Cost].Add(next);
@@ -154,16 +160,17 @@ public static class Movement
                 }
             }
 
-        bool Free(Hex h) => s.FigureAt(h) is not { } o || o.Id == f.Id;
-        var best = new Dictionary<Hex, Snake>();
-        foreach (var (node, n) in strikes)
+        bool Free(Hex h) => (s.FigureAt(h) is not { } o || o.Id == f.Id) && !(flies && s.Board.Tiles[h].Feature != Feature.None);
+        var best = new Dictionary<Hex, (Snake Node, int Strikes)>();
+        foreach (var (node, walked) in strikes)
         {
             if (node.Head == f.Hex || !Free(node.Head) || !Free(node.Tail) || !Level(s, node.Head, node.Tail)) continue;
-            if (!best.TryGetValue(node.Head, out var b) || n < strikes[b] || n == strikes[b] && node.Cost < b.Cost)
-                best[node.Head] = node;
+            int n = flies && countStrikes ? Disengage.TakeOffStrikers(s, f, node.Head, node.Tail).Count : walked;
+            if (!best.TryGetValue(node.Head, out var b) || n < b.Strikes || n == b.Strikes && node.Cost < b.Node.Cost)
+                best[node.Head] = (node, n);
         }
         var result = new Dictionary<Hex, IReadOnlyList<Hex>>();
-        foreach (var (hex, node) in best)
+        foreach (var (hex, (node, _)) in best)
         {
             var path = new List<Hex>();
             for (var n = node; n != start; n = prev[n]) path.Add(n.Head);
@@ -196,7 +203,8 @@ public static class Movement
         var card = s.CardOf(f);
         if (Abilities.Flies(card))
             return new MovePreview(figureId, destination, false, path, path.Count,
-                Abilities.IgnoresDisengage(card) ? Array.Empty<int>() : Disengage.TakeOffStrikers(s, f, destination), Burns(s, f, destination));
+                Abilities.IgnoresDisengage(card) ? Array.Empty<int>() : Disengage.TakeOffStrikers(s, f, destination, TailAfter(f, path)),
+                Burns(s, f, destination) || TailAfter(f, path) is { } flownTail && Burns(s, f, flownTail));
         bool ignores = Abilities.IgnoresDisengage(card);
         int cost = 0, steepest = 0, fallDice = 0;
         var strikers = new List<int>();
@@ -241,10 +249,11 @@ public static class Disengage
 {
     /// <summary>
     /// A flying figure's strikers: enemies beside where it takes off that it doesn't land beside, ascending. Nothing it
-    /// flies past on the way strikes it.
+    /// flies past on the way strikes it. A large flier takes off from both its hexes and lands on <paramref name="destination"/>
+    /// and <paramref name="landingTail"/>.
     /// </summary>
-    public static IReadOnlyList<int> TakeOffStrikers(GameState s, Figure mover, Hex destination) =>
-        StrikersForStep(s, mover, mover.Hex, destination);
+    public static IReadOnlyList<int> TakeOffStrikers(GameState s, Figure mover, Hex destination, Hex? landingTail = null) =>
+        Strikers(s, mover, mover.Footprint, Movement.Footprint(destination, landingTail));
 
     /// <summary>Ids of enemy figures adjacent to <paramref name="from"/> but not to <paramref name="to"/>, ascending.</summary>
     public static IReadOnlyList<int> StrikersForStep(GameState s, Figure mover, Hex from, Hex to) => Strikers(s, mover, [from], [to]);
