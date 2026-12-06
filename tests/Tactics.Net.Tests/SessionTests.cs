@@ -1,0 +1,353 @@
+using Tactics.Ai;
+
+namespace Tactics.Net.Tests;
+
+public class SessionTests
+{
+    private const string Version = "test-1";
+    private static readonly string Data = DataHash.Of(TestData.Read("cards.json"), TestData.Read("armies.json"));
+    private static readonly string[] ArmyA = ["warden_halveth", "chainspeaker_orra", "gaol_sentinels"];
+    private static readonly string[] ArmyB = ["kesh_brokenchain", "vell_thornwise", "ashmark_skirmishers"];
+
+    /// <summary>A host, its clients, their links, and what each heard.</summary>
+    private sealed class Table
+    {
+        public readonly InMemoryNetwork Net = new();
+        public HostSession Host = null!;
+        public ITransport HostT = null!;
+        public readonly List<(ITransport T, ClientSession S)> Clients = [];
+        public readonly Dictionary<IMatchLink, List<string>> Notices = new();
+        public readonly Dictionary<IMatchLink, List<string>> Rejections = new();
+        public readonly Dictionary<IMatchLink, List<string>> Endings = new();
+        public readonly Dictionary<IMatchLink, bool> Waiting = new();
+
+        public IEnumerable<IMatchLink> Links => Clients.Select(c => (IMatchLink)c.S).Prepend(Host);
+
+        public void Listen(IMatchLink link)
+        {
+            Notices[link] = [];
+            Rejections[link] = [];
+            Endings[link] = [];
+            Waiting[link] = false;
+            link.Notice += n => Notices[link].Add(n);
+            link.Rejected += r => { Rejections[link].Add(r); Waiting[link] = false; };
+            link.Ended += e => Endings[link].Add(e);
+            link.Applied += (_, _) => Waiting[link] = false;
+            link.Resynced += _ => Waiting[link] = false;
+        }
+
+        public ClientSession Join(string name, string version = Version, string? data = null)
+        {
+            var t = Net.Join();
+            var s = new ClientSession(t, name, version, data ?? Data, TestData.Cards);
+            Clients.Add((t, s));
+            Listen(s);
+            Pump();
+            return s;
+        }
+
+        public void Poll()
+        {
+            HostT.Poll();
+            foreach (var (t, _) in Clients.ToList()) t.Poll();
+        }
+
+        public void Pump(int rounds = 20) { for (int i = 0; i < rounds; i++) Poll(); }
+    }
+
+    /// <summary>A host on Chainridge with <paramref name="clients"/> joined, armies set and everyone ready.</summary>
+    private static Table Ready(int clients = 2, int computers = 1, string? boardJson = null)
+    {
+        var tb = new Table();
+        tb.HostT = tb.Net.Host();
+        var lobby = Lobby.Create("Host", "ridge", "Chainridge", boardJson ?? LobbyTests.RidgeJson);
+        tb.Host = new HostSession(tb.HostT, Version, Data, TestData.Cards, lobby);
+        tb.Listen(tb.Host);
+        for (int i = 2; i < 1 + clients + computers; i++) Assert.Null(tb.Host.Edit(l => l.SetKind(i, SeatKind.Open)));
+        for (int i = 0; i < clients; i++) tb.Join($"Guest{i + 1}");
+        for (int i = 1 + clients; i < 1 + clients + computers; i++)
+        {
+            int seat = i;
+            Assert.Null(tb.Host.Edit(l => l.SetKind(seat, SeatKind.Computer)));
+            Assert.Null(tb.Host.Edit(l => l.SetArmy(seat, ArmyB, TestData.Cards)));
+        }
+        Assert.Null(tb.Host.Edit(l => l.SetArmy(0, ArmyA, TestData.Cards)));
+        Assert.Null(tb.Host.Edit(l => l.SetReady(0, true)));
+        foreach (var (_, c) in tb.Clients)
+        {
+            c.SetArmy(ArmyB);
+            tb.Pump();
+            c.SetReady(true);
+        }
+        tb.Pump();
+        return tb;
+    }
+
+    private static Table Started(int clients = 2, int computers = 1, string? boardJson = null)
+    {
+        var tb = Ready(clients, computers, boardJson);
+        Assert.Null(tb.Host.StartMatch(7));
+        tb.Pump();
+        return tb;
+    }
+
+    /// <summary>Each link's player decides with a GreedyAgent when it's their move; the host decides for computer seats.</summary>
+    private static void Play(Table tb, Func<bool> until, int maxSteps = 200000)
+    {
+        var agents = new Dictionary<int, GreedyAgent>();
+        GreedyAgent Agent(int seat) => agents.TryGetValue(seat, out var a) ? a : agents[seat] = new GreedyAgent((ulong)seat + 11);
+        for (int step = 0; step < maxSteps && !until(); step++)
+        {
+            foreach (var link in tb.Links)
+            {
+                if (tb.Waiting[link] || !Due(link.State, link.LocalSeat)) continue;
+                tb.Waiting[link] = true;
+                link.Propose(Agent(link.LocalSeat.Index).Decide(PlayerView.For(link.State, link.LocalSeat), link.LocalSeat));
+            }
+            foreach (int seat in tb.Host.ComputerSeats)
+            {
+                var p = new PlayerId(seat);
+                if (Due(tb.Host.State, p)) tb.Host.ProposeFor(p, Agent(seat).Decide(PlayerView.For(tb.Host.State, p), p));
+            }
+            tb.Poll();
+        }
+        Assert.True(until(), "the game didn't get there");
+    }
+
+    private static bool Due(GameState s, PlayerId p) => s.Phase switch
+    {
+        Phase.AssignOrders => !s.IsEliminated(p) && !s.Orders.ContainsKey(p),
+        Phase.Turns => s.ActivePlayer == p,
+        _ => false,
+    };
+
+    private static void AllAgree(Table tb)
+    {
+        var hashes = tb.Links.Select(l => StateHash.Of(l.State)).Distinct().ToList();
+        Assert.Single(hashes);
+        Assert.All(tb.Links, l => Assert.DoesNotContain("Out of step with the host", tb.Notices[l]));
+    }
+
+    [Fact]
+    public void VersionMismatch_IsRefused()
+    {
+        var tb = Ready(clients: 0, computers: 1);
+        var c = tb.Join("Late", version: "other");
+        Assert.Equal(["The host has a different version of the game"], tb.Endings[c]);
+    }
+
+    [Fact]
+    public void DataMismatch_IsRefused()
+    {
+        var tb = Ready(clients: 0, computers: 1);
+        var c = tb.Join("Late", data: "not the same cards");
+        Assert.Equal(["The host has a different version of the game"], tb.Endings[c]);
+    }
+
+    [Fact]
+    public void Lobby_ReachesClients_WithTheirOwnView()
+    {
+        var tb = Ready();
+        var c = tb.Clients[0].S;
+        Assert.NotNull(c.Lobby);
+        Assert.Equal(1, c.Seat);
+        Assert.True(c.Lobby!.Lobby.Seats[1].Ready);
+        Assert.Empty(c.Lobby.Lobby.Seats[0].Army); // armies hidden by default
+        Assert.Null(tb.Host.Lobby.WhyNotStart());
+    }
+
+    [Fact]
+    public void TwoRounds_EveryComputerAgrees()
+    {
+        var tb = Started();
+        Play(tb, () => tb.Host.State.Round > 2 || tb.Host.State.Phase == Phase.GameOver);
+        tb.Pump();
+        AllAgree(tb);
+    }
+
+    [Fact]
+    public void FullMatch_EveryComputerAgrees()
+    {
+        var tb = Started();
+        Play(tb, () => tb.Links.All(l => l.State.Phase == Phase.GameOver));
+        AllAgree(tb);
+    }
+
+    [Fact]
+    public void MatchStart_UsesTheHostsBoard()
+    {
+        var ridge = BoardLoader.FromJson(LobbyTests.RidgeJson);
+        var made = BoardWriter.ToJson(new Board("Made Here", ridge.Tiles, ridge.StartZones));
+        var tb = Started(boardJson: made);
+        Assert.All(tb.Links, l => Assert.Equal("Made Here", l.State.Board.Name));
+        AllAgree(tb);
+    }
+
+    [Fact]
+    public void Seats_AreNumberedWithoutClosedGaps()
+    {
+        var tb = Started(clients: 1, computers: 1);
+        Assert.Equal(3, tb.Host.State.PlayerCount);
+        Assert.Equal(new PlayerId(1), tb.Clients[0].S.LocalSeat);
+        Assert.Equal([2], tb.Host.ComputerSeats);
+    }
+
+    [Fact]
+    public void ProposalForAnotherSeat_IsRefused()
+    {
+        var tb = Started();
+        var c = tb.Clients[0].S;
+        c.Propose(new AssignOrders(new PlayerId(0), ["0:warden_halveth", "0:warden_halveth", "0:warden_halveth"]));
+        tb.Pump();
+        Assert.Equal(["That isn't your seat."], tb.Rejections[c]);
+        Assert.False(tb.Host.State.Orders.ContainsKey(new PlayerId(0)));
+    }
+
+    [Fact]
+    public void ProposalBeforeStart_IsRefused()
+    {
+        var tb = Ready();
+        var c = tb.Clients[0].S;
+        c.Propose(new AssignOrders(new PlayerId(1), ["1:kesh_brokenchain", "1:kesh_brokenchain", "1:kesh_brokenchain"]));
+        tb.Pump();
+        Assert.Equal(["The match hasn't started."], tb.Rejections[c]);
+    }
+
+    [Fact]
+    public void IllegalCommand_RejectedOnlyToProposer()
+    {
+        var tb = Started();
+        var (a, b) = (tb.Clients[0].S, tb.Clients[1].S);
+        a.Propose(new AssignOrders(new PlayerId(1), ["1:nobody", "1:nobody", "1:nobody"]));
+        tb.Pump();
+        Assert.Single(tb.Rejections[a]);
+        Assert.Empty(tb.Rejections[b]);
+        Assert.Empty(tb.Rejections[tb.Host]);
+    }
+
+    [Fact]
+    public void SimultaneousOrders_AllAgree()
+    {
+        var tb = Started();
+        var (a, b) = (tb.Clients[0].S, tb.Clients[1].S);
+        a.Propose(new AssignOrders(new PlayerId(1), ["1:kesh_brokenchain", "1:kesh_brokenchain", "1:vell_thornwise"]));
+        b.Propose(new AssignOrders(new PlayerId(2), ["2:vell_thornwise", "2:vell_thornwise", "2:vell_thornwise"]));
+        foreach (var (t, _) in tb.Clients) t.Poll();
+        tb.Pump();
+        Assert.True(tb.Host.State.Orders.ContainsKey(new PlayerId(1)));
+        Assert.True(tb.Host.State.Orders.ContainsKey(new PlayerId(2)));
+        AllAgree(tb);
+    }
+
+    [Fact]
+    public void OutOfStep_Resyncs()
+    {
+        var tb = Started();
+        var c = tb.Clients[0].S;
+        var s = c.State;
+        c.CorruptForTest(s with { Figures = s.Figures.SetItem(1, s.Figures[1] with { Wounds = 1 }) });
+        Play(tb, () => tb.Host.State.Phase == Phase.Turns);
+        tb.Pump();
+        Assert.Contains("Out of step with the host", tb.Notices[c]);
+        Assert.Equal(StateHash.Of(tb.Host.State), StateHash.Of(c.State));
+    }
+
+    [Fact]
+    public void Disconnect_ComputerTakesTheSeat()
+    {
+        var tb = Started();
+        tb.Clients[0].T.Close();
+        tb.Pump();
+        Assert.Contains(1, tb.Host.ComputerSeats);
+        string line = "Guest1 dropped out. The computer plays their seat.";
+        Assert.Contains(line, tb.Notices[tb.Host]);
+        Assert.Contains(line, tb.Notices[tb.Clients[1].S]);
+        Play(tb, () => tb.Host.State.Round > 1);
+    }
+
+    [Fact]
+    public void Leave_IsLikeDroppingOut()
+    {
+        var tb = Started();
+        tb.Clients[0].S.Leave();
+        tb.Pump();
+        Assert.Contains(1, tb.Host.ComputerSeats);
+    }
+
+    [Fact]
+    public void Rejoin_TakesTheSeatBack()
+    {
+        var tb = Started();
+        Play(tb, () => tb.Host.State.Phase == Phase.Turns);
+        tb.Clients[0].T.Close();
+        tb.Clients.RemoveAt(0);
+        tb.Pump();
+        var back = tb.Join("guest1");
+        tb.Pump();
+        Assert.Equal(new PlayerId(1), back.LocalSeat);
+        Assert.Contains("Guest1 is back.", tb.Notices[tb.Host]);
+        Assert.Equal(StateHash.Of(tb.Host.State), StateHash.Of(back.State));
+        if (tb.Host.State.ActivePlayer != new PlayerId(1)) Assert.DoesNotContain(1, tb.Host.ComputerSeats);
+        Play(tb, () => tb.Host.State.Round > 2 || tb.Host.State.Phase == Phase.GameOver);
+        tb.Pump();
+        AllAgree(tb);
+    }
+
+    [Fact]
+    public void Rejoin_DuringOwnActivation_WaitsForItsEnd()
+    {
+        var tb = Started();
+        var seat = new PlayerId(1);
+        Play(tb, () => tb.Host.State.Phase == Phase.Turns && tb.Host.State.ActivePlayer == seat);
+        tb.Clients[0].T.Close();
+        tb.Clients.RemoveAt(0);
+        tb.Pump();
+        tb.Join("Guest1");
+        tb.Pump();
+        Assert.Contains(1, tb.Host.ComputerSeats);
+        tb.Host.ProposeFor(seat, new EndActivation(seat));
+        tb.Pump();
+        Assert.DoesNotContain(1, tb.Host.ComputerSeats);
+    }
+
+    [Fact]
+    public void NewNameMidMatch_IsRefused()
+    {
+        var tb = Started();
+        var c = tb.Join("Stranger");
+        Assert.Equal(["The match has already started."], tb.Endings[c]);
+    }
+
+    [Fact]
+    public void HostClosing_TellsEveryClient()
+    {
+        var tb = Started();
+        tb.Host.Close();
+        tb.Pump();
+        Assert.All(tb.Clients, c => Assert.Equal(["The host left the match"], tb.Endings[c.S]));
+    }
+
+    [Fact]
+    public void Rematch_StartsAgainWithTheSameSeats()
+    {
+        var tb = Started();
+        Play(tb, () => tb.Host.State.Round > 1);
+        Assert.Null(tb.Host.Rematch(99));
+        tb.Pump();
+        Assert.All(tb.Links, l => Assert.Equal(1, l.State.Round));
+        AllAgree(tb);
+    }
+
+    [Fact]
+    public void BackToLobby_ClientsReturnToTheLobby()
+    {
+        var tb = Started();
+        int returned = 0;
+        foreach (var (_, c) in tb.Clients) c.ReturnedToLobby += () => returned++;
+        tb.Host.BackToLobby();
+        tb.Pump();
+        Assert.Equal(2, returned);
+        Assert.False(tb.Host.InMatch);
+        Assert.All(tb.Clients, c => Assert.NotNull(c.S.Lobby));
+    }
+}
