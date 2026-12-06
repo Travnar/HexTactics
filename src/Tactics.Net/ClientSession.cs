@@ -14,7 +14,10 @@ public sealed class ClientSession : IMatchLink
     private readonly IReadOnlyDictionary<string, UnitCard> _cards;
     private GameState? _state;
     private int _nextSeq;
-    private bool _resyncing, _ended;
+    // _caughtUp: the match was just rebuilt from the host's log and no command has agreed since. Falling out of step
+    // again then means this computer plays the rules differently, which another catch-up can't fix.
+    private bool _resyncing, _caughtUp, _ended;
+    private const string OutOfStep = "Out of step with the host";
 
     public ClientSession(ITransport t, string name, string gameVersion, string dataHash, IReadOnlyDictionary<string, UnitCard> cards)
     {
@@ -78,7 +81,8 @@ public sealed class ClientSession : IMatchLink
                 LobbyUpdated?.Invoke();
                 break;
             case MatchStart s:
-                _state = HostSession.Replay(s.Start, [], _cards);
+                if (Rebuild(s.Start, []) is not { } fresh) break;
+                _state = fresh;
                 LocalSeat = new PlayerId(s.YourSeat);
                 _nextSeq = 0;
                 _resyncing = false;
@@ -87,7 +91,9 @@ public sealed class ClientSession : IMatchLink
             case Applied a: OnApplied(a); break;
             case CatchUp c:
                 bool wasInMatch = _state is not null;
-                _state = HostSession.Replay(c.Start, c.Log, _cards);
+                if (Rebuild(c.Start, c.Log) is not { } caught) break;
+                _state = caught;
+                _caughtUp = wasInMatch;
                 LocalSeat = new PlayerId(c.YourSeat);
                 _nextSeq = c.Log.Count;
                 _resyncing = false;
@@ -111,12 +117,25 @@ public sealed class ClientSession : IMatchLink
         {
             _state = r.State;
             _nextSeq++;
+            _caughtUp = false;
             Applied?.Invoke(a.Command, r);
             return;
         }
         _resyncing = true;
-        Notice?.Invoke("Out of step with the host");
-        Send(new ResyncRequest());
+        Notice?.Invoke(OutOfStep);
+        if (_caughtUp) End(OutOfStep);
+        else Send(new ResyncRequest());
+    }
+
+    /// <summary>The match built from the host's start and log, or null (and the session ended) if this computer can't.</summary>
+    private GameState? Rebuild(StartInfo start, IReadOnlyList<Command> log)
+    {
+        try { return HostSession.Replay(start, log, _cards); }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException or KeyNotFoundException or FormatException)
+        {
+            End(OutOfStep);
+            return null;
+        }
     }
 
     private void End(string reason)

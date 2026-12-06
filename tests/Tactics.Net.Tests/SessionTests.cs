@@ -36,10 +36,10 @@ public class SessionTests
             link.Resynced += _ => Waiting[link] = false;
         }
 
-        public ClientSession Join(string name, string version = Version, string? data = null)
+        public ClientSession Join(string name, string version = Version, string? data = null, IReadOnlyDictionary<string, UnitCard>? cards = null)
         {
             var t = Net.Join();
-            var s = new ClientSession(t, name, version, data ?? Data, TestData.Cards);
+            var s = new ClientSession(t, name, version, data ?? Data, cards ?? TestData.Cards);
             Clients.Add((t, s));
             Listen(s);
             Pump();
@@ -250,6 +250,61 @@ public class SessionTests
         tb.Pump();
         Assert.Contains("Out of step with the host", tb.Notices[c]);
         Assert.Equal(StateHash.Of(tb.Host.State), StateHash.Of(c.State));
+    }
+
+    [Fact]
+    public void OutOfStep_ForGood_EndsTheMatch()
+    {
+        // A build whose rules differ (here, every unit rolls more attack dice) but whose data hash matches: catching up
+        // can't fix that, so the client stops with a reason instead of asking for the log forever.
+        var tb = Ready(clients: 0, computers: 1);
+        Assert.Null(tb.Host.Edit(l => l.SetKind(2, SeatKind.Open)));
+        var other = TestData.Cards.ToDictionary(kv => kv.Key, kv => kv.Value with { Attack = kv.Value.Attack + 2 });
+        var odd = tb.Join("Odd", cards: other);
+        odd.SetArmy(ArmyB);
+        tb.Pump();
+        odd.SetReady(true);
+        Assert.Null(tb.Host.Edit(l => l.SetReady(0, true)));
+        tb.Pump();
+        Assert.Null(tb.Host.StartMatch(7));
+        tb.Pump();
+        // Every seat decides from the host's match, so the odd client's proposals are ones the host accepts.
+        var agent = new GreedyAgent(3);
+        bool Done() => tb.Endings[odd].Count > 0 || tb.Notices[odd].Count(n => n == "Out of step with the host") >= 3;
+        for (int step = 0; step < 5000 && !Done() && tb.Host.State.Phase != Phase.GameOver; step++)
+        {
+            var hs = tb.Host.State;
+            foreach (var p in hs.Players.Select(p => p.Id).Where(p => Due(hs, p)))
+            {
+                var c = agent.Decide(PlayerView.For(hs, p), p);
+                if (p == odd.LocalSeat) odd.Propose(c);
+                else if (p == tb.Host.LocalSeat) tb.Host.Propose(c);
+                else tb.Host.ProposeFor(p, c);
+                break;
+            }
+            tb.Pump(3);
+        }
+        Assert.Contains("Out of step with the host", tb.Notices[odd]);
+        Assert.Equal(["Out of step with the host"], tb.Endings[odd]);
+    }
+
+    [Fact]
+    public void MatchItCantBuild_EndsTheMatch()
+    {
+        // A build missing a card the host's armies use: it can't build the match, so it stops with a reason.
+        var tb = Ready(clients: 0, computers: 1);
+        Assert.Null(tb.Host.Edit(l => l.SetKind(2, SeatKind.Open)));
+        var missing = TestData.Cards.Where(kv => kv.Key != ArmyA[0]).ToDictionary(kv => kv.Key, kv => kv.Value);
+        var odd = tb.Join("Odd", cards: missing);
+        odd.SetArmy(ArmyB);
+        tb.Pump();
+        odd.SetReady(true);
+        Assert.Null(tb.Host.Edit(l => l.SetReady(0, true)));
+        tb.Pump();
+        Assert.Null(tb.Host.StartMatch(7));
+        tb.Pump();
+        Assert.Equal(["Out of step with the host"], tb.Endings[odd]);
+        Assert.False(odd.InMatch);
     }
 
     [Fact]
