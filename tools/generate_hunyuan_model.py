@@ -77,6 +77,8 @@ def main() -> None:
     mesh = painter(mesh, image=image)
     print(f"texture: {time.time() - t:.0f} s, peak {torch.cuda.max_memory_allocated() / 1e9:.1f} GB")
 
+    # glTF counts a material with no metallic factor as fully metal; a painted figure is not.
+    mesh.visual.material.metallicFactor = 0.0
     mesh = orient(mesh, args.yaw, args.trim_bottom, z_up=False)
     os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)
     mesh.export(args.output)

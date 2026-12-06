@@ -108,11 +108,18 @@ public static class SceneModels
             for (int s = 0; s < mesh.Mesh.GetSurfaceCount(); s++)
             {
                 // Each figure gets its own material, so a flash tints this figure only. A model with a baked
-                // texture keeps it (matte); one with vertex colors shows those, which come from a photo, so are sRGB.
-                var m = mesh.GetActiveMaterial(s) is StandardMaterial3D { AlbedoTexture: not null } textured
-                    ? (StandardMaterial3D)textured.Duplicate()
-                    : new StandardMaterial3D
-                        { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.6f, Metallic = 0.3f };
+                // texture keeps it, made matte and non-metallic: glTF counts a material with no metallic factor as
+                // fully metal, which shows only reflections and goes black as the figure turns. One with vertex
+                // colors shows those, which come from a photo, so are sRGB.
+                StandardMaterial3D m;
+                if (mesh.GetActiveMaterial(s) is StandardMaterial3D { AlbedoTexture: not null } textured)
+                {
+                    m = (StandardMaterial3D)textured.Duplicate();
+                    m.Metallic = 0f;
+                    m.Roughness = 0.85f;
+                }
+                else m = new StandardMaterial3D
+                    { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.6f, Metallic = 0.3f };
                 mesh.SetSurfaceOverrideMaterial(s, m);
                 materials.Add(m);
             }
