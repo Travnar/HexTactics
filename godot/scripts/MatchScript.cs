@@ -17,11 +17,11 @@ namespace Tactics.Game;
 /// <list type="bullet">
 /// <item>approach &lt;unit id&gt; &lt;special name&gt;: plays whole rounds (every order on that unit; each turn it moves
 /// toward the nearest enemy and ends) until that unit is acting and its special could catch an enemy and no friend.</item>
-/// <item>select &lt;unit id&gt; (a roster click) · special &lt;name&gt; (its button under the card) · end (End activation)</item>
+/// <item>select &lt;unit id&gt; (a roster click; a unit id may be seat:* for that seat's first unit) · special &lt;name&gt; (its button under the card) · end (End activation)</item>
 /// <item>hover H · click H · esc. A hex H is "col,row", or best (the lit special target catching the most enemies and no
 /// friend), or off (a hex on the board that isn't lit). The camera centers on H first.</item>
 /// <item>expect &lt;text&gt; (the message line contains it) · expectaiming yes|no · expectlit &lt;n&gt; (that many hexes
-/// lit as special targets) · expectused (the figure selected at the last click has used a special this activation)</item>
+/// lit as special targets) · expectcard &lt;unit id&gt;|none (the large card is out for that unit, or put away) · expectused (the figure selected at the last click has used a special this activation)</item>
 /// <item>face N (with a destination pinned by the last click: click its arrow for facing N, 0 east then
 /// counter-clockwise) · turn N (click the selected figure's arrow to turn it in place to N) · expectfacing &lt;unit id&gt; N
 /// (some figure of the unit faces N) · expectmoved (the figure selected at the last click or turn has moved or turned this
@@ -125,7 +125,7 @@ public partial class MatchScript : Node
                 _untilFrames = ApproachFrameLimit;
                 _until = () => ApproachStep(unit);
                 return;
-            case "select": _turn.OnRosterUnitClicked(rest); break;
+            case "select": _turn.OnRosterUnitClicked(UnitArg(rest)); break;
             case "special":
                 _aimName = rest;
                 var button = Buttons(_hud.Card).FirstOrDefault(b => b.Text == rest && b.IsVisibleInTree())
@@ -198,6 +198,12 @@ public partial class MatchScript : Node
                 Push(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = true });
                 Push(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = false });
                 break;
+            case "expectcard":
+            {
+                string? want = rest == "none" ? null : UnitArg(rest);
+                Check(_hud.Card.UnitId == want, $"large card shows {rest} (it shows {_hud.Card.UnitId ?? "none"})");
+                break;
+            }
             case "expect": Check(Message.Contains(rest, StringComparison.OrdinalIgnoreCase), $"message has \"{rest}\""); break;
             case "expectaiming":
             {
@@ -421,6 +427,12 @@ public partial class MatchScript : Node
 
     private string Message => _hud.MessageText;
 
+    /// <summary>A unit id, or "seat:*" for that seat's first unit (the computer drafts at random, so its ids aren't known).</summary>
+    private string UnitArg(string arg) =>
+        arg.EndsWith(":*") && int.TryParse(arg[..^2], out int seat)
+            ? State.Units.Values.Where(u => u.Owner.Index == seat).Select(u => u.Id).OrderBy(id => id, StringComparer.Ordinal).FirstOrDefault() ?? arg
+            : arg;
+
     private List<Hex> Lit(Color color) => _board.Highlights().Where(h => h.Color == color).Select(h => h.Hex).ToList();
 
     private void Check(bool ok, string what)
@@ -438,7 +450,7 @@ public partial class MatchScript : Node
     private void PrintState()
     {
         var s = State;
-        var buttons = Buttons(_hud.Card).Where(b => b.IsVisibleInTree()).Select(b => b.Text).ToList();
+        var buttons = Buttons(_hud.Card).Where(b => b.IsVisibleInTree() && b.Text != "✕").Select(b => b.Text).ToList();
         string Count(Color c) => Lit(c).Count.ToString();
         GD.Print($"match: round {s.Round}, phase {s.Phase}, active {(s.Current?.UnitId ?? "-")}, can act {_turn.CanAct()}, " +
                  $"selected {(_turn.Selected?.ToString() ?? "-")}, specials [{string.Join(", ", buttons)}], " +

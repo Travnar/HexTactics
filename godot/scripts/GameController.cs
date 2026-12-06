@@ -129,7 +129,7 @@ public partial class GameController : Node
             LeaveOnline();
             NewGame(_humanCards, Screen.Title);
         };
-        _flow.MatchEscape = () => _turn.BackOut();
+        _flow.MatchEscape = () => _turn.BackOut() || _hud.Card.CloseIfOpen(); // backing out of aiming wins over the card
         _builder = new MapBuilder
         {
             Name = "MapBuilder", Board = _board, Camera = _camera, Panel = _hud.Builder, MouseInWindow = () => _mouseInWindow,
@@ -636,6 +636,7 @@ public partial class GameController : Node
             ? Enumerable.Range(0, d.Slots).Select(k => d[k]?.UnitId).ToList()
             : null;
         _hud.Roster.Refresh(State, _localSeat, _naming.PlayerName, draft);
+        _hud.Card.Refresh(State);
     }
 
     // ---------- the one way state changes ----------

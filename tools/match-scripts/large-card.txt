@@ -1,0 +1,11 @@
+# Opens the large card for an enemy and for your own unit, and puts it away with Esc.
+# Run: <godot> --audio-driver Dummy --position -10000,-10000 --path godot -- --start=master_grell,ruinmaw --match-script=../tools/match-scripts/large-card.txt
+expectcard none
+select 1:*
+expectcard 1:*
+esc
+expectcard none
+select 0:ruinmaw
+expectcard 0:ruinmaw
+screenshot ../.superpowers/sdd/2026-12-06-army-cards/large-card.png
+quit

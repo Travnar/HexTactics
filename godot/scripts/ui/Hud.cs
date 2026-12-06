@@ -100,8 +100,7 @@ public partial class Hud : CanvasLayer
         column.AddChild(Roster);
 
         Card = new UnitCardPanel();
-        Card.SetAnchorsPreset(Control.LayoutPreset.BottomLeft);
-        Card.Position = new Vector2(12, -190);
+        Card.SetAnchorsPreset(Control.LayoutPreset.BottomRight); // it places itself above End activation, under the log
         layer.AddChild(Card);
 
         _log = Ui.Rich(13);

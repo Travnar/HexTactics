@@ -74,15 +74,12 @@ public sealed class OrderMarkers
         _submit(new AssignOrders(_human, ids.Take(Constants.OrdersPerRound).ToList(), ids[Constants.OrdersPerRound]));
     }
 
-    /// <summary>A click on the board while the tray is open: your figure takes an order, any other just shows its card.</summary>
+    /// <summary>A click on a figure or card while the tray is open: its card opens, and if it's yours it takes the picked order.</summary>
     public void ClickWhileAssigning(int figureId)
     {
         var fig = State.Figures[figureId];
-        if (State.Units[fig.UnitId].Owner != _human)
-        {
-            _hud.Card.ShowFigure(State, fig);
-            return;
-        }
+        _hud.Card.ShowFigure(State, fig);
+        if (State.Units[fig.UnitId].Owner != _human) return;
         if (!Draft!.PlaceOn(fig.UnitId, figureId))
         {
             _hud.SetMessage("Every order is placed. Pick one up to move it, or confirm.");

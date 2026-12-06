@@ -7,67 +7,116 @@ using Tactics.Rules;
 namespace Tactics.Game.UI;
 
 /// <summary>
-/// Shows one unit card: name, types, stats, life left and abilities. For your selected figure it also shows a button
-/// for each special attack it can use now (<see cref="SetSpecials"/>).
+/// The large card: a unit's full <see cref="CardView"/>, docked at the right edge under the log, with a ✕ to put it away.
+/// Clicking a figure or a card opens it (<see cref="ShowFigure"/>); clicking another unit replaces it; Esc or ✕ closes it.
+/// Board clicks never close it, since clicking an empty hex is how a figure moves. For your selected figure it also shows
+/// a button for each special attack it can use now (<see cref="SetSpecials"/>), under the card's abilities.
 /// </summary>
 public partial class UnitCardPanel : Control
 {
-    private RichTextLabel _text = null!;
-    private HBoxContainer _specials = null!;
-
     /// <summary>A special attack button was pressed: the ability id.</summary>
     public event Action<string>? SpecialPressed;
 
+    private CardView? _card;
+    private Button _close = null!;
+
+    /// <summary>The unit the card shows, or null when it's put away.</summary>
+    public string? UnitId => Visible ? _card?.UnitId : null;
+
     public override void _Ready()
     {
-        _text = Ui.Rich(15);
-        _text.CustomMinimumSize = new Vector2(300, 0);
-        _specials = new HBoxContainer { Visible = false };
-        _specials.AddThemeConstantOverride("separation", 8);
-        var box = new VBoxContainer();
-        box.AddChild(_text);
-        box.AddChild(_specials);
-        AddChild(Ui.Panel(box));
+        MouseFilter = MouseFilterEnum.Ignore;
+        _close = Ui.Button("✕", () => Visible = false);
+        _close.CustomMinimumSize = new Vector2(30, 30);
+        _close.TooltipText = "Put the card away (Esc)";
+        _close.ZIndex = 1;
+        AddChild(_close);
         Visible = false;
     }
 
     /// <summary>Shows a button per (ability id, name), or hides the row when there are none.</summary>
     public void SetSpecials(IEnumerable<(string Id, string Name)> specials)
     {
-        foreach (var child in _specials.GetChildren()) { _specials.RemoveChild(child); child.QueueFree(); }
+        if (_card is null) return;
+        var row = _card.Specials;
+        foreach (var child in row.GetChildren()) { row.RemoveChild(child); child.QueueFree(); }
         foreach (var (id, name) in specials)
         {
             var button = Ui.Button(name, () => SpecialPressed?.Invoke(id));
             button.TooltipText = "Use this instead of attacking: then click where to aim it.";
-            _specials.AddChild(button);
+            button.CustomMinimumSize = new Vector2(0, 32);
+            button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            row.AddChild(button);
         }
-        _specials.Visible = _specials.GetChildCount() > 0;
+        row.Visible = row.GetChildCount() > 0;
+        _card.UpdateMinimumSize();
     }
 
+    /// <summary>Opens the card of <paramref name="f"/>'s unit, with its life and wounds as they stand.</summary>
     public void ShowFigure(GameState s, Figure f)
     {
-        SetSpecials(Array.Empty<(string, string)>());
-        var card = s.CardOf(f);
         var unit = s.Units[f.UnitId];
-        var color = Ui.Hex(VisualCatalog.PlayerColor(unit.Owner.Index));
-        string life = card.Kind == UnitKind.Squad
-            ? $"{s.LivingFigures(unit).Count()} of {card.FigureCount} figures"
-            : $"{card.Life - f.Wounds} / {card.Life}";
-        _text.Text =
-            $"[b][color=#{color}]{card.Name}[/color][/b]  [i]{card.Faction} {card.Kind}[/i]\n" +
-            TypeLine(card) + "\n" +
-            $"Life {life}\n" +
-            $"Move {card.Move}   Range {card.Range}   Climb {card.Climb}\n" +
-            $"Attack {card.Attack}   Defense {card.Defense}\n" +
-            AbilityLines(card);
+        if (_card?.UnitId != unit.Id)
+        {
+            _card?.QueueFree();
+            _card = new CardView(s.CardOf(f), CardSize.Full) { UnitId = unit.Id };
+            AddChild(_card);
+            MoveChild(_close, -1);
+            _close.Position = new Vector2(CardView.FullWidth - 18, -12);
+        }
+        else SetSpecials(Array.Empty<(string, string)>());
+        Refresh(s);
         Visible = true;
+        Callable.From(Dock).CallDeferred();
     }
 
-    /// <summary>"Unique Human Warden" or "Common Ashborn Raider": whether it can be drafted again, then its kin and calling.</summary>
-    public static string TypeLine(UnitCard card) =>
-        $"[i]{(card.Unique ? "Unique" : "Common")} {card.Kin} {card.Calling}[/i]".Replace("  ", " ");
+    /// <summary>Right edge, its foot just above the End activation button.</summary>
+    private void Dock()
+    {
+        if (_card is null) return;
+        float h = _card.GetCombinedMinimumSize().Y;
+        OffsetLeft = OffsetRight = -CardView.FullWidth - 30; // offsets, not Position: they count from the bottom-right anchor
+        OffsetTop = OffsetBottom = -h - BottomGap;
+    }
 
-    /// <summary>The card's abilities as BBCode, one "[b]Name:[/b] text" line each, or "No abilities." for a plain card.</summary>
-    public static string AbilityLines(UnitCard card) =>
-        card.Abilities.Length == 0 ? "[i]No abilities.[/i]" : string.Join("\n", card.Abilities.Select(a => $"[b]{a.Name}:[/b] {a.Text}"));
+    private const float BottomGap = 62;
+
+    /// <summary>Re-reads the shown unit's life, wounds and figures from <paramref name="s"/>.</summary>
+    public void Refresh(GameState s)
+    {
+        if (_card?.UnitId is not { } id || !s.Units.TryGetValue(id, out var unit)) return;
+        CardTokens.Show(_card, s, unit);
+    }
+
+    /// <summary>Puts the card away if it's out; whether it was.</summary>
+    public bool CloseIfOpen()
+    {
+        if (!Visible) return false;
+        Visible = false;
+        return true;
+    }
+}
+
+/// <summary>A table or large card's title, life, wounds, figures and fallen state, read from a unit as it stands.</summary>
+public static class CardTokens
+{
+    public static void Show(CardView card, GameState s, Unit unit)
+    {
+        var c = s.Cards[unit.CardId];
+        var living = s.LivingFigures(unit).ToList();
+        card.SetTitle(Hud.UnitCardName(s, unit));
+        if (c.Kind == UnitKind.Squad)
+        {
+            card.SetFigures(living.Count, c.FigureCount);
+            card.SetLife(living.Count, c.FigureCount);
+            card.SetWounds(0);
+        }
+        else
+        {
+            int wounds = living.Count > 0 ? living[0].Wounds : c.Life;
+            card.SetLife(c.Life - wounds, c.Life);
+            card.SetWounds(living.Count > 0 ? wounds : 0);
+        }
+        card.SetFallen(living.Count == 0);
+    }
 }
