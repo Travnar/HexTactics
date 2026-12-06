@@ -237,7 +237,7 @@ public static class FigureModels
         public readonly List<StandardMaterial3D> Materials = new();
 
         private readonly Color _owner, _faction;
-        private StandardMaterial3D? _ownerMat, _ownerRim, _bodyMat, _dark, _light, _metal, _darkMetal, _wood, _skin, _black;
+        private StandardMaterial3D? _ownerMat, _baseRim, _baseTop, _bodyMat, _dark, _light, _metal, _darkMetal, _wood, _skin, _black;
 
         public Kit(Color owner, Color faction)
         {
@@ -248,7 +248,8 @@ public static class FigureModels
 
         // The palette: each material is made the first time a builder uses it, and belongs to this figure alone (Flash tints it).
         public StandardMaterial3D Owner => _ownerMat ??= Make(_owner);
-        public StandardMaterial3D OwnerRim => _ownerRim ??= Make(_owner.Darkened(0.55f));
+        public StandardMaterial3D BaseRim => _baseRim ??= Make(VisualCatalog.FigureBaseRim);
+        public StandardMaterial3D BaseTop => _baseTop ??= Make(VisualCatalog.FigureBase);
         public StandardMaterial3D Body => _bodyMat ??= Make(_faction);
         public StandardMaterial3D Dark => _dark ??= Make(_faction.Darkened(0.5f));
         public StandardMaterial3D Light => _light ??= Make(_faction.Lightened(0.35f));
@@ -265,15 +266,15 @@ public static class FigureModels
             return m;
         }
 
-        /// <summary>The base disc in the owner's color, on a slightly wider, darker rim. Not part of the bobbing body.</summary>
+        /// <summary>The dark gray base disc, on a slightly wider, darker rim. Not part of the bobbing body.</summary>
         public void AddBase(float radius)
         {
             Add(Root, Shared(("base", radius, radius + 0.02f, BaseHeight), () => new CylinderMesh
                 { TopRadius = radius, BottomRadius = radius + 0.02f, Height = BaseHeight, RadialSegments = 24, Rings = 1 }),
-                OwnerRim, new Vector3(0, BaseHeight / 2f, 0));
+                BaseRim, new Vector3(0, BaseHeight / 2f, 0));
             Add(Root, Shared(("base", radius - 0.04f, radius - 0.04f, 0.01f), () => new CylinderMesh
                 { TopRadius = radius - 0.04f, BottomRadius = radius - 0.04f, Height = 0.01f, RadialSegments = 24, Rings = 1 }),
-                Owner, new Vector3(0, BaseHeight + 0.004f, 0));
+                BaseTop, new Vector3(0, BaseHeight + 0.004f, 0));
         }
 
         public void Box(Vector3 size, StandardMaterial3D m, Vector3 at, Vector3? rotation = null) =>

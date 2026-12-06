@@ -176,7 +176,7 @@ public static class VisualCatalog
     /// body in the faction's color. An unknown visual id gets the generic hero or squad figure.
     /// </summary>
     public static FigureModel BuildFigure(UnitCard card, int seat) =>
-        SceneModels.BuildFigure(card.VisualId, card.Kind, PlayerColor(seat), FactionColor(card.Faction)) ?? FigureModels.Build(card.VisualId, card.Kind, PlayerColor(seat), FactionColor(card.Faction));
+        SceneModels.BuildFigure(card.VisualId, card.Kind, FactionColor(card.Faction)) ?? FigureModels.Build(card.VisualId, card.Kind, PlayerColor(seat), FactionColor(card.Faction));
 
     /// <summary>
     /// Added to a figure's (unit) direction to the board center to choose its facing: a lean toward the default camera
@@ -188,6 +188,9 @@ public static class VisualCatalog
     public static readonly Color ModelMetal = new(0.66f, 0.68f, 0.72f);
     public static readonly Color ModelWood = new(0.46f, 0.31f, 0.18f);
     public static readonly Color ModelSkin = new(0.86f, 0.68f, 0.54f);
+    /// <summary>Every figure's base: dark gray on top, a shade darker round the rim, whoever owns it.</summary>
+    public static readonly Color FigureBase = new(0.2f, 0.2f, 0.21f);
+    public static readonly Color FigureBaseRim = new(0.12f, 0.12f, 0.13f);
 
     public static readonly Color MoveHighlight = new(0.35f, 0.55f, 1f, 0.6f);
     /// <summary>The path of the previewed move: a brighter blue than <see cref="MoveHighlight"/>.</summary>

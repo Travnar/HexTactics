@@ -47,9 +47,9 @@ public static class SceneModels
         ["linkward_guard"] = "linkward_guard.glb",
     };
 
-    public static FigureModel? BuildFigure(string visualId, UnitKind kind, Color owner, Color faction)
+    public static FigureModel? BuildFigure(string visualId, UnitKind kind, Color faction)
     {
-        if (Enabled && GeneratedFigures.TryGetValue(visualId, out var file)) return BuildGenerated(file, kind, owner);
+        if (Enabled && GeneratedFigures.TryGetValue(visualId, out var file)) return BuildGenerated(file, kind);
         if (!Enabled || !Figures.TryGetValue(visualId, out var spec)) return null;
         bool hero = kind == UnitKind.Hero;
         float targetHeight = hero ? 1.15f : 0.85f, radius = hero ? 0.38f : 0.27f;
@@ -80,7 +80,7 @@ public static class SceneModels
 
         var materials = new List<StandardMaterial3D>();
         OwnMaterials(character, materials, faction);
-        AddBase(root, radius, owner, materials);
+        AddBase(root, radius, materials);
         return new FigureModel(root, BaseHeight + targetHeight, radius, materials, new Animator(player));
     }
 
@@ -88,7 +88,7 @@ public static class SceneModels
     /// A generated figure: no skeleton or animations, so it sits under <see cref="FigureModels.BodyName"/> and
     /// <see cref="FigureView"/> bobs it like a primitive model. Its colors are in the vertices.
     /// </summary>
-    private static FigureModel BuildGenerated(string file, UnitKind kind, Color owner)
+    private static FigureModel BuildGenerated(string file, UnitKind kind)
     {
         bool hero = kind == UnitKind.Hero;
         float targetHeight = hero ? 1.15f : 0.85f, radius = hero ? 0.38f : 0.27f;
@@ -114,7 +114,7 @@ public static class SceneModels
                 materials.Add(m);
             }
         }
-        AddBase(root, radius, owner, materials);
+        AddBase(root, radius, materials);
         return new FigureModel(root, BaseHeight + targetHeight, radius, materials);
     }
 
@@ -196,10 +196,10 @@ public static class SceneModels
         }
     }
 
-    private static void AddBase(Node3D root, float radius, Color owner, List<StandardMaterial3D> materials)
+    private static void AddBase(Node3D root, float radius, List<StandardMaterial3D> materials)
     {
-        var rim = new StandardMaterial3D { AlbedoColor = owner.Darkened(0.55f), Roughness = 0.8f };
-        var top = new StandardMaterial3D { AlbedoColor = owner, Roughness = 0.8f };
+        var rim = new StandardMaterial3D { AlbedoColor = VisualCatalog.FigureBaseRim, Roughness = 0.8f };
+        var top = new StandardMaterial3D { AlbedoColor = VisualCatalog.FigureBase, Roughness = 0.8f };
         materials.Add(rim);
         materials.Add(top);
         root.AddChild(new MeshInstance3D

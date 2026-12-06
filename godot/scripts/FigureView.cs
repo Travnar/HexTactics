@@ -200,13 +200,13 @@ public partial class FigureView : Node3D
     /// it is moving passes <paramref name="leanToCamera"/> false to face the point squarely.
     /// </summary>
     /// <summary>
-    /// A large figure's long base: a stadium in a darker owner color, reaching from the tail's hex to the head's, with the
+    /// A large figure's long base: a dark gray stadium, reaching from the tail's hex to the head's, with the
     /// rings stretched along it. It turns with <see cref="Align"/>.
     /// </summary>
     private void AddLongBase(float radius)
     {
         float span = BoardView.HexSize * Mathf.Sqrt(3f); // centre to centre of neighbouring hexes
-        var material = new StandardMaterial3D { AlbedoColor = _ownerColor.Darkened(0.45f), Roughness = 0.8f };
+        var material = new StandardMaterial3D { AlbedoColor = VisualCatalog.FigureBase, Roughness = 0.8f };
         _longBase = new Node3D { Name = "LongBase" };
         foreach (float z in new[] { -span / 2f, span / 2f })
             _longBase.AddChild(new MeshInstance3D
