@@ -1,6 +1,7 @@
 """Turn a TripoSR mesh into a game-ready figure model.
 
-TripoSR writes a dense, vertex-colored mesh with Z up. This script:
+TripoSR writes a dense, vertex-colored mesh with Z up. This script (and tools/generate_textured_model.py, which
+uses its functions to make a textured figure straight from an image):
   * cuts it down to about --faces triangles (keeping each vertex's color from the nearest original vertex),
   * turns it so Y is up and the figure faces +Z (the game's convention), using --yaw to set which way is front,
   * optionally cuts off a pedestal (--trim-bottom) and straightens a lean (--straighten),
@@ -12,7 +13,7 @@ It needs trimesh, fast-simplification, scipy and Pillow, which TripoSR's own env
 
 The figures in godot/assets/generated were made with:
     linkward_guard.glb  --yaw -90 --faces 4000 --straighten
-    ruinmaw.glb         --yaw 180 --faces 8000   (from the main view of the dragon concept sheet)
+    ruinmaw.glb         by tools/generate_textured_model.py (see there)
 """
 import argparse
 
@@ -22,17 +23,26 @@ from PIL import Image
 from scipy.spatial import cKDTree
 
 
-def prepare(path: str, faces: int, yaw: float, trim_bottom: float, straighten: bool) -> trimesh.Trimesh:
-    src = trimesh.load(path, force="mesh")
-    colors = np.asarray(src.visual.vertex_colors)
-
+def simplify(vertices: np.ndarray, faces: np.ndarray, target: int) -> tuple[np.ndarray, np.ndarray]:
+    """Cuts a mesh down to about <target> triangles."""
     import fast_simplification
 
-    ratio = max(0.0, 1.0 - faces / len(src.faces))
-    verts, tris = fast_simplification.simplify(src.vertices, src.faces, target_reduction=ratio)
+    ratio = max(0.0, 1.0 - target / len(faces))
+    return fast_simplification.simplify(vertices, faces, target_reduction=ratio)
+
+
+def prepare(path: str, faces: int, yaw: float, trim_bottom: float, straighten: bool) -> trimesh.Trimesh:
+    """A vertex-colored TripoSR mesh, simplified (each vertex keeping the nearest original vertex's color) and oriented."""
+    src = trimesh.load(path, force="mesh")
+    colors = np.asarray(src.visual.vertex_colors)
+    verts, tris = simplify(src.vertices, src.faces, faces)
     _, nearest = cKDTree(src.vertices).query(verts)
     mesh = trimesh.Trimesh(verts, tris, vertex_colors=colors[nearest], process=True)
+    return orient(mesh, yaw, trim_bottom, straighten)
 
+
+def orient(mesh: trimesh.Trimesh, yaw: float, trim_bottom: float = 0.0, straighten: bool = False) -> trimesh.Trimesh:
+    """Turns a TripoSR mesh (Z up) to the game's convention: Y up, facing +Z, one unit tall on y = 0. Keeps UVs."""
     # Z up -> Y up, then turn about the new vertical axis so the figure looks down +Z.
     mesh.apply_transform(trimesh.transformations.rotation_matrix(-np.pi / 2, [1, 0, 0]))
     mesh.apply_transform(trimesh.transformations.rotation_matrix(np.radians(yaw), [0, 1, 0]))
@@ -69,7 +79,8 @@ def prepare(path: str, faces: int, yaw: float, trim_bottom: float, straighten: b
 def preview(mesh: trimesh.Trimesh, path: str, size: int = 256) -> None:
     """Four orthographic splats of the vertices, viewed from +Z (front), +X, -Z and -X, nearest point drawn last."""
     pts = mesh.vertices / max(mesh.extents)  # fit the widest side, for long or winged models
-    cols = np.asarray(mesh.visual.vertex_colors)[:, :3]
+    visual = mesh.visual.to_color() if mesh.visual.kind == "texture" else mesh.visual
+    cols = np.asarray(visual.vertex_colors)[:, :3]
     panels = []
     for ang in (0, 90, 180, 270):
         a = np.radians(ang)

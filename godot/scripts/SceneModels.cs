@@ -107,10 +107,12 @@ public static class SceneModels
         {
             for (int s = 0; s < mesh.Mesh.GetSurfaceCount(); s++)
             {
-                // Each figure gets its own material, so a flash tints this figure only.
-                // The colors come from a photo, so they are sRGB, not linear.
-                var m = new StandardMaterial3D
-                    { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.6f, Metallic = 0.3f };
+                // Each figure gets its own material, so a flash tints this figure only. A model with a baked
+                // texture keeps it (matte); one with vertex colors shows those, which come from a photo, so are sRGB.
+                var m = mesh.GetActiveMaterial(s) is StandardMaterial3D { AlbedoTexture: not null } textured
+                    ? (StandardMaterial3D)textured.Duplicate()
+                    : new StandardMaterial3D
+                        { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.6f, Metallic = 0.3f };
                 mesh.SetSurfaceOverrideMaterial(s, m);
                 materials.Add(m);
             }
