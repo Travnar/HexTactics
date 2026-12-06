@@ -8,5 +8,6 @@
   <ItemGroup>
     <ProjectReference Include="..\src\Tactics.Rules\Tactics.Rules.csproj" />
     <ProjectReference Include="..\src\Tactics.Ai\Tactics.Ai.csproj" />
+    <ProjectReference Include="..\src\Tactics.Net\Tactics.Net.csproj" />
   </ItemGroup>
 </Project>
