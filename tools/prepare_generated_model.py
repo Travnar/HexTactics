@@ -12,7 +12,7 @@ It needs trimesh, fast-simplification, scipy and Pillow, which TripoSR's own env
 
 The figures in godot/assets/generated were made with:
     linkward_guard.glb  --yaw -90 --faces 4000 --straighten
-    ruinmaw.glb         --yaw 180 --faces 6000 --trim-bottom 0.1
+    ruinmaw.glb         --yaw 180 --faces 8000   (from the main view of the dragon concept sheet)
 """
 import argparse
 
@@ -68,7 +68,7 @@ def prepare(path: str, faces: int, yaw: float, trim_bottom: float, straighten: b
 
 def preview(mesh: trimesh.Trimesh, path: str, size: int = 256) -> None:
     """Four orthographic splats of the vertices, viewed from +Z (front), +X, -Z and -X, nearest point drawn last."""
-    pts = mesh.vertices
+    pts = mesh.vertices / max(mesh.extents)  # fit the widest side, for long or winged models
     cols = np.asarray(mesh.visual.vertex_colors)[:, :3]
     panels = []
     for ang in (0, 90, 180, 270):
