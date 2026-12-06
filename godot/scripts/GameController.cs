@@ -635,6 +635,7 @@ public partial class GameController : Node
         var draft = _markers.Draft is { } d && State.Phase == Phase.AssignOrders
             ? Enumerable.Range(0, d.Slots).Select(k => d[k]?.UnitId).ToList()
             : null;
+        _hud.Table.OrdersOpen = _markers.OrderTrayOpen;
         _hud.Table.Refresh(State, _localSeat, _naming.PlayerName, draft);
         _hud.Card.Refresh(State);
     }

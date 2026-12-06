@@ -1,0 +1,18 @@
+# Places orders by dropping markers on your cards: refused on enemy cards, picked up again, and refused once confirmed.
+# Run: <godot> --audio-driver Dummy --position -10000,-10000 --path godot -- --start=master_grell,gaol_sentinels,warden_halveth --match-script=../tools/match-scripts/orders-drop.txt
+expectdrop 0 1:* no
+drop 0 0:master_grell
+expecttable 0:master_grell I
+drop 1 0:master_grell
+expecttable 0:master_grell I,II
+pickup 1
+expecttable 0:master_grell I
+drop 1 0:gaol_sentinels
+drop 2 0:gaol_sentinels
+drop 3 0:warden_halveth
+expecttable 0:gaol_sentinels II,III
+expecttable 0:warden_halveth F
+screenshot ../.superpowers/sdd/2026-12-06-army-cards/orders-drop.png
+confirm
+expectdrop 0 0:master_grell no
+quit

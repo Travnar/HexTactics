@@ -85,9 +85,9 @@ public partial class Hud : CanvasLayer
     private const float StatusWidth = 300;
     // Where the dice tray, move panel and message line sit with nothing along the bottom-left edge.
     private static readonly Vector2 DiceAt = new(-220, -290), MoveAt = new(-212, -150);
-    private const float MessageY = -50;
+    private const float MessageBottom = 22; // the message line's foot, above the screen's bottom edge
 
-    /// <summary>Keeps the dice tray and move panel above your row of cards, and the message line beside it.</summary>
+    /// <summary>Keeps the dice tray and move panel above your row of cards, and the marker holder and message line beside it.</summary>
     public override void _Process(double delta)
     {
         if (Table is null || !MatchLayer.Visible) return;
@@ -95,14 +95,18 @@ public partial class Hud : CanvasLayer
         float lift = row.Visible ? row.Size.Y + 10 : 0;
         Dice.Position = Dice.Position with { Y = Dice.GetParentAreaSize().Y + DiceAt.Y - lift };
         Move.Position = Move.Position with { Y = Move.GetParentAreaSize().Y + MoveAt.Y - lift };
-        // The message line keeps its place at the bottom, centered in the room between your row and End activation.
+        // The marker holder sits beside your row, its foot on the row's.
+        float height = Orders.GetParentAreaSize().Y;
+        float rowRight = row.Visible ? row.Position.X + row.Size.X + 16 : 12;
+        Orders.Position = new Vector2(rowRight, height - 10 - Orders.Panel.Size.Y);
+        // The message line keeps its place at the bottom, centered in the room between your row (and the holder) and End activation.
         float width = _message.GetParentAreaSize().X;
-        float left = row.Visible ? row.Position.X + row.Size.X + 16 : 0;
+        float left = Orders.Visible ? Orders.Position.X + Orders.Panel.Size.X + 16 : row.Visible ? rowRight : 0;
         float right = width - 200;
         float w = Mathf.Max(200, right - left);
-        _message.Position = new Vector2(left + (right - left - w) / 2, _message.GetParentAreaSize().Y + MessageY);
-        _message.Size = _message.Size with { X = w };
         _message.CustomMinimumSize = new Vector2(w, 0);
+        _message.Size = new Vector2(w, 0); // shrinks to its lines, which grow upward from the bottom
+        _message.Position = new Vector2(left + (right - left - w) / 2, _message.GetParentAreaSize().Y - MessageBottom - _message.Size.Y);
     }
 
     private void BuildMatchHud(Control layer)
@@ -189,10 +193,8 @@ public partial class Hud : CanvasLayer
         Attack.Position = new Vector2(-200, -130);
         layer.AddChild(Attack);
 
-        // Low on the screen, so the figures you place orders on stay clickable.
+        // Beside your row of cards (see _Process), so the figures you place orders on stay clickable.
         Orders = new OrderTray();
-        Orders.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
-        Orders.Position = new Vector2(-242, -275);
         layer.AddChild(Orders);
     }
 

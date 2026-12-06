@@ -22,6 +22,25 @@ public partial class CardTable : PanelContainer
     private const int ScrollBarRoom = 14;
 
     public event Action<string>? UnitClicked;
+    /// <summary>An order marker was dropped on one of your cards: (slot, unit id).</summary>
+    public event Action<int, string>? OrderDropped;
+    /// <summary>One of your markers on a card was clicked: its slot, to pick it up.</summary>
+    public event Action<int>? MarkerPicked;
+    /// <summary>One of your markers was dragged off a card and dropped where nothing takes it: its slot, to take it back.</summary>
+    public event Action<int>? MarkerDragMissed;
+
+    /// <summary>Whether you are placing orders: your living units' cards then take dropped markers.</summary>
+    public bool OrdersOpen
+    {
+        get => _ordersOpen;
+        set
+        {
+            _ordersOpen = value;
+            foreach (var (unit, card) in _cards.Values) card.AcceptsOrders = TakesOrders(unit, card);
+        }
+    }
+    private bool _ordersOpen;
+    private int? _draggingSlot; // one of your markers being dragged off a card
 
     /// <summary>Your cards along the bottom-left edge, with the label above them. The HUD adds it to the screen.</summary>
     public Control YourRow => _yourRow;
@@ -74,6 +93,16 @@ public partial class CardTable : PanelContainer
         Visible = false;
     }
 
+    public override void _Notification(int what)
+    {
+        // Drag end reaches every node, so this hears it even if the card the marker came from was rebuilt meanwhile.
+        if (what != (int)NotificationDragEnd || _draggingSlot is not int slot) return;
+        _draggingSlot = null;
+        if (!GetViewport().GuiIsDragSuccessful()) MarkerDragMissed?.Invoke(slot);
+    }
+
+    private bool TakesOrders(Unit unit, CardView card) => _ordersOpen && unit.Owner == _viewer && !card.Fallen;
+
     public override void _Process(double delta)
     {
         if (!Visible) return;
@@ -106,6 +135,9 @@ public partial class CardTable : PanelContainer
         Visible = false;
         _yourRow.Visible = false;
     }
+
+    /// <summary>Your own cards along the bottom edge.</summary>
+    public IEnumerable<CardView> YourCards() => _yourCards.GetChildren().OfType<CardView>();
 
     /// <summary>The table card of this unit, or null.</summary>
     public CardView? CardFor(string unitId) => _cards.TryGetValue(unitId, out var c) ? c.Card : null;
@@ -234,6 +266,10 @@ public partial class CardTable : PanelContainer
         CardTokens.Show(card, s, unit);
         string id = unit.Id;
         card.Clicked += () => UnitClicked?.Invoke(id);
+        card.OrderDropped += slot => OrderDropped?.Invoke(slot, id);
+        card.MarkerClicked += slot => MarkerPicked?.Invoke(slot);
+        card.MarkerDragged += slot => _draggingSlot = slot;
+        card.AcceptsOrders = TakesOrders(unit, card);
         _cards[unit.Id] = (unit, card);
         return card;
     }

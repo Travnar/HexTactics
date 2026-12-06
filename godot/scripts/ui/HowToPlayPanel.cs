@@ -49,7 +49,9 @@ public partial class HowToPlayPanel : Control
             "(I, II and III) on their own units, and a Feint marker (F) as well. A unit may hold more than one. Once turns begin, " +
             "everyone sees where the face-down markers sit (a ? on their army cards for each) but not which is which, until each " +
             "order is revealed on its turn. The Feint is never revealed and does nothing: it is there to keep the other side " +
-            "guessing which unit will move.\n\n" +
+            "guessing which unit will move. To place a marker, drag it from the holder beside your cards onto one of your " +
+            "cards, or click it and then click a card or one of that unit's figures. Drag a placed marker to another card, or " +
+            "off the cards to take it back, and confirm once all four are down.\n\n" +
             H("Initiative") +
             $"Once orders are placed, every player rolls a d{Constants.InitiativeDieSides}; the highest goes first and ties roll again. " +
             "Turns then run Order I for every player in initiative order, then Order II, then Order III.\n\n" +

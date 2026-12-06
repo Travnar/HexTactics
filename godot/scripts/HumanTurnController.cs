@@ -76,6 +76,9 @@ public sealed class HumanTurnController
         hud.Orders.ChipPressed += markers.OnChipPressed;
         hud.Orders.Confirmed += markers.OnOrdersConfirmed;
         hud.Table.UnitClicked += OnTableUnitClicked;
+        hud.Table.OrderDropped += markers.PlaceOnUnit;
+        hud.Table.MarkerPicked += markers.OnChipPressed;
+        hud.Table.MarkerDragMissed += markers.DragEndedUnplaced;
         hud.EndActivationPressed += () => { if (CanAct()) submit(new EndActivation(human())); };
         hud.Attack.Rolled += attack.OnAttackRolled;
         hud.Attack.Cancelled += attack.OnAttackCancelled;

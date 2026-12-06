@@ -49,8 +49,8 @@ public sealed class OrderMarkers
     {
         Draft ??= new OrderDraft(Constants.OrdersPerRound + 1); // I, II, III and the Feint
         _hud.Dice.Dismiss();
-        _hud.Orders.Open(Draft);
-        _hud.SetMessage("Pick an order, then click one of your figures to give it that order.");
+        _hud.Orders.Open(Draft, State.Round);
+        _hud.SetMessage("Drag an order onto one of your cards, or pick one and click a card or figure.");
         RefreshMarkers();
         DraftChanged?.Invoke();
     }
@@ -61,6 +61,27 @@ public sealed class OrderMarkers
     {
         if (!OrderTrayOpen) return;
         Draft!.Pick(slot);
+        _hud.Orders.Refresh();
+        RefreshMarkers();
+        DraftChanged?.Invoke();
+    }
+
+    /// <summary>A marker dropped on your unit's card: it goes on the unit's first living figure, as a click there would place it.</summary>
+    public void PlaceOnUnit(int slot, string unitId)
+    {
+        if (!OrderTrayOpen || !State.Units.TryGetValue(unitId, out var unit) || unit.Owner != _human) return;
+        var first = State.LivingFigures(unit).FirstOrDefault();
+        if (first is null) return;
+        Draft!.Pick(slot);
+        Place(first);
+    }
+
+    /// <summary>A marker dragged off a card and let go where nothing takes it: it comes off.</summary>
+    public void DragEndedUnplaced(int slot)
+    {
+        if (!OrderTrayOpen) return;
+        Draft!.Remove(slot);
+        _hud.SetMessage("Drag an order onto one of your cards, or pick one and click a card or figure.");
         _hud.Orders.Refresh();
         RefreshMarkers();
         DraftChanged?.Invoke();
@@ -80,12 +101,19 @@ public sealed class OrderMarkers
         var fig = State.Figures[figureId];
         _hud.Card.ShowFigure(State, fig);
         if (State.Units[fig.UnitId].Owner != _human) return;
+        Place(fig);
+    }
+
+    /// <summary>Puts the picked marker (or the next empty one) on your figure, then redraws the tray, markers and table.</summary>
+    private void Place(Figure fig)
+    {
+        int figureId = fig.Id;
         if (!Draft!.PlaceOn(fig.UnitId, figureId))
         {
             _hud.SetMessage("Every order is placed. Pick one up to move it, or confirm.");
             return;
         }
-        _hud.SetMessage(Draft.Complete ? "All orders placed. Confirm, or pick one up to move it." : "Pick an order, then click one of your figures to give it that order.");
+        _hud.SetMessage(Draft.Complete ? "All orders placed. Confirm, or drag one to another card." : "Drag an order onto one of your cards, or pick one and click a card or figure.");
         _hud.Orders.Refresh();
         RefreshMarkers();
         DraftChanged?.Invoke();

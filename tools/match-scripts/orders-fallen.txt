@@ -1,0 +1,5 @@
+# A fallen unit's card takes no order markers in the next order phase.
+# Run: <godot> --audio-driver Dummy --position -10000,-10000 --path godot -- --start=gaol_sentinels,warden_halveth --match-script=../tools/match-scripts/orders-fallen.txt
+untilfallen
+expectdrop 0 0:fallen no
+quit

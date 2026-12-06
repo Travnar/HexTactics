@@ -56,6 +56,18 @@ public partial class CardView : Control
     public event Action? Clicked;
     /// <summary>A left click on one of the viewer's own markers: its order slot.</summary>
     public event Action<int>? MarkerClicked;
+    /// <summary>One of the viewer's own markers started being dragged off this card: its order slot.</summary>
+    public event Action<int>? MarkerDragged;
+    /// <summary>An order marker was dropped on this card: its slot. Only while <see cref="AcceptsOrders"/>.</summary>
+    public event Action<int>? OrderDropped;
+
+    /// <summary>Whether order markers may be dropped here: your living unit's card while you place orders.</summary>
+    public bool AcceptsOrders
+    {
+        get => _acceptsOrders;
+        set { _acceptsOrders = value; if (!value) SetDropHover(false); }
+    }
+    private bool _acceptsOrders, _dropHover;
 
     private readonly float _w;
     private readonly StyleBoxFlat _outer, _inner;
@@ -163,6 +175,13 @@ public partial class CardView : Control
     public bool Dimmed => _dim.Visible;
     public bool Active => _active;
     public bool Fallen => _fallen.Visible;
+    /// <summary>The slots of your own markers on the card, top to bottom.</summary>
+    public IReadOnlyList<int> MarkerSlots =>
+        _markers.GetChildren().OfType<Control>().Select(c => (int)c.GetMeta("slot")).Where(s => s >= 0).ToList();
+
+    /// <summary>Clicks your marker in <paramref name="slot"/>, as the mouse would (for match scripts).</summary>
+    public void ClickMarker(int slot) => MarkerClicked?.Invoke(slot);
+
     /// <summary>The faces of the markers on the card, top to bottom.</summary>
     public IReadOnlyList<string> MarkerFaces =>
         _markers.GetChildren().OfType<Control>().Select(c => (string)c.GetMeta("face")).ToList();
@@ -178,6 +197,43 @@ public partial class CardView : Control
     /// <summary>The card's abilities as BBCode, one "[b]Name.[/b] text" paragraph each, or "No abilities." for a plain card.</summary>
     public static string AbilityLines(UnitCard card) =>
         card.Abilities.Length == 0 ? "[i]No abilities.[/i]" : string.Join("\n", card.Abilities.Select(a => $"[b]{a.Name}.[/b] {a.Text}"));
+
+    /// <summary>Whether this card takes a marker dropped with this drag data: the same answer the mouse gets.</summary>
+    public bool CanDropOrder(Variant data) => _CanDropData(Vector2.Zero, data);
+
+    /// <summary>Drops a marker here as the mouse would, if <see cref="CanDropOrder"/> allows it; whether it did.</summary>
+    public bool DropOrder(Variant data)
+    {
+        if (!_CanDropData(Vector2.Zero, data)) return false;
+        _DropData(Vector2.Zero, data);
+        return true;
+    }
+
+    public override bool _CanDropData(Vector2 atPosition, Variant data)
+    {
+        bool ok = AcceptsOrders && OrderDrag.SlotOf(data) is not null;
+        SetDropHover(ok);
+        return ok;
+    }
+
+    public override void _DropData(Vector2 atPosition, Variant data)
+    {
+        SetDropHover(false);
+        if (OrderDrag.SlotOf(data) is int slot) OrderDropped?.Invoke(slot);
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what is (int)NotificationDragEnd or (int)NotificationMouseExit) SetDropHover(false);
+    }
+
+    /// <summary>A gold outline while a marker hovers over a card that takes it.</summary>
+    private void SetDropHover(bool on)
+    {
+        if (_dropHover == on) return;
+        _dropHover = on;
+        RefreshFrame();
+    }
 
     public override void _GuiInput(InputEvent e)
     {
@@ -218,8 +274,8 @@ public partial class CardView : Control
 
     private void RefreshFrame()
     {
-        _outer.BorderColor = _active ? Glow : Picked ? Gold : Rim;
-        int border = _active || Picked ? 3 : 2;
+        _outer.BorderColor = _dropHover ? UiTheme.Accent : _active ? Glow : Picked ? Gold : Rim;
+        int border = _dropHover ? 4 : _active || Picked ? 3 : 2;
         _outer.BorderWidthLeft = _outer.BorderWidthRight = _outer.BorderWidthTop = _outer.BorderWidthBottom = border;
         _outer.ShadowColor = _active ? new Color(Glow, 0.65f) : new Color(0, 0, 0, 0.55f);
         _outer.ShadowSize = _active ? (int)(_w * 0.08f) : 4;
@@ -435,33 +491,48 @@ public partial class CardView : Control
     private Control Marker(MarkerToken m)
     {
         float d = Mathf.Max(18, _w * 0.26f);
-        var coin = new PanelContainer { CustomMinimumSize = new Vector2(d, d), MouseFilter = m.Slot >= 0 ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore };
         bool down = m.State == MarkerState.FaceDown;
-        var face = down ? new Color("4a4440") : Gold;
-        var style = Round(face, new Color("2a1d0c"), d / 2);
-        style.BorderWidthLeft = style.BorderWidthRight = style.BorderWidthTop = style.BorderWidthBottom = 2;
-        if (m.State == MarkerState.Playing) { style.ShadowColor = new Color(Glow, 0.9f); style.ShadowSize = (int)(d * 0.35f); }
-        else { style.ShadowColor = new Color(0, 0, 0, 0.6f); style.ShadowSize = 3; style.ShadowOffset = new Vector2(0, 2); }
-        coin.AddThemeStyleboxOverride("panel", style);
-        var label = Text(m.Face, d * 0.42f, UiTheme.DisplayBold, down ? new Color("bfb4a2") : new Color("1a1209"));
-        label.HorizontalAlignment = HorizontalAlignment.Center;
-        label.VerticalAlignment = VerticalAlignment.Center;
-        coin.AddChild(label);
+        var coin = m.Slot >= 0 ? new DraggableCoin(m.Slot, d) : new PanelContainer();
+        OrderDrag.StyleCoin(coin, m.Face, d, down, m.State == MarkerState.Playing);
+        coin.MouseFilter = m.Slot >= 0 ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
         if (m.State == MarkerState.Played) coin.Modulate = new Color(1, 1, 1, 0.35f);
         coin.SetMeta("face", m.Face);
         coin.SetMeta("slot", m.Slot);
-        if (m.Slot >= 0)
+        if (coin is DraggableCoin drag)
         {
-            coin.MouseDefaultCursorShape = CursorShape.PointingHand;
+            drag.MouseDefaultCursorShape = CursorShape.PointingHand;
+            drag.TooltipText = "Drag it to another of your cards, or off to take it back. Click to pick it up.";
             int slot = m.Slot;
-            coin.GuiInput += e =>
-            {
-                if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
-                coin.AcceptEvent();
-                MarkerClicked?.Invoke(slot);
-            };
+            drag.Clicked += () => MarkerClicked?.Invoke(slot);
+            drag.DragStarted += () => MarkerDragged?.Invoke(slot);
         }
         return coin;
+    }
+
+    /// <summary>One of your markers on a card: click to pick it up, or drag it to another card.</summary>
+    private partial class DraggableCoin : PanelContainer
+    {
+        public event Action? Clicked;
+        public event Action? DragStarted;
+        private readonly int _slot;
+        private readonly float _d;
+
+        public DraggableCoin(int slot, float d) { _slot = slot; _d = d; }
+
+        public override Variant _GetDragData(Vector2 atPosition)
+        {
+            SetDragPreview(OrderDrag.Preview(GetMeta("face").AsString(), Mathf.Max(_d, 40)));
+            DragStarted?.Invoke();
+            return OrderDrag.Data(_slot);
+        }
+
+        public override void _GuiInput(InputEvent e)
+        {
+            // On release, so a press that turns into a drag isn't also a click.
+            if (e is not InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left }) return;
+            AcceptEvent();
+            Clicked?.Invoke();
+        }
     }
 
     private static Control Centered(Label l)

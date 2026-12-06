@@ -20,7 +20,10 @@ namespace Tactics.Game;
 /// <item>select &lt;unit id&gt; (a click on its table card; a unit id may be seat:* for that seat's first unit) · chip N (press
 /// the order tray's chip N, 3 the Feint) · confirm (Confirm orders) · expecttable &lt;unit id&gt; &lt;faces&gt; (the markers on its
 /// table card in slot order, comma-separated, or - for none) · expectfacedown &lt;seat&gt; (that seat's cards show a ? and
-/// no F) · special &lt;name&gt; (its button under the card) · end (End activation)</item>
+/// no F) · drop &lt;slot&gt; &lt;unit id&gt; (drop that marker on the unit's card, through the same check the mouse's drop
+/// gets) · expectdrop &lt;slot&gt; &lt;unit id&gt; yes|no (whether the card takes it) · pickup &lt;slot&gt; (click your marker on a
+/// card) · untilfallen (play rounds, marching your first living unit at the enemy, until one of your units falls and the
+/// next order phase opens; then seat:fallen names it) · special &lt;name&gt; (its button under the card) · end (End activation)</item>
 /// <item>hover H · click H · esc. A hex H is "col,row", or best (the lit special target catching the most enemies and no
 /// friend), or off (a hex on the board that isn't lit). The camera centers on H first.</item>
 /// <item>expect &lt;text&gt; (the message line contains it) · expectaiming yes|no · expectlit &lt;n&gt; (that many hexes
@@ -128,6 +131,10 @@ public partial class MatchScript : Node
                 _untilFrames = ApproachFrameLimit;
                 _until = () => ApproachStep(unit);
                 return;
+            case "untilfallen":
+                _untilFrames = ApproachFrameLimit * 3;
+                _until = UntilFallenStep;
+                return;
             case "select": _turn.OnTableUnitClicked(UnitArg(rest)); break;
             case "special":
                 _aimName = rest;
@@ -136,6 +143,27 @@ public partial class MatchScript : Node
                 button.EmitSignal(BaseButton.SignalName.Pressed);
                 break;
             case "chip": _markers.OnChipPressed(int.Parse(rest)); break;
+            case "drop":
+            {
+                var (slot, card) = DropArgs(rest);
+                if (!card.DropOrder(OrderDrag.Data(slot))) throw new InvalidOperationException($"{card.UnitId}'s card refused marker {slot}");
+                break;
+            }
+            case "expectdrop":
+            {
+                var (slot, card) = DropArgs(rest[..rest.LastIndexOf(' ')]);
+                bool want = rest.EndsWith(" yes");
+                Check(card.CanDropOrder(OrderDrag.Data(slot)) == want, $"{card.UnitId}'s card {(want ? "takes" : "refuses")} marker {slot}");
+                break;
+            }
+            case "pickup":
+            {
+                int slot = int.Parse(rest);
+                var card = _hud.Table.YourCards().FirstOrDefault(c => c.MarkerSlots.Contains(slot))
+                    ?? throw new InvalidOperationException($"marker {slot} isn't on any of your cards");
+                card.ClickMarker(slot);
+                break;
+            }
             case "confirm":
             {
                 var confirm = Buttons(_hud.Orders).FirstOrDefault(b => b.Text == "Confirm orders" && b.IsVisibleInTree() && !b.Disabled)
@@ -317,12 +345,40 @@ public partial class MatchScript : Node
             if (BestTarget(s, user, ability) is not null) return true;
             if (SpecialAttacks.IsPower(ability)) { _submit(new EndActivation(_human)); return false; }
         }
+        MarchOrEnd(s);
+        return false;
+    }
+
+    /// <summary>Moves a figure of the acting unit closer to the nearest enemy, or ends the activation when none can.</summary>
+    private void MarchOrEnd(GameState s)
+    {
         int Nearest(Hex h) => s.Figures.Values.Where(e => s.AreEnemies(s.OwnerOf(e), _human)).Select(e => e.Hex.DistanceTo(h)).DefaultIfEmpty(0).Min();
         var move = LegalCommands.ForTurn(s).OfType<MoveFigure>()
             .Where(m => s.Figures[m.FigureId].Hex is var from && !m.UseLeap && Nearest(m.Destination) < Nearest(from))
             .OrderBy(m => Nearest(m.Destination)).ThenBy(m => m.FigureId).ThenBy(m => m.Destination.Q).ThenBy(m => m.Destination.R)
             .FirstOrDefault();
         _submit(move is not null ? move : new EndActivation(_human));
+    }
+
+    /// <summary>
+    /// "untilfallen": plays whole rounds, every order on your first living unit, marching it at the enemy, until one of
+    /// your units has fallen and the next order phase is open.
+    /// </summary>
+    private bool UntilFallenStep()
+    {
+        var s = State;
+        if (s.Phase == Phase.GameOver) throw new InvalidOperationException("the game ended first");
+        var living = s.Units.Values.Where(u => u.Owner == _human && s.LivingFigures(u).Any()).OrderBy(u => u.Id, StringComparer.Ordinal).ToList();
+        if (s.Phase == Phase.AssignOrders)
+        {
+            if (!_markers.OrderTrayOpen) return false;
+            if (living.Count < s.Units.Values.Count(u => u.Owner == _human)) return true;
+            _hud.Orders.Close();
+            _markers.Draft = null;
+            _submit(new AssignOrders(_human, Enumerable.Repeat(living[0].Id, Constants.OrdersPerRound).ToList(), living[^1].Id));
+            return false;
+        }
+        if (_turn.CanAct()) MarchOrEnd(s);
         return false;
     }
 
@@ -457,11 +513,28 @@ public partial class MatchScript : Node
 
     private string Message => _hud.MessageText;
 
-    /// <summary>A unit id, or "seat:*" for that seat's first unit (the computer drafts at random, so its ids aren't known).</summary>
-    private string UnitArg(string arg) =>
-        arg.EndsWith(":*") && int.TryParse(arg[..^2], out int seat)
-            ? State.Units.Values.Where(u => u.Owner.Index == seat).Select(u => u.Id).OrderBy(id => id, StringComparer.Ordinal).FirstOrDefault() ?? arg
-            : arg;
+    /// <summary>"slot unit" for drop and expectdrop: the slot and that unit's table card.</summary>
+    private (int Slot, CardView Card) DropArgs(string args)
+    {
+        var parts = args.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+        string id = UnitArg(parts[1]);
+        return (int.Parse(parts[0]), _hud.Table.CardFor(id) ?? throw new InvalidOperationException($"no table card for {id}"));
+    }
+
+    /// <summary>
+    /// A unit id, or "seat:*" for that seat's first unit (the computer drafts at random, so its ids aren't known), or
+    /// "seat:fallen" for its first unit with no figure left.
+    /// </summary>
+    private string UnitArg(string arg)
+    {
+        var s = State;
+        var units = s.Units.Values.OrderBy(u => u.Id, StringComparer.Ordinal);
+        if (arg.EndsWith(":*") && int.TryParse(arg[..^2], out int seat))
+            return units.Where(u => u.Owner.Index == seat).Select(u => u.Id).FirstOrDefault() ?? arg;
+        if (arg.EndsWith(":fallen") && int.TryParse(arg[..^7], out seat))
+            return units.Where(u => u.Owner.Index == seat && !s.LivingFigures(u).Any()).Select(u => u.Id).FirstOrDefault() ?? arg;
+        return arg;
+    }
 
     private List<Hex> Lit(Color color) => _board.Highlights().Where(h => h.Color == color).Select(h => h.Hex).ToList();
 
