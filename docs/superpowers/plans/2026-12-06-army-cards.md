@@ -74,7 +74,7 @@
   - Name: ordinal, case ignored.
   - Faction: faction, then Points.
   - Life: `Life * FigureCount` descending.
-- Ties always break by Name, then Id.
+- Ties always break by Name, then Id. Unit ids in a match look like `0:master_grell` (seat, then card id; copies add `#2`).
 
 - [ ] **Step 1: Write the failing tests** in `CardSearchTests.cs`, using `TestGames.Cards` (the real `data/cards.json`):
   - `EmptyQuery_ReturnsEveryCard_ByCost`: the count equals `Cards.Count`; points never go down; the first card is the cheapest.
@@ -243,8 +243,8 @@
   expectcard <that id>
   esc
   expectcard none
-  select <your unit with a special, e.g. ruinmaw when --start includes it>
-  expectcard ruinmaw
+  select 0:ruinmaw
+  expectcard 0:ruinmaw
   quit
   ```
   `expectcard <id|none>` passes when the large card shows that unit, or nothing.
