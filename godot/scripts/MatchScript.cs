@@ -17,7 +17,10 @@ namespace Tactics.Game;
 /// <list type="bullet">
 /// <item>approach &lt;unit id&gt; &lt;special name&gt;: plays whole rounds (every order on that unit; each turn it moves
 /// toward the nearest enemy and ends) until that unit is acting and its special could catch an enemy and no friend.</item>
-/// <item>select &lt;unit id&gt; (a roster click; a unit id may be seat:* for that seat's first unit) · special &lt;name&gt; (its button under the card) · end (End activation)</item>
+/// <item>select &lt;unit id&gt; (a click on its table card; a unit id may be seat:* for that seat's first unit) · chip N (press
+/// the order tray's chip N, 3 the Feint) · confirm (Confirm orders) · expecttable &lt;unit id&gt; &lt;faces&gt; (the markers on its
+/// table card in slot order, comma-separated, or - for none) · expectfacedown &lt;seat&gt; (that seat's cards show a ? and
+/// no F) · special &lt;name&gt; (its button under the card) · end (End activation)</item>
 /// <item>hover H · click H · esc. A hex H is "col,row", or best (the lit special target catching the most enemies and no
 /// friend), or off (a hex on the board that isn't lit). The camera centers on H first.</item>
 /// <item>expect &lt;text&gt; (the message line contains it) · expectaiming yes|no · expectlit &lt;n&gt; (that many hexes
@@ -125,13 +128,40 @@ public partial class MatchScript : Node
                 _untilFrames = ApproachFrameLimit;
                 _until = () => ApproachStep(unit);
                 return;
-            case "select": _turn.OnRosterUnitClicked(UnitArg(rest)); break;
+            case "select": _turn.OnTableUnitClicked(UnitArg(rest)); break;
             case "special":
                 _aimName = rest;
                 var button = Buttons(_hud.Card).FirstOrDefault(b => b.Text == rest && b.IsVisibleInTree())
                              ?? throw new ArgumentException($"no '{rest}' button under the card");
                 button.EmitSignal(BaseButton.SignalName.Pressed);
                 break;
+            case "chip": _markers.OnChipPressed(int.Parse(rest)); break;
+            case "confirm":
+            {
+                var confirm = Buttons(_hud.Orders).FirstOrDefault(b => b.Text == "Confirm orders" && b.IsVisibleInTree() && !b.Disabled)
+                    ?? throw new InvalidOperationException("no Confirm orders button to press");
+                confirm.EmitSignal(BaseButton.SignalName.Pressed);
+                break;
+            }
+            case "expecttable":
+            {
+                var args = rest.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+                string id = UnitArg(args[0]);
+                string want = args.Length > 1 ? args[1] : "-";
+                var card = _hud.Table.CardFor(id);
+                string got = card is null ? "no card" : card.MarkerFaces.Count == 0 ? "-" : string.Join(",", card.MarkerFaces);
+                Check(got == want, $"table card {id} has markers {want} (it has {got})");
+                break;
+            }
+            case "expectfacedown":
+            {
+                int seat = int.Parse(rest);
+                var faces = State.Units.Values.Where(u => u.Owner.Index == seat)
+                    .SelectMany(u => _hud.Table.CardFor(u.Id)?.MarkerFaces ?? Array.Empty<string>()).ToList();
+                Check(faces.Contains("?") && !faces.Contains(Hud.FeintMark),
+                    $"seat {seat}'s cards show face-down markers and no Feint (they show {string.Join(",", faces)})");
+                break;
+            }
             case "end": _hud.EndButton.EmitSignal(BaseButton.SignalName.Pressed); break;
             case "hover":
             {

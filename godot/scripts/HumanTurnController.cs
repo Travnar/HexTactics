@@ -75,7 +75,7 @@ public sealed class HumanTurnController
 
         hud.Orders.ChipPressed += markers.OnChipPressed;
         hud.Orders.Confirmed += markers.OnOrdersConfirmed;
-        hud.Roster.UnitClicked += OnRosterUnitClicked;
+        hud.Table.UnitClicked += OnTableUnitClicked;
         hud.EndActivationPressed += () => { if (CanAct()) submit(new EndActivation(human())); };
         hud.Attack.Rolled += attack.OnAttackRolled;
         hud.Attack.Cancelled += attack.OnAttackCancelled;
@@ -114,11 +114,11 @@ public sealed class HumanTurnController
     public int? Selected => _selected;
 
     /// <summary>
-    /// A click on a roster row. Placing orders: your unit takes the picked order, as if its figure were clicked. Your
+    /// A click on a table card. Placing orders: your unit takes the picked order, as if its figure were clicked. Your
     /// turn: your unit's first figure that can act is selected, through the same check as a click on the board.
     /// Otherwise its card is shown.
     /// </summary>
-    public void OnRosterUnitClicked(string unitId)
+    public void OnTableUnitClicked(string unitId)
     {
         if (_preview() || _hud.Attack.IsOpen || !State.Units.TryGetValue(unitId, out var unit)) return;
         var figures = State.LivingFigures(unit).ToList();

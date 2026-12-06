@@ -155,7 +155,7 @@ public static class VisualCatalog
     public static Color PlayerColor(int seat) =>
         seat >= 0 && seat < SeatColors.Length ? SeatColors[seat] : Color.FromHsv((0.12f + seat * 0.618034f) % 1f, 0.7f, 0.9f);
 
-    /// <summary>A finished turn's chip in the turn strip and a used order in the roster: faded toward the panel.</summary>
+    /// <summary>A finished turn's chip in the turn strip and a used order on a card: faded toward the panel.</summary>
     public const float SpentAlpha = 0.35f;
 
     /// <summary>The color a faction's card names are written in. Unknown factions get a stable hue from their name.</summary>

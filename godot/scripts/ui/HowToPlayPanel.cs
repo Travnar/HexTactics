@@ -47,7 +47,7 @@ public partial class HowToPlayPanel : Control
             H("Orders") +
             $"Each round begins with every player secretly placing {Constants.OrdersPerRound} numbered order markers " +
             "(I, II and III) on their own units, and a Feint marker (F) as well. A unit may hold more than one. Once turns begin, " +
-            "everyone sees where the face-down markers sit (a ? on the roster for each) but not which is which, until each " +
+            "everyone sees where the face-down markers sit (a ? on their army cards for each) but not which is which, until each " +
             "order is revealed on its turn. The Feint is never revealed and does nothing: it is there to keep the other side " +
             "guessing which unit will move.\n\n" +
             H("Initiative") +
@@ -137,7 +137,7 @@ public partial class HowToPlayPanel : Control
             H("Unique and common units") +
             "Heroes are unique: an army can have each only once. Squads are common: on the draft screen, - and + take " +
             "as many of them as your points and start zone allow. Each copy is its own unit, with its own orders, and is " +
-            "numbered (I, II) on the roster.\n\n" +
+            "numbered (I, II) on your army cards.\n\n" +
             H("Kin and calling") +
             "Every card names its kin (what it is, such as Human or Ashborn) and its calling (what it does, such as Warden " +
             "or Mystic). Some abilities only help one kin or calling, such as a hymn that steadies only Ashborn.\n\n" +

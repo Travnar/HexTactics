@@ -166,7 +166,7 @@ public partial class GameController : Node
         };
         WireOnlineScreens();
         _hud.Start.Draft.MapPicked += PickMap;
-        _markers.DraftChanged = RefreshRoster;
+        _markers.DraftChanged = RefreshTable;
         _markers.AllyTag = _naming.PlayerTag;
         _hud.Orders.UnitName = id => Hud.ShortName(State, id);
         _player.Drained += AfterEvents;
@@ -599,43 +599,43 @@ public partial class GameController : Node
         {
             case InitiativeRolled i:
                 _hud.Turns.Build(i.TurnOrder, _naming.PlayerTag);
-                _hud.Roster.ShowInitiative(i.TurnOrder, State);
+                _hud.Table.ShowInitiative(i.TurnOrder, State);
                 break;
             case TurnStarted t:
                 ShowActiveRings(t.UnitId);
                 _hud.Turns.ShowTurn(t.Player, t.OrderIndex);
-                _hud.Roster.ShowTurn(t.Player, t.OrderIndex, t.UnitId, playing: true);
+                _hud.Table.ShowTurn(t.Player, t.OrderIndex, t.UnitId, playing: true);
                 _hud.ShowTurnStatus(State.Round, $"{_naming.WhoseTurn(t.Player)}: Order {Hud.Numeral(t.OrderIndex)}, {_naming.CardName(t.UnitId)}");
                 break;
             case TurnSkipped t:
                 _hud.Turns.ShowTurn(t.Player, t.OrderIndex);
-                _hud.Roster.ShowTurn(t.Player, t.OrderIndex, t.UnitId, playing: false);
+                _hud.Table.ShowTurn(t.Player, t.OrderIndex, t.UnitId, playing: false);
                 break;
         }
     }
 
     /// <summary>
-    /// The status line, turn strip and roster, from the settled state (never mid-playback, so life drops only once the
-    /// dice have shown it). Behind the title and draft screens the roster stays empty: the computer's army is a secret.
+    /// The status line, turn strip and the cards on the table, from the settled state (never mid-playback, so life drops only once the
+    /// dice have shown it). Behind the title and draft screens the table stays empty: the computer's army is a secret.
     /// </summary>
     private void RefreshPanels()
     {
         _hud.UpdateStatus(State, _naming.WhoseTurn, _naming.CardName);
         _hud.Turns.Refresh(State, _naming.PlayerTag);
-        if (_preview) _hud.Roster.Clear();
+        if (_preview) _hud.Table.Clear();
         else
         {
-            RefreshRoster();
+            RefreshTable();
             _markers.RefreshAllies();
         }
     }
 
-    private void RefreshRoster()
+    private void RefreshTable()
     {
         var draft = _markers.Draft is { } d && State.Phase == Phase.AssignOrders
             ? Enumerable.Range(0, d.Slots).Select(k => d[k]?.UnitId).ToList()
             : null;
-        _hud.Roster.Refresh(State, _localSeat, _naming.PlayerName, draft);
+        _hud.Table.Refresh(State, _localSeat, _naming.PlayerName, draft);
         _hud.Card.Refresh(State);
     }
 

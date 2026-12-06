@@ -34,7 +34,7 @@ public partial class CameraRig : Node3D
 
     private const float DefaultYaw = 0f, DefaultPitch = -50f, DefaultDistance = 22f;
     private const float TitleDistance = 36f, TitleHOffset = -9f;
-    /// <summary>In a match the board sits a little right of center, clear of the status and roster column on the left.</summary>
+    /// <summary>In a match the board sits a little right of center, clear of the status and card column on the left.</summary>
     private const float MatchHOffset = -1.5f;
     private float _yaw = DefaultYaw;
     private float _pitch = DefaultPitch;

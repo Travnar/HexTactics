@@ -41,7 +41,7 @@ public sealed class OrderMarkers
     // Each ally's orders this round (unit id per slot, null once its turn has started in playback) and their Feint.
     private readonly Dictionary<PlayerId, (string?[] Orders, string? Feint)> _allies = new();
 
-    /// <summary>Called when the human places, moves or picks up an order while assigning (the roster shows the draft).</summary>
+    /// <summary>Called when the human places, moves or picks up an order while assigning (the table shows the draft).</summary>
     public Action? DraftChanged { get; set; }
 
     /// <summary>Opens the tray with nothing placed (or with this round's draft, if a submit was rejected).</summary>

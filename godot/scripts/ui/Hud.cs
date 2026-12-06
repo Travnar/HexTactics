@@ -29,8 +29,8 @@ public partial class Hud : CanvasLayer
     public LobbyPanel Lobby { get; private set; } = null!;
     public MapBuilderPanel Builder { get; private set; } = null!;
     public GameOverPanel GameOver { get; private set; } = null!;
-    /// <summary>Every player's units, life and visible orders, on the left under the status panel.</summary>
-    public RosterPanel Roster { get; private set; } = null!;
+    /// <summary>Every player's army cards: the others' on the left under the status panel, yours along the bottom-left edge.</summary>
+    public CardTable Table { get; private set; } = null!;
     /// <summary>This round's turns in initiative order, inside the status panel.</summary>
     public TurnStrip Turns { get; private set; } = null!;
     public Button EndButton { get; private set; } = null!;
@@ -82,22 +82,51 @@ public partial class Hud : CanvasLayer
         return layer;
     }
 
+    private const float StatusWidth = 300;
+    // Where the dice tray, move panel and message line sit with nothing along the bottom-left edge.
+    private static readonly Vector2 DiceAt = new(-220, -290), MoveAt = new(-212, -150);
+    private const float MessageY = -50;
+
+    /// <summary>Keeps the dice tray and move panel above your row of cards, and the message line beside it.</summary>
+    public override void _Process(double delta)
+    {
+        if (Table is null || !MatchLayer.Visible) return;
+        var row = Table.YourRow;
+        float lift = row.Visible ? row.Size.Y + 10 : 0;
+        Dice.Position = Dice.Position with { Y = Dice.GetParentAreaSize().Y + DiceAt.Y - lift };
+        Move.Position = Move.Position with { Y = Move.GetParentAreaSize().Y + MoveAt.Y - lift };
+        // The message line keeps its place at the bottom, centered in the room between your row and End activation.
+        float width = _message.GetParentAreaSize().X;
+        float left = row.Visible ? row.Position.X + row.Size.X + 16 : 0;
+        float right = width - 200;
+        float w = Mathf.Max(200, right - left);
+        _message.Position = new Vector2(left + (right - left - w) / 2, _message.GetParentAreaSize().Y + MessageY);
+        _message.Size = _message.Size with { X = w };
+        _message.CustomMinimumSize = new Vector2(w, 0);
+    }
+
     private void BuildMatchHud(Control layer)
     {
-        // The left column: round and turn (with the turn strip), then the roster, which scrolls above the unit card.
+        // The left column: round and turn (with the turn strip), then the other players' cards, which scroll above your row.
         var column = new VBoxContainer { Position = new Vector2(12, 12), MouseFilter = Control.MouseFilterEnum.Ignore };
         column.AddThemeConstantOverride("separation", 8);
         layer.AddChild(column);
         _status = Ui.Rich(16);
-        _status.CustomMinimumSize = new Vector2(RosterPanel.ContentWidth, 0);
-        Turns = new TurnStrip { CustomMinimumSize = new Vector2(RosterPanel.ContentWidth, 0) };
+        _status.CustomMinimumSize = new Vector2(StatusWidth, 0);
+        Turns = new TurnStrip { CustomMinimumSize = new Vector2(StatusWidth, 0) };
         var statusBox = new VBoxContainer();
         statusBox.AddThemeConstantOverride("separation", 6);
         statusBox.AddChild(_status);
         statusBox.AddChild(Turns);
         column.AddChild(Ui.Panel(statusBox));
-        Roster = new RosterPanel();
-        column.AddChild(Roster);
+        Table = new CardTable();
+        column.AddChild(Table);
+        var yourRow = Table.YourRow;
+        yourRow.SetAnchorsPreset(Control.LayoutPreset.BottomLeft);
+        yourRow.GrowVertical = Control.GrowDirection.Begin;
+        yourRow.OffsetLeft = yourRow.OffsetRight = 12;
+        yourRow.OffsetTop = yourRow.OffsetBottom = -10;
+        layer.AddChild(yourRow);
 
         Card = new UnitCardPanel();
         Card.SetAnchorsPreset(Control.LayoutPreset.BottomRight); // it places itself above End activation, under the log
@@ -195,7 +224,7 @@ public partial class Hud : CanvasLayer
 
     /// <summary>
     /// The round and what is happening: assigning orders, or whose turn it is with the order and unit. Each player's
-    /// detail is in the <see cref="Roster"/>. <paramref name="whoseTurn"/> gives "Your turn" or "Player 2 (AI)'s turn",
+    /// detail is on the <see cref="Table"/>. <paramref name="whoseTurn"/> gives "Your turn" or "Player 2 (AI)'s turn",
     /// <paramref name="unitName"/> a unit's name as the log writes it.
     /// </summary>
     public void UpdateStatus(GameState s, Func<PlayerId, string> whoseTurn, Func<string, string> unitName)
@@ -212,7 +241,7 @@ public partial class Hud : CanvasLayer
 
     public static string Numeral(int index) => index switch { 0 => "I", 1 => "II", 2 => "III", _ => (index + 1).ToString() };
 
-    /// <summary>The Feint marker's face where room is short (over a figure, on the roster): never revealed, it stands for no order.</summary>
+    /// <summary>The Feint marker's face where room is short (over a figure, on a card): never revealed, it stands for no order.</summary>
     public const string FeintMark = "F";
 
     /// <summary>An order tray slot's label: I, II and III, then the Feint.</summary>
