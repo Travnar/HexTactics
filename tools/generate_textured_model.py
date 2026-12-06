@@ -10,9 +10,7 @@ field for every texel of the simplified mesh, so they stay sharp however few tri
 Run it with TripoSR's own Python, pointing --triposr at its checkout:
     C:\\Tools\\TripoSR\\.venv\\Scripts\\python tools/generate_textured_model.py image.png out.glb --yaw 0 --preview sheet.png
 
-The figures in godot/assets/generated made this way:
-    ruinmaw.glb  from the project owner's AI-generated red dragon (three-quarter view):
-                 --yaw -45 --faces 16000 --texture 2048 --mc-resolution 320
+No figure in godot/assets/generated uses it now; tools/generate_hunyuan_model.py gives sharper results.
 """
 import argparse
 import os

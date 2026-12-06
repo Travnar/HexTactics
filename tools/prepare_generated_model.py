@@ -13,7 +13,7 @@ It needs trimesh, fast-simplification, scipy and Pillow, which TripoSR's own env
 
 The figures in godot/assets/generated were made with:
     linkward_guard.glb  --yaw -90 --faces 4000 --straighten
-    ruinmaw.glb         by tools/generate_textured_model.py (see there)
+    ruinmaw.glb         by tools/generate_hunyuan_model.py (see there)
 """
 import argparse
 
@@ -41,10 +41,15 @@ def prepare(path: str, faces: int, yaw: float, trim_bottom: float, straighten: b
     return orient(mesh, yaw, trim_bottom, straighten)
 
 
-def orient(mesh: trimesh.Trimesh, yaw: float, trim_bottom: float = 0.0, straighten: bool = False) -> trimesh.Trimesh:
-    """Turns a TripoSR mesh (Z up) to the game's convention: Y up, facing +Z, one unit tall on y = 0. Keeps UVs."""
+def orient(mesh: trimesh.Trimesh, yaw: float, trim_bottom: float = 0.0, straighten: bool = False,
+           z_up: bool = True) -> trimesh.Trimesh:
+    """
+    Turns a mesh to the game's convention: Y up, facing +Z, one unit tall on y = 0. Keeps UVs. TripoSR's meshes are
+    Z up (<z_up>); Hunyuan3D-2's are already Y up.
+    """
     # Z up -> Y up, then turn about the new vertical axis so the figure looks down +Z.
-    mesh.apply_transform(trimesh.transformations.rotation_matrix(-np.pi / 2, [1, 0, 0]))
+    if z_up:
+        mesh.apply_transform(trimesh.transformations.rotation_matrix(-np.pi / 2, [1, 0, 0]))
     mesh.apply_transform(trimesh.transformations.rotation_matrix(np.radians(yaw), [0, 1, 0]))
 
     lo, hi = mesh.bounds
