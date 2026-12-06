@@ -16,6 +16,8 @@ public static class Pacing
 
     /// <summary>Unscaled wait before --open=draft-maps opens the map list or --pick-map picks a map, so the draft panel has laid out.</summary>
     public const float DevPopupDelay = 0.3f;
+    /// <summary>Seconds the pointer rests on a small card before its full card shows beside it.</summary>
+    public const float CardPreviewDelay = 0.3f;
     /// <summary>Time between dice appearing in the tray.</summary>
     public static float DieReveal => Scaled(0.25f);
     /// <summary>Time the roll result stays up after the last die.</summary>

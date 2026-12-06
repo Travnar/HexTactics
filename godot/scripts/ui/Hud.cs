@@ -168,6 +168,9 @@ public partial class Hud : CanvasLayer
         layer.AddChild(Orders);
     }
 
+    /// <summary>Adds a screen over everything else (the --open=cards gallery).</summary>
+    public void AddOverlay(Control screen) => GetNode<Control>("Root").AddChild(screen);
+
     public void SetMessage(string text) => _message.Text = text;
 
     /// <summary>The message line's text.</summary>

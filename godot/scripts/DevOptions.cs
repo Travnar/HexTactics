@@ -47,7 +47,7 @@ public sealed record DevOptions
     public Screen? ScreenshotScreen { get; init; }
     /// <summary>A rules event type name; the screenshot frames are counted only once one of these starts playing.</summary>
     public string? ScreenshotEvent { get; init; }
-    /// <summary>"settings", "howto", "draft", "draft-maps" or "builder": a panel to open over the title screen at start, or the draft screen (with its map list open), or the map builder.</summary>
+    /// <summary>"settings", "howto", "draft", "draft-maps", "builder" or "cards" (every card size and state): a panel to open over the title screen at start, or the draft screen (with its map list open), or the map builder.</summary>
     public string? Open { get; init; }
     public int PauseAtFrame { get; init; }
     public int RestartAtFrame { get; init; }

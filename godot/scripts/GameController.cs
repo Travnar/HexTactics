@@ -196,6 +196,7 @@ public partial class GameController : Node
             else if (open == "howto") _flow.OpenOverlay(_hud.HowToPlay);
             else if (open == "draft") _flow.Show(Screen.Draft);
             else if (open == "online") _flow.Show(Screen.Online);
+            else if (open == "cards") _hud.AddOverlay(CardGallery.Build(CardLoader.FromJson(DataPaths.Read("cards.json"))));
             else if (open == "builder")
             {
                 _flow.Show(Screen.MapBuilder);

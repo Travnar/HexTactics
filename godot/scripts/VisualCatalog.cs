@@ -159,6 +159,12 @@ public static class VisualCatalog
     public const float SpentAlpha = 0.35f;
 
     /// <summary>The color a faction's card names are written in. Unknown factions get a stable hue from their name.</summary>
+    /// <summary>The inner edge of a faction's unit cards: its <see cref="FactionColor"/>, darkened to sit on dark iron.</summary>
+    public static Color CardEdgeColor(string faction) => FactionColor(faction).Darkened(0.35f);
+
+    /// <summary>A card's art, by card id. Null (always, for now): the art box stays empty until there is art.</summary>
+    public static Godot.Texture2D? CardArt(string cardId) => null;
+
     public static Color FactionColor(string faction)
     {
         if (faction == "Ironbound") return new Color(0.62f, 0.74f, 0.88f);
