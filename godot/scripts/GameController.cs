@@ -109,7 +109,8 @@ public partial class GameController : Node
         _flow.Changed += screen =>
         {
             _camera.TitleView = screen == Screen.Title;
-            _camera.InputEnabled = screen is not (Screen.Title or Screen.Draft);
+            _camera.InputEnabled = screen is not (Screen.Title or Screen.Draft or Screen.Online or Screen.Lobby);
+            EndLobbyDraft(screen);
             if (screen != Screen.Match) _board.SetHover(null); // _Process stops while paused, so clear it here
             // An empty board behind the title menu; in the builder the board is the map being built.
             _figuresRoot.Visible = screen is not (Screen.Title or Screen.MapBuilder);
@@ -151,7 +152,12 @@ public partial class GameController : Node
         _turn = new HumanTurnController(_board, _hud, _camera, _markers, _move, _attack, _figures, () => _localSeat, () => State,
             () => !_dev.Autoplay && !_player.Busy && !_aiThinking && _flow.Current == Screen.Match, () => _preview,
             () => !_dev.Autoplay && _mouseInWindow && State is not null && _flow.Current == Screen.Match, GetViewport, Propose);
-        _hud.Start.StartRequested += ids => NewGame(ids, Screen.Match);
+        _hud.Start.StartRequested += ids =>
+        {
+            if (_lobbyDraft) LobbyArmyChosen(ids);
+            else NewGame(ids, Screen.Match);
+        };
+        WireOnlineScreens();
         _hud.Start.Draft.MapPicked += PickMap;
         _markers.DraftChanged = RefreshRoster;
         _hud.Orders.UnitName = id => Hud.ShortName(State, id);
@@ -181,6 +187,7 @@ public partial class GameController : Node
             if (open == "settings") _flow.OpenOverlay(_hud.SettingsPanel);
             else if (open == "howto") _flow.OpenOverlay(_hud.HowToPlay);
             else if (open == "draft") _flow.Show(Screen.Draft);
+            else if (open == "online") _flow.Show(Screen.Online);
             else if (open == "builder")
             {
                 _flow.Show(Screen.MapBuilder);
@@ -459,7 +466,7 @@ public partial class GameController : Node
         _camera.SetHome(_board.BoardCenter, _board.BoardRadius);
         // A new match (Start, Restart, Rematch) starts from the default view; behind the menus, the view of this board.
         _camera.ResetView();
-        _preview = screen is Screen.Title or Screen.Draft;
+        _preview = screen is Screen.Title or Screen.Draft or Screen.Online or Screen.Lobby;
         SpawnFigures();
         if (screen == Screen.Match && _dev.CameraFocus is int focus && _figures.TryGetValue(focus, out var focused))
             _camera.Focus(focused.Position, _dev.CameraFocusDistance);

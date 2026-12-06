@@ -5,11 +5,12 @@ namespace Tactics.Game.UI;
 
 /// <summary>
 /// The first screen: the logo over the slowly circling board, darkened at the edges, with Play, Map builder, How to
-/// play, Settings and Quit on a framed iron panel beneath it.
+/// play, Settings and Quit (and Play online under Play) on a framed iron panel beneath it.
 /// </summary>
 public partial class TitleScreen : Control
 {
     public event Action? PlayPressed;
+    public event Action? PlayOnlinePressed;
     public event Action? MapBuilderPressed;
     public event Action? HowToPlayPressed;
     public event Action? SettingsPressed;
@@ -56,6 +57,7 @@ public partial class TitleScreen : Control
         box.AddThemeConstantOverride("separation", 8);
         var play = Ui.MenuButton("Play", () => PlayPressed?.Invoke());
         box.AddChild(play);
+        box.AddChild(Ui.MenuButton("Play online", () => PlayOnlinePressed?.Invoke()));
         box.AddChild(Ui.MenuButton("Map builder", () => MapBuilderPressed?.Invoke()));
         box.AddChild(Ui.MenuButton("How to play", () => HowToPlayPressed?.Invoke()));
         box.AddChild(Ui.MenuButton("Settings", () => SettingsPressed?.Invoke()));

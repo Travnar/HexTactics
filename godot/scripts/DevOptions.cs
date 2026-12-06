@@ -13,8 +13,9 @@ namespace Tactics.Game;
 /// --screenshot=path.png --frames=N (save a screenshot after N frames and quit; with --frames=0, F12 saves one),
 /// --screenshot-screen=title|draft|match|paused|result (count the screenshot frames only once that screen is up),
 /// --screenshot-event=AttackResolved|FigureMoved|FigureDestroyed|... (count them only once a rules event of that type plays),
-/// --open=settings|howto|draft|draft-maps|builder (open that panel over the title screen, or go on to the draft screen, with
-/// draft-maps also opening its map list, or to the map builder), --builder-map=<id> (with --open=builder: load that map into
+/// --open=settings|howto|draft|draft-maps|builder|online|lobby|lobby-draft (open that panel over the title screen, or go on to
+/// the draft screen, with draft-maps also opening its map list, or to the map builder, the Play online screen, or with --host
+/// the lobby, or the lobby's draft screen), --builder-map=<id> (with --open=builder: load that map into
 /// the builder, a built-in one as a copy), --builder-script=<file> (with --open=builder: replay the builder commands in that
 /// file, one per line; see <see cref="BuilderScript"/>), --pause-at-frame=N
 /// (open the pause menu at frame N, counted from app start, if a match is up; ignored under --autoplay),
@@ -30,6 +31,7 @@ namespace Tactics.Game;
 /// seat 2 open for a player and the rest played by the computer), --net-game-version=<v> (pretend to be another version
 /// of the game, to see the host refuse it). With --autoplay online, the computer drafts, readies and plays this
 /// player's seat, the host starts once everyone is ready, and each computer prints "Online game over: ..., hash ...".
+/// --net-armies-shown: the host shows armies while drafting.
 /// Both --autoplay and --start skip the title screen; --start is ignored under --autoplay, which drafts every army.
 /// </summary>
 public sealed record DevOptions
@@ -74,6 +76,7 @@ public sealed record DevOptions
     public string? NetName { get; init; }
     public int? NetSeats { get; init; }
     public string? NetGameVersion { get; init; }
+    public bool NetArmiesShown { get; init; }
 
     /// <summary>The rules event type names --screenshot-event accepts.</summary>
     private static readonly HashSet<string> EventNames = typeof(Tactics.Rules.GameEvent).Assembly.GetTypes()
@@ -134,6 +137,7 @@ public sealed record DevOptions
                 else Godot.GD.PrintErr($"--host takes a port from 1 to 65535; '{arg}' ignored.");
             }
             else if (arg.StartsWith("--join=")) options = options with { Join = arg["--join=".Length..] };
+            else if (arg == "--net-armies-shown") options = options with { NetArmiesShown = true };
             else if (arg.StartsWith("--net-name=")) options = options with { NetName = arg["--net-name=".Length..] };
             else if (arg.StartsWith("--net-game-version=")) options = options with { NetGameVersion = arg["--net-game-version=".Length..] };
             else if (arg.StartsWith("--net-seats="))

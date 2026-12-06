@@ -14,12 +14,24 @@ public partial class StartPanel : Control
 
     public DraftPanel Draft { get; private set; } = null!;
 
+    private static readonly string OfflineIntro = $"You against the computer. Pick a map and draft an army of up to {Constants.ArmyPointBudget} points.";
+    private Label _intro = null!;
+
+    /// <summary>Drafting for an online lobby on <paramref name="mapName"/>, or (null) for a match against the computer.</summary>
+    public void SetLobbyMode(string? mapName)
+    {
+        _intro.Text = mapName is null ? OfflineIntro
+            : $"Draft an army of up to {Constants.ArmyPointBudget} points for {mapName}. Done takes it back to the lobby.";
+        Draft.SetLobbyMode(mapName is not null);
+    }
+
     public override void _Ready()
     {
         var box = new VBoxContainer { CustomMinimumSize = new Vector2(760, 0) };
         box.AddThemeConstantOverride("separation", 6);
         box.AddChild(Ui.Heading("Draft your army"));
-        box.AddChild(Ui.Label($"You against the computer. Pick a map and draft an army of up to {Constants.ArmyPointBudget} points.", 15));
+        _intro = Ui.Label(OfflineIntro, 15);
+        box.AddChild(_intro);
         Draft = new DraftPanel();
         Draft.StartRequested += ids => StartRequested?.Invoke(ids);
         box.AddChild(Draft);

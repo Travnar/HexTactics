@@ -67,7 +67,8 @@ public sealed class EnetTransport : ITransport
 
     public void Disconnect(int peer)
     {
-        if (_isHost && !_closed) _peer.DisconnectPeer(peer);
+        // Later, not now: ENet's plain disconnect drops what is still queued, such as the Refused saying why.
+        if (_isHost && !_closed && _peer.GetPeer(peer) is { } p) p.PeerDisconnectLater();
     }
 
     public void Poll()

@@ -4,7 +4,7 @@ using Godot;
 namespace Tactics.Game;
 
 /// <summary>
-/// Player settings, kept in <c>user://settings.cfg</c>: master volume, mute and game speed. The --speed dev option
+/// Player settings, kept in <c>user://settings.cfg</c>: master volume, mute, game speed and the name used online. The --speed dev option
 /// overrides <see cref="GameSpeed"/> for the run without being saved.
 /// </summary>
 public static class Settings
@@ -25,6 +25,9 @@ public static class Settings
         get => _volume;
         set { _volume = Mathf.Clamp(value, 0f, 1f); ApplyAudio(); }
     }
+
+    /// <summary>The name this player goes by online (the Play online screen fills it in); empty until they enter one.</summary>
+    public static string PlayerName { get; set; } = "";
 
     public static bool Muted
     {
@@ -58,6 +61,8 @@ public static class Settings
             var muted = file.GetValue(Section, "muted", false);
             _muted = muted.VariantType == Variant.Type.Bool && muted.AsBool();
             _speed = Mathf.Clamp(Number(file.GetValue(Section, "game_speed", DefaultSpeed), DefaultSpeed), MinSpeed, MaxSpeed);
+            var name = file.GetValue(Section, "player_name", "");
+            PlayerName = name.VariantType == Variant.Type.String ? name.AsString().Trim() : "";
         }
         ApplyAudio();
     }
@@ -76,6 +81,7 @@ public static class Settings
         file.SetValue(Section, "master_volume", _volume);
         file.SetValue(Section, "muted", _muted);
         file.SetValue(Section, "game_speed", _speed);
+        file.SetValue(Section, "player_name", PlayerName);
         var err = file.Save(FilePath);
         if (err != Error.Ok) GD.PrintErr($"Could not save settings: {err}");
     }

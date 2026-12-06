@@ -36,6 +36,8 @@ public partial class DraftPanel : VBoxContainer
     private Button _start = null!;
     private OptionButton _maps = null!;
     private Label _mapHint = null!;
+    private HBoxContainer _mapRow = null!;
+    private bool _lobbyMode;
     private VBoxContainer _brokenList = null!;
     private Label _mapError = null!;
     /// <summary>The most broken maps listed by name under the map row; the rest are counted in a "+N more" line.</summary>
@@ -53,7 +55,7 @@ public partial class DraftPanel : VBoxContainer
     {
         AddThemeConstantOverride("separation", 8);
 
-        var mapRow = new HBoxContainer();
+        var mapRow = _mapRow = new HBoxContainer();
         mapRow.AddThemeConstantOverride("separation", 12);
         var mapLabel = Ui.Label("Map:", 15);
         mapLabel.AutowrapMode = TextServer.AutowrapMode.Off;
@@ -109,6 +111,19 @@ public partial class DraftPanel : VBoxContainer
         _start.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         _start.Disabled = true; // until Setup shows a legal army
         AddChild(_start);
+    }
+
+    /// <summary>
+    /// For an online lobby: the button reads Done (it hands the army back to the lobby) and there is no map picker,
+    /// since the host picks the map.
+    /// </summary>
+    public void SetLobbyMode(bool lobby)
+    {
+        _lobbyMode = lobby;
+        _start.Text = lobby ? "Done" : "Start";
+        _mapRow.Visible = !lobby;
+        _brokenList.Visible = !lobby && _brokenList.GetChildCount() > 0;
+        if (lobby) _mapError.Visible = false;
     }
 
     /// <summary>
@@ -177,7 +192,7 @@ public partial class DraftPanel : VBoxContainer
         foreach (var map in brokenMaps.Take(MaxBrokenLines))
             _brokenList.AddChild(BrokenLine($"{System.IO.Path.GetFileName(map.Path)}: {map.Problem}"));
         if (brokenMaps.Count > MaxBrokenLines) _brokenList.AddChild(BrokenLine($"+{brokenMaps.Count - MaxBrokenLines} more"));
-        _brokenList.Visible = brokenMaps.Count > 0;
+        _brokenList.Visible = brokenMaps.Count > 0 && !_lobbyMode;
         ShowMapError(null);
     }
 

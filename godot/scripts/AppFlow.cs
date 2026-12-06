@@ -4,8 +4,8 @@ using Tactics.Game.UI;
 
 namespace Tactics.Game;
 
-/// <summary>The top-level screens. Paused is a match with the pause menu over it.</summary>
-public enum Screen { Title, Draft, Match, Paused, Result, MapBuilder }
+/// <summary>The top-level screens. Paused is a match with the pause menu over it. Online is the Play online screen (host or join), Lobby the lobby before an online match.</summary>
+public enum Screen { Title, Draft, Match, Paused, Result, MapBuilder, Online, Lobby }
 
 /// <summary>
 /// Owns which screen is up, and is the only code that shows or hides the top-level panels (title, draft, match HUD,
@@ -31,6 +31,8 @@ public partial class AppFlow : Node
     public Func<bool> MatchEscape { get; set; } = () => false;
     /// <summary>Esc in the map builder: closes its open prompt, or asks to leave (the builder decides; see MapBuilder.Escape).</summary>
     public Action BuilderEscape { get; set; } = () => { };
+    /// <summary>Where Back (and Esc) on the draft screen goes: the title screen, or the lobby when drafting for an online match.</summary>
+    public Screen DraftBackTo { get; set; } = Screen.Title;
 
     /// <summary>Dev option --pause-at-frame: opens the pause menu at this frame, counted from app start, if a match is up then (0 = never).</summary>
     public int PauseAtFrame { get; init; }
@@ -46,12 +48,13 @@ public partial class AppFlow : Node
         ProcessMode = ProcessModeEnum.Always;
 
         Hud.Title.PlayPressed += () => Show(Screen.Draft);
+        Hud.Title.PlayOnlinePressed += () => Show(Screen.Online);
         Hud.Title.MapBuilderPressed += () => Show(Screen.MapBuilder);
         Hud.Title.HowToPlayPressed += () => OpenOverlay(Hud.HowToPlay);
         Hud.Title.SettingsPressed += () => OpenOverlay(Hud.SettingsPanel);
         Hud.Title.QuitPressed += Quit;
 
-        Hud.Start.BackPressed += () => Show(Screen.Title);
+        Hud.Start.BackPressed += () => Show(DraftBackTo);
 
         Hud.Pause.ResumePressed += () => Show(Screen.Match);
         Hud.Pause.RestartPressed += () => RestartRequested?.Invoke();
@@ -95,6 +98,8 @@ public partial class AppFlow : Node
         Hud.Title.Visible = Current == Screen.Title && _overlay is null;
         Hud.Start.Visible = Current == Screen.Draft;
         Hud.Builder.Visible = Current == Screen.MapBuilder;
+        Hud.Online.Visible = Current == Screen.Online;
+        Hud.Lobby.Visible = Current == Screen.Lobby;
         Hud.Pause.Visible = Current == Screen.Paused && _overlay is null;
         Hud.GameOver.Visible = Current == Screen.Result;
         Hud.SettingsPanel.Visible = _overlay == Hud.SettingsPanel;
@@ -117,7 +122,13 @@ public partial class AppFlow : Node
                 Show(Screen.Match);
                 break;
             case Screen.Draft:
-                Show(Screen.Title);
+                Show(DraftBackTo);
+                break;
+            case Screen.Online:
+                Hud.Online.Back();
+                break;
+            case Screen.Lobby:
+                Hud.Lobby.Leave();
                 break;
             case Screen.MapBuilder:
                 BuilderEscape();

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Tactics.Ai;
@@ -9,9 +10,9 @@ using Tactics.Rules;
 namespace Tactics.Game;
 
 /// <summary>
-/// Online play: the match comes from an <see cref="IMatchLink"/> (the host's session, or a client's), and every command
-/// goes through it, so each computer applies the same commands in the host's order (see <see cref="OnApplied"/>).
-/// For now started only from dev options (--host, --join; see <see cref="DevOptions"/>).
+/// Online play: hosting and joining (from the Play online screen or dev options), the lobby, and the match, which comes
+/// from an <see cref="IMatchLink"/> (the host's session, or a client's). Every command goes through the link, so each
+/// computer applies the same commands in the host's order (see <see cref="OnApplied"/>).
 /// </summary>
 public partial class GameController
 {
@@ -19,9 +20,15 @@ public partial class GameController
     private HostSession? _hostSession;
     private ClientSession? _client;
     private NetDriver? _net;
+    private int _hostPort;
     // A proposal of the local seat has gone to the host and hasn't come back as Applied or Rejected yet.
     private bool _awaitingHost;
     private bool _clientArmySent;
+    // The draft screen is up for the lobby: Done hands the army back to the lobby instead of starting a match.
+    private bool _lobbyDraft;
+    private IReadOnlyDictionary<string, UnitCard>? _netCards;
+
+    private IReadOnlyDictionary<string, UnitCard> NetCards => _netCards ??= CardLoader.FromJson(DataPaths.Read("cards.json"));
 
     /// <summary>The game version two computers must share to play: the project's version setting, or "dev".</summary>
     private string GameVersion
@@ -36,93 +43,108 @@ public partial class GameController
 
     private static string CardDataHash() => DataHash.Of(DataPaths.Read("cards.json"), DataPaths.Read("armies.json"));
 
-    private void GoOnlineFromDevOptions()
+    /// <summary>Hooks up the Play online and lobby screens; called once from _Ready.</summary>
+    private void WireOnlineScreens()
     {
-        if (_dev.Host is int port) HostFromDevOptions(port);
-        else if (_dev.Join is { } address) JoinFromDevOptions(address);
+        _hud.Online.HostPressed += (name, port) =>
+        {
+            if (name.Length == 0) { _hud.Online.ShowStatus("Enter a name first.", error: true); return; }
+            Settings.PlayerName = name;
+            if (HostGame(name, port) is { } error) _hud.Online.ShowStatus(error, error: true);
+        };
+        _hud.Online.JoinPressed += (name, address, port) =>
+        {
+            if (name.Length == 0) { _hud.Online.ShowStatus("Enter a name first.", error: true); return; }
+            if (address.Length == 0) { _hud.Online.ShowStatus("Enter the host's address.", error: true); return; }
+            Settings.PlayerName = name;
+            if (JoinGame(name, address, port) is { } error) _hud.Online.ShowStatus(error, error: true);
+        };
+        _hud.Online.BackPressed += () =>
+        {
+            LeaveOnline();
+            _hud.Online.ShowStatus(null);
+            _hud.Online.SetBusy(false);
+            _flow.Show(Screen.Title);
+        };
+
+        var lobby = _hud.Lobby;
+        lobby.LeavePressed += () =>
+        {
+            LeaveOnline();
+            _hud.Online.ShowStatus(null);
+            _flow.Show(Screen.Online);
+        };
+        lobby.DraftPressed += OpenLobbyDraft;
+        lobby.ReadyToggled += ready =>
+        {
+            lobby.SetMessage(null);
+            if (_hostSession is not null) HostEdit(l => l.SetReady(0, ready));
+            else _client?.SetReady(ready);
+        };
+        lobby.StartPressed += HostStart;
+        lobby.MapPicked += HostPickMap;
+        lobby.SeatKindPicked += (seat, kind) =>
+        {
+            if (HostEdit(l => l.SetKind(seat, kind)) && kind == SeatKind.Computer && _hostSession!.Lobby.ArmiesShown) DraftComputer(seat);
+        };
+        lobby.TeamPicked += (seat, team) => HostEdit(l => l.SetTeam(seat, team));
+        lobby.ArmiesShownToggled += shown =>
+        {
+            if (!HostEdit(l => l.SetArmiesShown(shown)) || !shown) return;
+            foreach (var s in _hostSession!.Lobby.Seats.Where(s => s.Kind == SeatKind.Computer && s.Army.IsDefaultOrEmpty)) DraftComputer(s.Index);
+        };
+        lobby.DraftAgainPressed += DraftComputer;
     }
 
-    private void HostFromDevOptions(int port)
+    // ---------- hosting and joining ----------
+
+    /// <summary>Hosts a game on the picked map and shows the lobby; or says why it can't.</summary>
+    private string? HostGame(string name, int port)
     {
+        LeaveOnline();
         var (transport, error) = EnetTransport.Host(port);
-        if (transport is null)
-        {
-            NetFailed(error!);
-            return;
-        }
-        var cards = CardLoader.FromJson(DataPaths.Read("cards.json"));
-        string name = _dev.NetName ?? "Host";
+        if (transport is null) return error;
         var lobby = Tactics.Net.Lobby.Create(name, _map.Id, _map.Name, BoardWriter.ToJson(_map.Board!));
-        var host = new HostSession(transport, GameVersion, CardDataHash(), cards, lobby);
-        int seats = _dev.NetSeats ?? 2;
-        if (seats > lobby.StartZones)
-        {
-            GD.PrintErr($"--net-seats={seats}: {_map.Name} has only {lobby.StartZones} start zones. Hosting {lobby.StartZones} seats.");
-            seats = lobby.StartZones;
-        }
-        for (int i = 2; i < seats; i++)
-        {
-            int seat = i;
-            host.Edit(l => l.SetKind(seat, SeatKind.Computer));
-            host.Edit(l => l.SetArmy(seat, DraftFor(cards, l.ZoneSizes[l.ZoneOf(seat)!.Value]), cards));
-        }
-        if (_dev.Autoplay)
-        {
-            host.Edit(l => l.SetArmy(0, DraftFor(cards, l.ZoneSizes[0]), cards));
-            host.Edit(l => l.SetReady(0, true));
-            // Start as soon as everyone is ready.
-            host.LobbyUpdated += () =>
-            {
-                if (host.InMatch || host.Lobby.WhyNotStart() is not null) return;
-                GD.Print("Everyone is ready: starting the match.");
-                Callable.From(() => { if (!host.InMatch) host.StartMatch((ulong)Random.Shared.NextInt64()); }).CallDeferred();
-            };
-        }
-        host.Started += start => StartOnline(start);
+        var host = new HostSession(transport, GameVersion, CardDataHash(), NetCards, lobby);
+        host.LobbyUpdated += RefreshLobby;
+        host.Started += StartOnline;
         _hostSession = host;
+        _hostPort = port;
         Attach(host, transport, host.Poll);
-        GD.Print($"Hosting on port {port} as {name}: {seats} seats on {_map.Name}.");
+        GD.Print($"Hosting on port {port} as {name} on {_map.Name}.");
+        _hud.Online.ShowStatus(null);
+        _hud.Lobby.SetMessage(null);
+        _flow.Show(Screen.Lobby);
+        RefreshLobby();
+        return null;
     }
 
-    private void JoinFromDevOptions(string address)
+    /// <summary>Starts joining a game; the lobby shows once the host lets this player in.</summary>
+    private string? JoinGame(string name, string address, int port)
     {
-        int port = Protocol.DefaultPort;
-        int colon = address.LastIndexOf(':');
-        if (colon > 0 && int.TryParse(address[(colon + 1)..], out int p))
-        {
-            port = p;
-            address = address[..colon];
-        }
+        LeaveOnline();
         var (transport, error) = EnetTransport.Join(address, port);
-        if (transport is null)
-        {
-            NetFailed(error!);
-            return;
-        }
-        var cards = CardLoader.FromJson(DataPaths.Read("cards.json"));
-        string name = _dev.NetName ?? "Guest";
-        var client = new ClientSession(transport, name, GameVersion, CardDataHash(), cards);
+        if (transport is null) return error;
+        var client = new ClientSession(transport, name, GameVersion, CardDataHash(), NetCards);
         client.LobbyUpdated += () =>
         {
-            GD.Print($"Lobby: {string.Join(", ", client.Lobby!.Lobby.Seats.Where(s => s.Occupied).Select(s => s.Name + (s.Ready ? " (ready)" : "")))}");
-            if (!_dev.Autoplay) return;
-            var l = client.Lobby!.Lobby;
-            var mine = l.Seats[client.Seat];
-            if (mine.Army.IsDefaultOrEmpty && !_clientArmySent && l.ZoneOf(client.Seat) is int zone && zone < l.StartZones)
+            if (_flow.Current == Screen.Online)
             {
-                _clientArmySent = true;
-                client.SetArmy(DraftFor(cards, l.ZoneSizes[zone]));
+                _hud.Online.SetBusy(false);
+                _hud.Online.ShowStatus(null);
+                _hud.Lobby.SetMessage(null);
+                _flow.Show(Screen.Lobby);
             }
-            else if (!mine.Army.IsDefaultOrEmpty && !mine.Ready) client.SetReady(true);
+            RefreshLobby();
         };
         client.Started += StartOnline;
         _client = client;
         Attach(client, transport, client.Poll);
         GD.Print($"Joining {address}:{port} as {name}.");
+        _hud.Online.SetBusy(true);
+        _hud.Online.ShowStatus($"Connecting to {address}:{port}...");
+        return null;
     }
-
-    private static System.Collections.Generic.IReadOnlyList<string> DraftFor(System.Collections.Generic.IReadOnlyDictionary<string, UnitCard> cards, int zoneSize) =>
-        ArmyDrafter.Choose(cards, Constants.ArmyPointBudget, zoneSize, (ulong)Random.Shared.NextInt64());
 
     private void Attach(IMatchLink link, ITransport transport, Action poll)
     {
@@ -140,7 +162,11 @@ public partial class GameController
         {
             _awaitingHost = false;
             if (InOnlineMatch) OnRejected("proposal", reason);
-            else GD.PrintErr($"The host refused: {reason}");
+            else
+            {
+                GD.PrintErr($"The host refused: {reason}");
+                _hud.Lobby.SetMessage(reason);
+            }
         };
         link.Resynced += state =>
         {
@@ -160,15 +186,154 @@ public partial class GameController
         link.Ended += reason =>
         {
             GD.Print(reason);
-            bool wasOver = InOnlineMatch && State.Phase == Phase.GameOver;
+            bool inMatch = InOnlineMatch;
+            bool wasOver = inMatch && State.Phase == Phase.GameOver;
             LeaveOnline();
-            NewGame(_humanCards, Screen.Title);
-            GD.Print("Back to the title screen.");
-            _hud.Log(reason);
-            if (_dev.Autoplay && !wasOver) GetTree().Quit(1);
-            else if (_dev.Autoplay) GetTree().Quit();
+            if (inMatch)
+            {
+                NewGame(_humanCards, Screen.Title);
+                GD.Print("Back to the title screen.");
+            }
+            else
+            {
+                _flow.Show(Screen.Online);
+                _hud.Online.SetBusy(false);
+                _hud.Online.ShowStatus(reason, error: true);
+            }
+            if (_dev.Autoplay) GetTree().Quit(wasOver ? 0 : 1);
         };
     }
+
+    /// <summary>Leaves the online game, if any: a client tells the host; a host ends the game for everyone.</summary>
+    private void LeaveOnline()
+    {
+        if (_link is null) return;
+        if (_client is not null) _client.Leave();
+        else _hostSession?.Close();
+        _net?.QueueFree();
+        _net = null;
+        _link = null;
+        _hostSession = null;
+        _client = null;
+        _awaitingHost = false;
+        _clientArmySent = false;
+        _localSeat = new PlayerId(0);
+    }
+
+    // ---------- the lobby ----------
+
+    private void RefreshLobby()
+    {
+        if (_hostSession is { } h) _hud.Lobby.Show(h.Lobby.ViewFor(0), 0, true, _maps, NetCards, HostAddressLine());
+        else if (_client is { Lobby: { } view }) _hud.Lobby.Show(view, _client.Seat, false, _maps, NetCards, null);
+    }
+
+    /// <summary>Where friends connect: this computer's network addresses and the port.</summary>
+    private string HostAddressLine()
+    {
+        var addresses = IP.GetLocalAddresses()
+            .Where(a => a.Contains('.') && !a.StartsWith("127.") && !a.StartsWith("169.254."))
+            .Select(a => $"{a}:{_hostPort}").ToList();
+        string where = addresses.Count == 0 ? $"port {_hostPort}" : string.Join(" or ", addresses);
+        return $"Host address to share: {where}. Over the internet, forward that port, or ask your friends to use Tailscale (How to play).";
+    }
+
+    /// <summary>A change the host makes to the lobby; false (with the reason shown) if it isn't allowed.</summary>
+    private bool HostEdit(Func<Tactics.Net.Lobby, (Tactics.Net.Lobby, string?)> change)
+    {
+        if (_hostSession is null) return false;
+        string? error = _hostSession.Edit(change);
+        _hud.Lobby.SetMessage(error);
+        return error is null;
+    }
+
+    private void DraftComputer(int seat)
+    {
+        var l = _hostSession!.Lobby;
+        if (l.ZoneOf(seat) is not int zone || zone >= l.StartZones) return; // WhyNotStart says the map is too small
+        HostEdit(x => x.SetArmy(seat, DraftFor(NetCards, l.ZoneSizes[zone]), NetCards));
+    }
+
+    private static IReadOnlyList<string> DraftFor(IReadOnlyDictionary<string, UnitCard> cards, int zoneSize) =>
+        ArmyDrafter.Choose(cards, Constants.ArmyPointBudget, zoneSize, (ulong)Random.Shared.NextInt64());
+
+    /// <summary>The host picks another map: the board behind the lobby changes too, and computer armies draft again to fit it.</summary>
+    private void HostPickMap(string id)
+    {
+        if (_hostSession is null) return;
+        if (NewGame(_humanCards, Screen.Lobby, id) is { } error)
+        {
+            _hud.Lobby.SetMessage(error);
+            RefreshLobby();
+            return;
+        }
+        if (!HostEdit(l => l.SetMap(_map.Id, _map.Name, BoardWriter.ToJson(_map.Board!)))) return;
+        foreach (var s in _hostSession.Lobby.Seats.Where(s => s.Kind == SeatKind.Computer && !s.Army.IsDefaultOrEmpty)) DraftComputer(s.Index);
+    }
+
+    /// <summary>
+    /// Start match: computer seats without an army that fits their start zone draft one now (with armies hidden, this is
+    /// when they draft), every player's army is checked against the map, and the match starts.
+    /// </summary>
+    private void HostStart()
+    {
+        if (_hostSession is not { } host) return;
+        _hud.Lobby.SetMessage(null);
+        foreach (var s in host.Lobby.Seats.Where(s => s.Kind == SeatKind.Computer))
+            if (s.Army.IsDefaultOrEmpty || ArmyProblem(host.Lobby, s) is not null) DraftComputer(s.Index);
+        foreach (var s in host.Lobby.Seats.Where(s => s.Occupied))
+            if (ArmyProblem(host.Lobby, s) is { } problem)
+            {
+                _hud.Lobby.SetMessage($"{s.Name}'s army doesn't fit {host.Lobby.MapName}: {problem}");
+                return;
+            }
+        if (host.StartMatch((ulong)Random.Shared.NextInt64()) is { } why) _hud.Lobby.SetMessage(why);
+    }
+
+    private string? ArmyProblem(Tactics.Net.Lobby l, Seat s) =>
+        l.ZoneOf(s.Index) is int zone && zone < l.StartZones
+            ? Draft.Validate(NetCards, s.Army, Constants.ArmyPointBudget, l.ZoneSizes[zone])
+            : $"{l.MapName} has only {l.StartZones} start zones.";
+
+    /// <summary>Draft my army: the draft screen for this seat's start zone; Done hands the army to the lobby.</summary>
+    private void OpenLobbyDraft()
+    {
+        var (lobby, seat) = _hostSession is { } h ? (h.Lobby, 0) : _client is { Lobby: { } v } c ? (v.Lobby, c.Seat) : (null, -1);
+        if (lobby is null) return;
+        _hud.Lobby.SetMessage(null);
+        if (lobby.ZoneOf(seat) is not int zone || zone >= lobby.StartZones)
+        {
+            _hud.Lobby.SetMessage($"{lobby.MapName} has only {lobby.StartZones} start zones.");
+            return;
+        }
+        var mine = lobby.Seats[seat].Army;
+        _hud.Start.Draft.Setup(NetCards, ArmyLoader.FromJson(DataPaths.Read("armies.json")), lobby.ZoneSizes[zone],
+            mine.IsDefaultOrEmpty ? _humanCards : mine);
+        _lobbyDraft = true;
+        _flow.DraftBackTo = Screen.Lobby;
+        _hud.Start.SetLobbyMode(lobby.MapName);
+        _flow.Show(Screen.Draft);
+    }
+
+    /// <summary>Done on the lobby's draft screen: the army goes to the host, which checks it.</summary>
+    private void LobbyArmyChosen(IReadOnlyList<string> ids)
+    {
+        _humanCards = ids;
+        _flow.Show(Screen.Lobby);
+        if (_hostSession is not null) HostEdit(l => l.SetArmy(0, ids, NetCards));
+        else _client?.SetArmy(ids);
+    }
+
+    /// <summary>Leaving the draft screen ends drafting for the lobby.</summary>
+    private void EndLobbyDraft(Screen now)
+    {
+        if (now == Screen.Draft || !_lobbyDraft) return;
+        _lobbyDraft = false;
+        _flow.DraftBackTo = Screen.Title;
+        _hud.Start.SetLobbyMode(null);
+    }
+
+    // ---------- the match ----------
 
     /// <summary>Whether an online match is on the table (not the lobby or a preview behind the menus).</summary>
     private bool InOnlineMatch => _link is not null && !_preview && State is not null && (_hostSession?.InMatch ?? _client!.InMatch);
@@ -187,20 +352,81 @@ public partial class GameController
         GD.Print($"Online game over: {result}, hash {StateHash.Of(State):x16}");
     }
 
-    /// <summary>Leaves the online game, if any: a client tells the host; a host ends the match for everyone.</summary>
-    private void LeaveOnline()
+    // ---------- dev options ----------
+
+    private void GoOnlineFromDevOptions()
     {
-        if (_link is null) return;
-        if (_client is not null) _client.Leave();
-        else _hostSession?.Close();
-        _net?.QueueFree();
-        _net = null;
-        _link = null;
-        _hostSession = null;
-        _client = null;
-        _awaitingHost = false;
-        _clientArmySent = false;
-        _localSeat = new PlayerId(0);
+        if (_dev.Host is int port) HostFromDevOptions(port);
+        else if (_dev.Join is { } address) JoinFromDevOptions(address);
+    }
+
+    /// <summary>--host: a lobby with --net-seats seats (seat 2 open, the rest the computer's); with --autoplay it readies and starts by itself.</summary>
+    private void HostFromDevOptions(int port)
+    {
+        if (HostGame(_dev.NetName ?? "Host", port) is { } error)
+        {
+            NetFailed(error);
+            return;
+        }
+        var host = _hostSession!;
+        if (_dev.NetArmiesShown) HostEdit(l => l.SetArmiesShown(true));
+        int seats = _dev.NetSeats ?? 2;
+        if (seats > host.Lobby.StartZones)
+        {
+            GD.PrintErr($"--net-seats={seats}: {_map.Name} has only {host.Lobby.StartZones} start zones. Hosting {host.Lobby.StartZones} seats.");
+            seats = host.Lobby.StartZones;
+        }
+        for (int i = 2; i < seats; i++)
+        {
+            int seat = i;
+            HostEdit(l => l.SetKind(seat, SeatKind.Computer));
+            DraftComputer(seat);
+        }
+        if (_dev.Open == "lobby-draft") OpenLobbyDraft();
+        if (!_dev.Autoplay) return;
+        HostEdit(l => l.SetArmy(0, DraftFor(NetCards, l.ZoneSizes[0]), NetCards));
+        HostEdit(l => l.SetReady(0, true));
+        host.LobbyUpdated += () =>
+        {
+            if (host.InMatch || host.Lobby.WhyNotStart() is not null) return;
+            GD.Print("Everyone is ready: starting the match.");
+            Callable.From(() => { if (_hostSession == host && !host.InMatch) HostStart(); }).CallDeferred();
+        };
+    }
+
+    /// <summary>--join=address[:port]: the Play online screen, connecting; with --autoplay it drafts and readies by itself.</summary>
+    private void JoinFromDevOptions(string address)
+    {
+        int port = Protocol.DefaultPort;
+        int colon = address.LastIndexOf(':');
+        if (colon > 0 && int.TryParse(address[(colon + 1)..], out int p))
+        {
+            port = p;
+            address = address[..colon];
+        }
+        _flow.Show(Screen.Online);
+        _hud.Online.SetAddress(address);
+        _hud.Online.SetPlayerName(_dev.NetName ?? "Guest");
+        if (JoinGame(_dev.NetName ?? "Guest", address, port) is { } error)
+        {
+            _hud.Online.ShowStatus(error, error: true);
+            NetFailed(error);
+            return;
+        }
+        var client = _client!;
+        client.LobbyUpdated += () =>
+        {
+            GD.Print($"Lobby: {string.Join(", ", client.Lobby!.Lobby.Seats.Where(s => s.Occupied).Select(s => s.Name + (s.Ready ? " (ready)" : "")))}");
+            if (!_dev.Autoplay) return;
+            var l = client.Lobby!.Lobby;
+            var mine = l.Seats[client.Seat];
+            if (mine.Army.IsDefaultOrEmpty && !_clientArmySent && l.ZoneOf(client.Seat) is int zone && zone < l.StartZones)
+            {
+                _clientArmySent = true;
+                client.SetArmy(DraftFor(NetCards, l.ZoneSizes[zone]));
+            }
+            else if (!mine.Army.IsDefaultOrEmpty && !mine.Ready) client.SetReady(true);
+        };
     }
 
     private void NetFailed(string error)
