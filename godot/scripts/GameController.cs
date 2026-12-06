@@ -690,8 +690,14 @@ public partial class GameController : Node
             case Phase.Turns when PlaysHere(State.ActivePlayer):
                 RunAi(State.ActivePlayer);
                 return;
-            case Phase.Turns:
+            case Phase.Turns when State.ActivePlayer == _localSeat:
                 _turn.ShowActiveUnit();
+                return;
+            case Phase.Turns:
+                // Online, another player is taking their turn: nothing to click here.
+                _board.ClearHighlights();
+                _hud.Card.Visible = false;
+                _hud.SetMessage($"Waiting for {_naming.PlayerName(State.ActivePlayer)}.");
                 return;
         }
     }
@@ -765,7 +771,7 @@ public partial class GameController : Node
         _hud.GameOver.SetOnline(_link is not null, _hostSession is not null);
         _flow.Show(Screen.Result);
         GD.Print($"Game over: {title} after round {round}");
-        if (_dev.Autoplay && _dev.ScreenshotPath is null) GetTree().Quit();
+        if (_dev.Autoplay && _dev.ScreenshotPath is null && !_dev.NetBackToLobby) GetTree().Quit();
     }
 
     /// <summary>Rings the figures of the unit taking its turn (any player's), or none.</summary>

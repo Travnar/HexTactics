@@ -30,16 +30,24 @@ public partial class GameController
 
     private IReadOnlyDictionary<string, UnitCard> NetCards => _netCards ??= CardLoader.FromJson(DataPaths.Read("cards.json"));
 
-    /// <summary>The game version two computers must share to play: the project's version setting, or "dev".</summary>
+    /// <summary>
+    /// The game version two computers must share to play: the project's version setting (or "dev") and a fingerprint of
+    /// the rules and online code as built, so two builds that would play a command differently never share a match.
+    /// </summary>
     private string GameVersion
     {
         get
         {
             if (_dev.NetGameVersion is { } forced) return forced;
             string v = ProjectSettings.GetSetting("application/config/version", "").AsString();
-            return string.IsNullOrWhiteSpace(v) ? "dev" : v;
+            return $"{(string.IsNullOrWhiteSpace(v) ? "dev" : v)}+{BuildFingerprint}";
         }
     }
+
+    /// <summary>The build ids of the rules and online assemblies (deterministic builds: the same source gives the same ids).</summary>
+    private static string BuildFingerprint =>
+        string.Join(".", new[] { typeof(GameRules).Assembly, typeof(HostSession).Assembly }
+            .Select(a => a.ManifestModule.ModuleVersionId.ToString("N")[..8]));
 
     private static string CardDataHash() => DataHash.Of(DataPaths.Read("cards.json"), DataPaths.Read("armies.json"));
 
@@ -143,8 +151,14 @@ public partial class GameController
         client.ReturnedToLobby += () =>
         {
             GD.Print("The host went back to the lobby.");
+            _localSeat = new PlayerId(0); // the lobby's preview board has only two seats
             NewGame(_humanCards, Screen.Lobby);
             RefreshLobby();
+            if (_dev.Autoplay && _dev.NetBackToLobby)
+            {
+                GD.Print("Back in the lobby.");
+                GetTree().Quit(0);
+            }
         };
         _client = client;
         Attach(client, transport, client.Poll);
@@ -164,7 +178,11 @@ public partial class GameController
             if (!InOnlineMatch) return;
             if (c.Player == _localSeat) _awaitingHost = false;
             OnApplied(c, r);
-            if (State.Phase == Phase.GameOver) ReportOnlineResult();
+            if (State.Phase == Phase.GameOver)
+            {
+                ReportOnlineResult();
+                if (_dev.Autoplay && _dev.NetBackToLobby && _hostSession is not null) Callable.From(HostBackToLobby).CallDeferred();
+            }
         };
         link.Rejected += reason =>
         {
@@ -370,6 +388,7 @@ public partial class GameController
     {
         if (_hostSession is not { } host) return;
         host.BackToLobby();
+        _localSeat = new PlayerId(0);
         NewGame(_humanCards, Screen.Lobby);
         RefreshLobby();
     }
@@ -399,7 +418,7 @@ public partial class GameController
         else if (_dev.Join is { } address) JoinFromDevOptions(address);
     }
 
-    /// <summary>--host: a lobby with --net-seats seats (seat 2 open, the rest the computer's); with --autoplay it readies and starts by itself.</summary>
+    /// <summary>--host: a lobby with --net-seats seats (seat 2 or --net-open-seat open, the rest the computer's); with --autoplay it readies and starts by itself.</summary>
     private void HostFromDevOptions(int port)
     {
         if (HostGame(_dev.NetName ?? "Host", port) is { } error)
@@ -415,11 +434,12 @@ public partial class GameController
             GD.PrintErr($"--net-seats={seats}: {_map.Name} has only {host.Lobby.StartZones} start zones. Hosting {host.Lobby.StartZones} seats.");
             seats = host.Lobby.StartZones;
         }
-        for (int i = 2; i < seats; i++)
+        int open = _dev.NetOpenSeat is int o && o < seats ? o : 1;
+        for (int i = 1; i < seats; i++)
         {
             int seat = i;
-            HostEdit(l => l.SetKind(seat, SeatKind.Computer));
-            DraftComputer(seat);
+            HostEdit(l => l.SetKind(seat, seat == open ? SeatKind.Open : SeatKind.Computer));
+            if (seat != open) DraftComputer(seat);
         }
         if (_dev.NetTeams is { } teams)
             for (int i = 0; i < Math.Min(teams.Length, seats); i++)
@@ -431,9 +451,12 @@ public partial class GameController
         if (!_dev.Autoplay) return;
         HostEdit(l => l.SetArmy(0, DraftFor(NetCards, l.ZoneSizes[0]), NetCards));
         HostEdit(l => l.SetReady(0, true));
+        bool started = false;
         host.LobbyUpdated += () =>
         {
             if (host.InMatch || host.Lobby.WhyNotStart() is not null) return;
+            if (started && _dev.NetBackToLobby) return; // back in the lobby after the match: no second one
+            started = true;
             GD.Print("Everyone is ready: starting the match.");
             Callable.From(() => { if (_hostSession == host && !host.InMatch) HostStart(); }).CallDeferred();
         };

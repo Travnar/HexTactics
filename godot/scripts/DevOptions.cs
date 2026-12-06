@@ -32,6 +32,8 @@ namespace Tactics.Game;
 /// of the game, to see the host refuse it). With --autoplay online, the computer drafts, readies and plays this
 /// player's seat, the host starts once everyone is ready, and each computer prints "Online game over: ..., hash ...".
 /// --net-armies-shown: the host shows armies while drafting. --net-teams=1,2,2: the host's seats' teams, in seat order.
+/// --net-open-seat=N: the host leaves seat N (2 to --net-seats) open for the player instead of seat 2.
+/// --net-back-to-lobby: with --autoplay, the host goes back to the lobby when the match ends, and a client quits once it's there.
 /// Both --autoplay and --start skip the title screen; --start is ignored under --autoplay, which drafts every army.
 /// </summary>
 public sealed record DevOptions
@@ -79,6 +81,9 @@ public sealed record DevOptions
     public bool NetArmiesShown { get; init; }
     /// <summary>Teams (1 to 8) for the host's seats in order, or null for a team each.</summary>
     public int[]? NetTeams { get; init; }
+    /// <summary>The host's seat (from 0) left open for a player, or null for seat 1.</summary>
+    public int? NetOpenSeat { get; init; }
+    public bool NetBackToLobby { get; init; }
 
     /// <summary>The rules event type names --screenshot-event accepts.</summary>
     private static readonly HashSet<string> EventNames = typeof(Tactics.Rules.GameEvent).Assembly.GetTypes()
@@ -145,6 +150,13 @@ public sealed record DevOptions
                 if (teams.All(t => t is >= 1 and <= Tactics.Rules.Constants.MaxPlayers)) options = options with { NetTeams = teams };
                 else Godot.GD.PrintErr($"--net-teams takes teams 1 to {Tactics.Rules.Constants.MaxPlayers}, such as 1,2,2; '{arg}' ignored.");
             }
+            else if (arg.StartsWith("--net-open-seat="))
+            {
+                if (int.TryParse(arg["--net-open-seat=".Length..], out int n) && n >= 2 && n <= Tactics.Rules.Constants.MaxPlayers)
+                    options = options with { NetOpenSeat = n - 1 };
+                else Godot.GD.PrintErr($"--net-open-seat must be 2 to {Tactics.Rules.Constants.MaxPlayers}; '{arg}' ignored.");
+            }
+            else if (arg == "--net-back-to-lobby") options = options with { NetBackToLobby = true };
             else if (arg == "--net-armies-shown") options = options with { NetArmiesShown = true };
             else if (arg.StartsWith("--net-name=")) options = options with { NetName = arg["--net-name=".Length..] };
             else if (arg.StartsWith("--net-game-version=")) options = options with { NetGameVersion = arg["--net-game-version=".Length..] };
