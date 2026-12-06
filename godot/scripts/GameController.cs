@@ -102,7 +102,7 @@ public partial class GameController : Node
             return;
         }
         _map = startMap;
-        _naming = new MatchNaming(() => State, () => _localSeat, _dev.Autoplay);
+        _naming = new MatchNaming(() => State, () => _localSeat, _dev.Autoplay) { Online = OnlineSeat };
         BuildWorld();
         _flow = new AppFlow { Name = "AppFlow", Hud = _hud, PauseAtFrame = _dev.PauseAtFrame, RestartAtFrame = _dev.RestartAtFrame };
         AddChild(_flow);
@@ -117,6 +117,13 @@ public partial class GameController : Node
             if (screen == Screen.MapBuilder) _builder.Enter();
         };
         _flow.RestartRequested += RestartMatch;
+        _flow.Online = () => InOnlineMatch;
+        _flow.LeaveMatchRequested += () =>
+        {
+            LeaveOnline();
+            NewGame(_humanCards, Screen.Title);
+        };
+        _flow.BackToLobbyRequested += HostBackToLobby;
         _flow.MainMenuRequested += () =>
         {
             LeaveOnline();
@@ -160,6 +167,7 @@ public partial class GameController : Node
         WireOnlineScreens();
         _hud.Start.Draft.MapPicked += PickMap;
         _markers.DraftChanged = RefreshRoster;
+        _markers.AllyTag = _naming.PlayerTag;
         _hud.Orders.UnitName = id => Hud.ShortName(State, id);
         _player.Drained += AfterEvents;
 
@@ -410,7 +418,12 @@ public partial class GameController : Node
     /// <summary>Restart match and Rematch: the same armies with a new seed.</summary>
     private void RestartMatch()
     {
-        if (_armies is null || _link is not null) return; // online, only the host's Rematch restarts
+        if (_hostSession is { InMatch: true } host)
+        {
+            if (host.Rematch((ulong)Random.Shared.NextInt64()) is { } why) _hud.SetMessage(why);
+            return;
+        }
+        if (_armies is null || _link is not null) return; // a client waits for the host's rematch
         GD.Print($"Restart match: round {State.Round}, playback {(_player.Busy ? "running" : "idle")}, computer {(_aiThinking ? "thinking" : "idle")}");
         StartGame(_armies, Screen.Match, _map);
     }
@@ -458,6 +471,8 @@ public partial class GameController : Node
         _turn.ClearSelection();
         _attack.Close();
         _markers.Draft = null;
+        _markers.ClearAllies();
+        _hud.Pause.SetOnline(_link is not null, _hostSession is not null);
         _hud.Orders.Close();
         _move.ClearMovePreview();
         _aiThinking = false;
@@ -580,7 +595,11 @@ public partial class GameController : Node
         _hud.UpdateStatus(State, _naming.WhoseTurn, _naming.CardName);
         _hud.Turns.Refresh(State, _naming.PlayerTag);
         if (_preview) _hud.Roster.Clear();
-        else RefreshRoster();
+        else
+        {
+            RefreshRoster();
+            _markers.RefreshAllies();
+        }
     }
 
     private void RefreshRoster()
@@ -645,7 +664,7 @@ public partial class GameController : Node
     /// </summary>
     private bool PlaysHere(PlayerId seat) => _link is null
         ? _aiSeats.ContainsKey(seat)
-        : (_dev.Autoplay && seat == _localSeat) || (_hostSession?.ComputerSeats.Contains(seat.Index) ?? false);
+        : (_dev.Autoplay && seat == _localSeat && !LocalSeatAway) || (_hostSession?.ComputerSeats.Contains(seat.Index) ?? false);
 
     /// <summary>Called when all events have played: decide who acts next.</summary>
     private void AfterEvents()
@@ -743,6 +762,7 @@ public partial class GameController : Node
         int round = Math.Min(State.Round, Constants.MaxRounds);
         _hud.SetMessage("");
         _hud.GameOver.SetResult(title, _naming.ResultDetail(round));
+        _hud.GameOver.SetOnline(_link is not null, _hostSession is not null);
         _flow.Show(Screen.Result);
         GD.Print($"Game over: {title} after round {round}");
         if (_dev.Autoplay && _dev.ScreenshotPath is null) GetTree().Quit();

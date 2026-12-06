@@ -31,11 +31,13 @@ public partial class RosterPanel : PanelContainer
     // What the order numerals are drawn from: each player's visible orders (null entries are hidden or unplaced),
     // the turn order and the turn being played. Playback moves the turn on ahead of the settled state (ShowTurn).
     private readonly Dictionary<PlayerId, string?[]> _orders = new();
-    // The viewer's own Feint (shown as ×), and every other player's markers still face down (shown as ?, one per marker;
+    // The viewer's own Feint and their allies' (shown as ×; allies' orders show like the viewer's own), and every enemy's
+    // markers still face down (shown as ?, one per marker;
     // where they sit is open to all once turns begin, which is which is not). Kept as each player's true orders, Feint and
     // revealed count, so playback can turn markers up ahead of the settled state; only the counts are ever drawn.
     private PlayerId _viewer;
     private string? _ownFeint;
+    private readonly Dictionary<PlayerId, string> _allyFeints = new();
     private readonly Dictionary<PlayerId, (ImmutableArray<string> Orders, string? Feint, int Revealed)> _hidden = new();
     private readonly List<(Unit Unit, RichTextLabel Marks)> _marks = new();
     private IReadOnlyList<PlayerId> _turnOrder = Array.Empty<PlayerId>();
@@ -74,6 +76,7 @@ public partial class RosterPanel : PanelContainer
         _orders.Clear();
         _hidden.Clear();
         _ownFeint = null;
+        _allyFeints.Clear();
         _marks.Clear();
         Visible = false;
     }
@@ -93,6 +96,8 @@ public partial class RosterPanel : PanelContainer
         _playing = state.Current is not null;
         _viewer = viewer;
         _ownFeint = state.Feints.GetValueOrDefault(viewer) ?? (draft is not null && draft.Count > Constants.OrdersPerRound ? draft[Constants.OrdersPerRound] : null);
+        foreach (var (p, feint) in view.Feints)
+            if (p != viewer) _allyFeints[p] = feint;
         if (_turns) KeepHidden(state);
         foreach (var slot in state.Players)
         {
@@ -141,7 +146,7 @@ public partial class RosterPanel : PanelContainer
     {
         _hidden.Clear();
         foreach (var (p, orders) in state.Orders)
-            if (p != _viewer)
+            if (p != _viewer && state.AreEnemies(p, _viewer))
                 _hidden[p] = (orders, state.Feints.GetValueOrDefault(p), state.RevealedCount.GetValueOrDefault(p));
     }
 
@@ -255,7 +260,8 @@ public partial class RosterPanel : PanelContainer
             int down = hidden.Orders.Skip(hidden.Revealed).Count(id => id == unit.Id) + (hidden.Feint == unit.Id ? 1 : 0);
             for (int i = 0; i < down; i++) sb.Append($"[color=#{Ui.Hex(UiTheme.TextColor)}]?[/color] ");
         }
-        if (unit.Owner == _viewer && _ownFeint == unit.Id) sb.Append($"[color=#{Ui.Hex(UiTheme.DisabledTextColor)}]{Hud.FeintMark}[/color] ");
+        bool feint = unit.Owner == _viewer ? _ownFeint == unit.Id : _allyFeints.GetValueOrDefault(unit.Owner) == unit.Id;
+        if (feint) sb.Append($"[color=#{Ui.Hex(UiTheme.DisabledTextColor)}]{Hud.FeintMark}[/color] ");
         if (!_orders.TryGetValue(unit.Owner, out var orders)) return sb.Append("[/right]").ToString();
         int seat = IndexOf(unit.Owner);
         for (int k = 0; k < orders.Length; k++)

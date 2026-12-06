@@ -9,6 +9,8 @@ namespace Tactics.Game;
 /// <summary>
 /// The human's orders and their floating markers ("I · III") over the figures. Holds this round's <see cref="Draft"/>:
 /// orders placed with the tray, then kept as markers until revealed, taken off in step with the banners as they play out.
+/// Allies' orders and Feint (which the rules let teammates see) show the same way over their figures, tagged with the
+/// ally's name.
 /// </summary>
 public sealed class OrderMarkers
 {
@@ -32,6 +34,12 @@ public sealed class OrderMarkers
 
     /// <summary>The human's orders this round, or null when none are placed.</summary>
     public OrderDraft? Draft { get; set; }
+
+    /// <summary>The short name an ally's markers are tagged with.</summary>
+    public Func<PlayerId, string> AllyTag { get; set; } = p => $"P{p.Index + 1}";
+
+    // Each ally's orders this round (unit id per slot, null once its turn has started in playback) and their Feint.
+    private readonly Dictionary<PlayerId, (string?[] Orders, string? Feint)> _allies = new();
 
     /// <summary>Called when the human places, moves or picks up an order while assigning (the roster shows the draft).</summary>
     public Action? DraftChanged { get; set; }
@@ -86,16 +94,46 @@ public sealed class OrderMarkers
         DraftChanged?.Invoke();
     }
 
-    /// <summary>Shows the human's order markers over the figures they sit on.</summary>
+    /// <summary>Picks up orders allies have set since (from the settled state) and redraws every marker.</summary>
+    public void RefreshAllies()
+    {
+        if (State.Phase is Phase.AssignOrders or Phase.Turns)
+            foreach (var (p, orders) in State.Orders)
+            {
+                if (p == _human || State.AreEnemies(p, _human) || _allies.ContainsKey(p)) continue;
+                int revealed = State.RevealedCount.GetValueOrDefault(p);
+                _allies[p] = (orders.Select((id, k) => k < revealed ? null : id).ToArray(), State.Feints.GetValueOrDefault(p));
+            }
+        RefreshMarkers();
+    }
+
+    /// <summary>Shows the human's order markers over the figures they sit on, and allies' over the first figure of each of their units.</summary>
     public void RefreshMarkers()
     {
         foreach (var (id, view) in _figures)
-            view.SetMarkers(Draft is null ? "" : string.Join(" · ", Draft.SlotsOnFigure(id).Select(Hud.MarkerLabel)));
+        {
+            string own = Draft is null ? "" : string.Join(" · ", Draft.SlotsOnFigure(id).Select(Hud.MarkerLabel));
+            string ally = AllyMarkers(id);
+            view.SetMarkers(own.Length > 0 && ally.Length > 0 ? $"{own}  {ally}" : own + ally);
+        }
+    }
+
+    private string AllyMarkers(int figureId)
+    {
+        if (_allies.Count == 0 || State.Units.Values.FirstOrDefault(u => u.FigureIds.Contains(figureId)) is not { } unit) return "";
+        if (!_allies.TryGetValue(unit.Owner, out var a)) return "";
+        // On the unit's first figure still shown on the board.
+        int? first = unit.FigureIds.Where(id => _figures.TryGetValue(id, out var v) && v.Visible).Cast<int?>().FirstOrDefault();
+        if (first != figureId) return "";
+        var slots = Enumerable.Range(0, a.Orders.Length).Where(k => a.Orders[k] == unit.Id).ToList();
+        if (a.Feint == unit.Id) slots.Add(Constants.OrdersPerRound);
+        return slots.Count == 0 ? "" : $"{AllyTag(unit.Owner)}: {string.Join(" · ", slots.Select(Hud.MarkerLabel))}";
     }
 
     /// <summary>Takes markers off as their orders play out, in step with the banners.</summary>
     public void OnEventPlayed(GameEvent e)
     {
+        if (OnAllyEvent(e)) RefreshMarkers();
         if (Draft is null) return;
         switch (e)
         {
@@ -116,6 +154,30 @@ public sealed class OrderMarkers
         }
         RefreshMarkers();
     }
+
+    /// <summary>Allies' markers come off as their turns start, and all go at the end of the round; true if any changed.</summary>
+    private bool OnAllyEvent(GameEvent e)
+    {
+        switch (e)
+        {
+            case TurnStarted t when _allies.TryGetValue(t.Player, out var a) && t.OrderIndex < a.Orders.Length:
+                a.Orders[t.OrderIndex] = null;
+                return true;
+            case TurnSkipped t when _allies.TryGetValue(t.Player, out var a) && t.OrderIndex < a.Orders.Length:
+                a.Orders[t.OrderIndex] = null;
+                return true;
+            case RoundEnded when _allies.Count > 0:
+                _allies.Clear();
+                return true;
+            case FigureDestroyed when _allies.Count > 0:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>Forgets allies' orders (a new match).</summary>
+    public void ClearAllies() => _allies.Clear();
 
     /// <summary>A squad figure holding markers is destroyed: its unit keeps the orders, so they move to a figure still standing.</summary>
     public void MoveMarkersOff(int deadFigureId)

@@ -16,6 +16,15 @@ public partial class TitleScreen : Control
     public event Action? SettingsPressed;
     public event Action? QuitPressed;
 
+    private Label _message = null!;
+
+    /// <summary>A line under the menu, such as why an online match ended; cleared when the title screen is left.</summary>
+    public void ShowMessage(string? text)
+    {
+        _message.Text = text ?? "";
+        _message.Visible = !string.IsNullOrEmpty(text);
+    }
+
     /// <summary>The logo's width on a 1600-wide screen (it is 2048 x 768).</summary>
     private const float LogoWidth = 900f;
 
@@ -65,7 +74,16 @@ public partial class TitleScreen : Control
         var panel = Ui.Panel(box);
         panel.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         column.AddChild(panel);
+        _message = Ui.Label("", 16);
+        _message.HorizontalAlignment = HorizontalAlignment.Center;
+        _message.AddThemeColorOverride("font_color", UiTheme.Problem);
+        _message.Visible = false;
+        column.AddChild(_message);
 
-        VisibilityChanged += () => { if (Visible && IsInsideTree()) play.GrabFocus(); };
+        VisibilityChanged += () =>
+        {
+            if (Visible && IsInsideTree()) play.GrabFocus();
+            else if (!Visible) ShowMessage(null);
+        };
     }
 }

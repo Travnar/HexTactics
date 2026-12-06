@@ -31,7 +31,7 @@ namespace Tactics.Game;
 /// seat 2 open for a player and the rest played by the computer), --net-game-version=<v> (pretend to be another version
 /// of the game, to see the host refuse it). With --autoplay online, the computer drafts, readies and plays this
 /// player's seat, the host starts once everyone is ready, and each computer prints "Online game over: ..., hash ...".
-/// --net-armies-shown: the host shows armies while drafting.
+/// --net-armies-shown: the host shows armies while drafting. --net-teams=1,2,2: the host's seats' teams, in seat order.
 /// Both --autoplay and --start skip the title screen; --start is ignored under --autoplay, which drafts every army.
 /// </summary>
 public sealed record DevOptions
@@ -77,6 +77,8 @@ public sealed record DevOptions
     public int? NetSeats { get; init; }
     public string? NetGameVersion { get; init; }
     public bool NetArmiesShown { get; init; }
+    /// <summary>Teams (1 to 8) for the host's seats in order, or null for a team each.</summary>
+    public int[]? NetTeams { get; init; }
 
     /// <summary>The rules event type names --screenshot-event accepts.</summary>
     private static readonly HashSet<string> EventNames = typeof(Tactics.Rules.GameEvent).Assembly.GetTypes()
@@ -137,6 +139,12 @@ public sealed record DevOptions
                 else Godot.GD.PrintErr($"--host takes a port from 1 to 65535; '{arg}' ignored.");
             }
             else if (arg.StartsWith("--join=")) options = options with { Join = arg["--join=".Length..] };
+            else if (arg.StartsWith("--net-teams="))
+            {
+                var teams = arg["--net-teams=".Length..].Split(',').Select(t => int.TryParse(t, out int n) ? n : 0).ToArray();
+                if (teams.All(t => t is >= 1 and <= Tactics.Rules.Constants.MaxPlayers)) options = options with { NetTeams = teams };
+                else Godot.GD.PrintErr($"--net-teams takes teams 1 to {Tactics.Rules.Constants.MaxPlayers}, such as 1,2,2; '{arg}' ignored.");
+            }
             else if (arg == "--net-armies-shown") options = options with { NetArmiesShown = true };
             else if (arg.StartsWith("--net-name=")) options = options with { NetName = arg["--net-name=".Length..] };
             else if (arg.StartsWith("--net-game-version=")) options = options with { NetGameVersion = arg["--net-game-version=".Length..] };
@@ -149,7 +157,7 @@ public sealed record DevOptions
             else if (arg.StartsWith("--dump-sfx=")) options = options with { DumpSfx = arg["--dump-sfx=".Length..] };
             else if (arg.StartsWith("--restart-at-frame=")) options = options with { RestartAtFrame = int.Parse(arg["--restart-at-frame=".Length..]) };
         }
-        if (options.Autoplay && options.PauseAtFrame > 0)
+        if (options.Autoplay && options.PauseAtFrame > 0 && options.Host is null && options.Join is null)
         {
             // Under --autoplay nobody could resume, so the run would stay paused forever.
             Godot.GD.PrintErr("--pause-at-frame can't be used with --autoplay (nobody could resume); ignored.");

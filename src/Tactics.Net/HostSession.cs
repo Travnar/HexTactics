@@ -38,6 +38,8 @@ public sealed class HostSession : IMatchLink
 
     public event Action? LobbyUpdated;
     public event Action<StartInfo>? Started;
+    /// <summary>During a match the computer took over a seat (its player dropped out) or handed one back (they rejoined).</summary>
+    public event Action? SeatsChanged;
     public event Action<Command, ApplyResult>? Applied;
     public event Action<string>? Rejected;
     public event Action<string>? Notice;
@@ -168,6 +170,7 @@ public sealed class HostSession : IMatchLink
             _rejoining.Add(player);
             Send(peer, new CatchUp(_start!, _log.ToList(), player));
             Tell($"{seat.Name} is back.");
+            SendLobby(); // the seat is still Away until it's handed back: the client mustn't act for it yet
             ReleaseRejoined(null);
             return;
         }
@@ -196,6 +199,8 @@ public sealed class HostSession : IMatchLink
         Lobby = Lobby.Replace(s with { Peer = null, Away = true });
         if (PlayerOf(seat) is int player) _rejoining.Remove(player);
         Tell($"{s.Name} dropped out. The computer plays their seat.");
+        SendLobby();
+        SeatsChanged?.Invoke();
     }
 
     /// <summary>A proposal from a peer (or the host's own player).</summary>
@@ -241,6 +246,8 @@ public sealed class HostSession : IMatchLink
             _rejoining.Remove(player);
             var s = Lobby.Seats[_lobbySeatOf[player]];
             Lobby = Lobby.Replace(s with { Away = false });
+            SendLobby();
+            SeatsChanged?.Invoke();
         }
     }
 

@@ -7,8 +7,9 @@ using Tactics.Rules;
 namespace Tactics.Game;
 
 /// <summary>
-/// How players, units and figures are named in the log, on panels, on the turn strip and in turn banners. The human
-/// seat is "You" unless the computer plays every seat (--autoplay).
+/// How players, units and figures are named in the log, on panels, on the turn strip and in turn banners. The local
+/// seat is "You" unless the computer plays every seat (--autoplay). Online the other seats go by their players' names
+/// (see <see cref="Online"/>); offline they are "Player N (AI)".
 /// </summary>
 public sealed class MatchNaming
 {
@@ -25,6 +26,9 @@ public sealed class MatchNaming
     }
 
     private GameState State => _state();
+
+    /// <summary>Online: a seat's player name, whether the computer plays it from the start, and whether its player dropped out; null offline.</summary>
+    public Func<PlayerId, (string Name, bool Computer, bool Away)?> Online { get; set; } = _ => null;
 
     public bool IsYou(PlayerId p) => p == _human && !_autoplay;
 
@@ -52,10 +56,18 @@ public sealed class MatchNaming
     /// <summary>A unit's card name alone, for lines that already say whose it is (the status line, turn banners).</summary>
     public string CardName(string unitId) => State.Units.TryGetValue(unitId, out var unit) ? Hud.UnitCardName(State, unit) : unitId;
 
-    public string PlayerName(PlayerId p) => IsYou(p) ? "You" : $"Player {p.Index + 1} (AI)";
+    public string PlayerName(PlayerId p)
+    {
+        if (IsYou(p)) return "You";
+        if (Online(p) is not { } seat) return $"Player {p.Index + 1} (AI)";
+        // The lobby names every computer seat "Computer"; in a match they go by seat.
+        return seat.Computer ? $"Computer {p.Index + 1}" : seat.Away ? $"{seat.Name} (computer playing)" : seat.Name;
+    }
 
-    /// <summary>The short player name on the turn strip and in front of shared unit names: "You" or "P2".</summary>
-    public string PlayerTag(PlayerId p) => IsYou(p) ? "You" : $"P{p.Index + 1}";
+    /// <summary>The short player name on the turn strip and in front of shared unit names: "You", "P2", or online the player's name.</summary>
+    public string PlayerTag(PlayerId p) => IsYou(p) ? "You" : Online(p) is { } seat ? Short(seat.Computer ? $"Computer {p.Index + 1}" : seat.Name) : $"P{p.Index + 1}";
+
+    private static string Short(string name) => name.Length <= 10 ? name : name[..9] + "…";
 
     public string WhoseTurn(PlayerId p) => IsYou(p) ? "Your turn" : $"{PlayerName(p)}'s turn";
 

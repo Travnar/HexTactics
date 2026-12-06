@@ -11,7 +11,7 @@ public enum Screen { Title, Draft, Match, Paused, Result, MapBuilder, Online, Lo
 /// Owns which screen is up, and is the only code that shows or hides the top-level panels (title, draft, match HUD,
 /// pause menu, result, map builder, and the Settings and How to play panels over the title or pause menu). Pausing sets
 /// <see cref="SceneTree.Paused"/>, which freezes the match, its playback and its timers; this node and the menu layer
-/// keep running. Esc backs out one step at a time. Choices that change the game (Restart, Rematch, Main menu) are
+/// keep running. Online the pause menu freezes nothing, since the match goes on for the others. Esc backs out one step at a time. Choices that change the game (Restart, Rematch, Main menu) are
 /// raised as events for GameController.
 /// </summary>
 public partial class AppFlow : Node
@@ -26,6 +26,13 @@ public partial class AppFlow : Node
     public event Action? RestartRequested;
     /// <summary>Main menu, from the pause menu or the result screen.</summary>
     public event Action? MainMenuRequested;
+    /// <summary>Online: Leave match, from the menu (confirmed) or a client's result screen.</summary>
+    public event Action? LeaveMatchRequested;
+    /// <summary>Online, the host's result screen: everyone back to the lobby.</summary>
+    public event Action? BackToLobbyRequested;
+
+    /// <summary>Whether an online match is up: then the pause menu doesn't pause the game, which goes on for the others.</summary>
+    public Func<bool> Online { get; set; } = () => false;
 
     /// <summary>Esc during a match, before it pauses: returns true if it backed out of something (an attack preview, a pinned move).</summary>
     public Func<bool> MatchEscape { get; set; } = () => false;
@@ -61,9 +68,13 @@ public partial class AppFlow : Node
         Hud.Pause.SettingsPressed += () => OpenOverlay(Hud.SettingsPanel);
         Hud.Pause.MainMenuPressed += () => MainMenuRequested?.Invoke();
         Hud.Pause.QuitPressed += Quit;
+        Hud.Pause.HowToPlayPressed += () => OpenOverlay(Hud.HowToPlay);
+        Hud.Pause.LeaveMatchPressed += () => LeaveMatchRequested?.Invoke();
 
         Hud.GameOver.Rematch += () => RestartRequested?.Invoke();
         Hud.GameOver.MainMenu += () => MainMenuRequested?.Invoke();
+        Hud.GameOver.BackToLobby += () => BackToLobbyRequested?.Invoke();
+        Hud.GameOver.LeaveMatch += () => LeaveMatchRequested?.Invoke();
 
         Hud.SettingsPanel.Closed += CloseOverlay;
         Hud.HowToPlay.Closed += CloseOverlay;
@@ -104,7 +115,7 @@ public partial class AppFlow : Node
         Hud.GameOver.Visible = Current == Screen.Result;
         Hud.SettingsPanel.Visible = _overlay == Hud.SettingsPanel;
         Hud.HowToPlay.Visible = _overlay == Hud.HowToPlay;
-        GetTree().Paused = Current == Screen.Paused;
+        GetTree().Paused = Current == Screen.Paused && !Online();
     }
 
     public override void _Input(InputEvent e)

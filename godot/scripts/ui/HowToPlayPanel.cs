@@ -153,6 +153,17 @@ public partial class HowToPlayPanel : Control
             H("Controls") +
             "Click a highlighted figure to choose it. Blue hexes are moves: click once to preview the path, again to move. " +
             "Red hexes are targets: click one to see the odds, then Roll. Right-drag orbits the camera, middle-drag or WASD pans, " +
-            "and the wheel zooms. Esc backs out of a choice or pauses the game.";
+            "and the wheel zooms. Esc backs out of a choice or pauses the game.\n\n" +
+            H("Playing online") +
+            "Play online, then Host a game: your friends join with your address and the port (24680 unless you change it). " +
+            "The lobby shows the address to share. On the same home network that is all; over the internet, forward that " +
+            "port on your router to your computer, or have everyone install Tailscale, which puts your computers on one " +
+            "private network without touching the router, and share your Tailscale address instead. Everyone needs the " +
+            "same version of the game, with the same cards.\n" +
+            "In the lobby the host picks the map, the teams and which seats the computer plays; each player drafts their " +
+            "army and presses Ready, and the host starts the match. Teammates see each other's orders and Feint. The menu " +
+            "doesn't pause an online match. If someone drops out or leaves, the computer plays their seat; they can come " +
+            "back by joining again under the same name, and take their seat back at the end of the turn being played. If " +
+            "the host leaves, the match ends for everyone.";
     }
 }

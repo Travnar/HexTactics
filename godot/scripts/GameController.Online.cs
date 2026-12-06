@@ -108,6 +108,7 @@ public partial class GameController
         var host = new HostSession(transport, GameVersion, CardDataHash(), NetCards, lobby);
         host.LobbyUpdated += RefreshLobby;
         host.Started += StartOnline;
+        host.SeatsChanged += LookAgainWhoActs;
         _hostSession = host;
         _hostPort = port;
         Attach(host, transport, host.Poll);
@@ -136,8 +137,15 @@ public partial class GameController
                 _flow.Show(Screen.Lobby);
             }
             RefreshLobby();
+            LookAgainWhoActs(); // during a match: this seat may just have been handed back
         };
         client.Started += StartOnline;
+        client.ReturnedToLobby += () =>
+        {
+            GD.Print("The host went back to the lobby.");
+            NewGame(_humanCards, Screen.Lobby);
+            RefreshLobby();
+        };
         _client = client;
         Attach(client, transport, client.Poll);
         GD.Print($"Joining {address}:{port} as {name}.");
@@ -192,6 +200,7 @@ public partial class GameController
             if (inMatch)
             {
                 NewGame(_humanCards, Screen.Title);
+                _hud.Title.ShowMessage(reason);
                 GD.Print("Back to the title screen.");
             }
             else
@@ -335,6 +344,36 @@ public partial class GameController
 
     // ---------- the match ----------
 
+    /// <summary>Online: a seat's player as the lobby has it (seats in a match are the lobby's seats that aren't closed, in order).</summary>
+    private (string Name, bool Computer, bool Away)? OnlineSeat(PlayerId p)
+    {
+        var lobby = _hostSession?.Lobby ?? _client?.Lobby?.Lobby;
+        if (_link is null || lobby is null) return null;
+        var seat = lobby.Seats.FirstOrDefault(s => s.Occupied && lobby.ZoneOf(s.Index) == p.Index);
+        return seat is null ? null : (seat.Name ?? $"Player {p.Index + 1}", seat.Kind == SeatKind.Computer, seat.Away);
+    }
+
+    /// <summary>
+    /// The computer took over a seat or handed one back: once playback is idle, decide again who acts (the computer
+    /// may have to play a seat whose player dropped out while it was their move).
+    /// </summary>
+    private void LookAgainWhoActs()
+    {
+        if (InOnlineMatch && !_player.Busy && !_aiThinking) AfterEvents();
+    }
+
+    /// <summary>This player rejoined, and the computer is finishing their seat's turn before handing it back.</summary>
+    private bool LocalSeatAway => OnlineSeat(_localSeat) is { Away: true };
+
+    /// <summary>The host's Back to lobby: the match ends for everyone and the lobby is up again, seats and armies as they were.</summary>
+    private void HostBackToLobby()
+    {
+        if (_hostSession is not { } host) return;
+        host.BackToLobby();
+        NewGame(_humanCards, Screen.Lobby);
+        RefreshLobby();
+    }
+
     /// <summary>Whether an online match is on the table (not the lobby or a preview behind the menus).</summary>
     private bool InOnlineMatch => _link is not null && !_preview && State is not null && (_hostSession?.InMatch ?? _client!.InMatch);
 
@@ -382,6 +421,12 @@ public partial class GameController
             HostEdit(l => l.SetKind(seat, SeatKind.Computer));
             DraftComputer(seat);
         }
+        if (_dev.NetTeams is { } teams)
+            for (int i = 0; i < Math.Min(teams.Length, seats); i++)
+            {
+                int seat = i, team = teams[i] - 1;
+                HostEdit(l => l.SetTeam(seat, team));
+            }
         if (_dev.Open == "lobby-draft") OpenLobbyDraft();
         if (!_dev.Autoplay) return;
         HostEdit(l => l.SetArmy(0, DraftFor(NetCards, l.ZoneSizes[0]), NetCards));

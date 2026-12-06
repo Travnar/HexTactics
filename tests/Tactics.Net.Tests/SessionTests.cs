@@ -266,6 +266,46 @@ public class SessionTests
     }
 
     [Fact]
+    public void Disconnect_ClientsSeeTheSeatAway()
+    {
+        var tb = Started();
+        tb.Clients[0].T.Close();
+        tb.Pump();
+        Assert.True(tb.Clients[1].S.Lobby!.Lobby.Seats[1].Away);
+    }
+
+    [Fact]
+    public void SeatsChanged_OnDropOutAndOnHandingBack()
+    {
+        var tb = Started();
+        int changes = 0;
+        tb.Host.SeatsChanged += () => changes++;
+        tb.Clients[0].T.Close();
+        tb.Clients.RemoveAt(0);
+        tb.Pump();
+        Assert.Equal(1, changes);
+        Play(tb, () => tb.Host.State.Phase == Phase.Turns && tb.Host.State.ActivePlayer != new PlayerId(1));
+        var back = tb.Join("Guest1");
+        tb.Pump();
+        Assert.Equal(2, changes);
+        Assert.False(back.Lobby!.Lobby.Seats[1].Away);
+    }
+
+    [Fact]
+    public void Rejoin_DuringOwnActivation_TheClientSeesItsSeatStillAway()
+    {
+        var tb = Started();
+        var seat = new PlayerId(1);
+        Play(tb, () => tb.Host.State.Phase == Phase.Turns && tb.Host.State.ActivePlayer == seat);
+        tb.Clients[0].T.Close();
+        tb.Clients.RemoveAt(0);
+        tb.Pump();
+        var back = tb.Join("Guest1");
+        tb.Pump();
+        Assert.True(back.Lobby!.Lobby.Seats[1].Away);
+    }
+
+    [Fact]
     public void Leave_IsLikeDroppingOut()
     {
         var tb = Started();
