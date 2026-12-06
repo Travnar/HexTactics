@@ -3,11 +3,16 @@
 TripoSR writes a dense, vertex-colored mesh with Z up. This script:
   * cuts it down to about --faces triangles (keeping each vertex's color from the nearest original vertex),
   * turns it so Y is up and the figure faces +Z (the game's convention), using --yaw to set which way is front,
+  * optionally cuts off a pedestal (--trim-bottom) and straightens a lean (--straighten),
   * stands it on y = 0, centered on x = z = 0, one unit tall (the game scales it), and
   * writes a .glb, plus a preview sheet (front, right, back, left, as colored point splats) to check the result.
 
 It needs trimesh, fast-simplification, scipy and Pillow, which TripoSR's own environment has:
     C:\\Tools\\TripoSR\\.venv\\Scripts\\python tools/prepare_generated_model.py in.glb out.glb --yaw 0 --preview sheet.png
+
+The figures in godot/assets/generated were made with:
+    linkward_guard.glb  --yaw -90 --faces 4000 --straighten
+    ruinmaw.glb         --yaw 180 --faces 6000 --trim-bottom 0.1
 """
 import argparse
 
@@ -17,7 +22,7 @@ from PIL import Image
 from scipy.spatial import cKDTree
 
 
-def prepare(path: str, faces: int, yaw: float) -> trimesh.Trimesh:
+def prepare(path: str, faces: int, yaw: float, trim_bottom: float, straighten: bool) -> trimesh.Trimesh:
     src = trimesh.load(path, force="mesh")
     colors = np.asarray(src.visual.vertex_colors)
 
@@ -36,6 +41,17 @@ def prepare(path: str, faces: int, yaw: float) -> trimesh.Trimesh:
     mesh.apply_translation([-(lo[0] + hi[0]) / 2, -lo[1], -(lo[2] + hi[2]) / 2])
     mesh.apply_scale(1.0 / mesh.extents[1])
 
+    if trim_bottom > 0:
+        # Drop every triangle that dips into the bottom slice (a sculpture's pedestal); the game supplies the base.
+        keep = (mesh.vertices[mesh.faces][:, :, 1] >= trim_bottom).all(axis=1)
+        mesh.update_faces(keep)
+        mesh.remove_unreferenced_vertices()
+        lo, hi = mesh.bounds
+        mesh.apply_translation([-(lo[0] + hi[0]) / 2, -lo[1], -(lo[2] + hi[2]) / 2])
+        mesh.apply_scale(1.0 / mesh.extents[1])
+
+    if not straighten:
+        return mesh
     # Photos of statues often lean a little; shear the top back over the feet so the miniature stands straight.
     v = mesh.vertices
     feet = v[v[:, 1] < 0.1][:, [0, 2]].mean(0)
@@ -79,9 +95,11 @@ if __name__ == "__main__":
     ap.add_argument("output")
     ap.add_argument("--faces", type=int, default=4000)
     ap.add_argument("--yaw", type=float, default=0.0, help="degrees to turn about the vertical so the figure faces +Z")
+    ap.add_argument("--trim-bottom", type=float, default=0.0, help="cut off this fraction of the height from the bottom")
+    ap.add_argument("--straighten", action="store_true", help="shear the top back over the feet")
     ap.add_argument("--preview")
     args = ap.parse_args()
-    m = prepare(args.input, args.faces, args.yaw)
+    m = prepare(args.input, args.faces, args.yaw, args.trim_bottom, args.straighten)
     m.export(args.output)
     print(f"{len(m.vertices)} vertices, {len(m.faces)} faces, extents {np.round(m.extents, 3)}")
     if args.preview:

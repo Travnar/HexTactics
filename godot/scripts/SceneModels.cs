@@ -45,6 +45,7 @@ public static class SceneModels
     private static readonly Dictionary<string, string> GeneratedFigures = new()
     {
         ["linkward_guard"] = "linkward_guard.glb",
+        ["ruinmaw"] = "ruinmaw.glb",
     };
 
     public static FigureModel? BuildFigure(string visualId, UnitKind kind, Color faction)

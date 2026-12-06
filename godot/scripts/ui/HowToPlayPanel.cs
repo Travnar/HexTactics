@@ -107,7 +107,9 @@ public partial class HowToPlayPanel : Control
             "it can't step back onto its own tail, and both hexes it ends on must be clear and the same height (it can straddle " +
             "a rise on the way, but never stops half up one). Anything that measures to it, " +
             "attacks, sight, disengaging, auras, measures from the nearer of its two hexes, and it stands as high as the " +
-            "higher one. Either hex opens a coffer or holds a shrine. It is too heavy to drag, carry, swap or blink.\n\n" +
+            "higher one. Either hex opens a coffer or holds a shrine. It is too heavy to drag, carry, swap or blink. A large " +
+            "figure that flies, such as Ruinmaw, flies head first over anything and lands with its tail on the hex its head " +
+            "last flew over; both hexes must be clear and level.\n\n" +
             H("Carrying") +
             "A carrier, such as Brakka Haulbreaker, can take a few friendly figures of the kinds its card names along when it " +
             "moves. Click its destination once, then click a lit figure beside it and a lit hex beside the destination to " +
