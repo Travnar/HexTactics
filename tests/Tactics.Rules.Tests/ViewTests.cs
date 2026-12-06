@@ -92,6 +92,56 @@ public class ViewTests
     }
 }
 
+public class AllyViewTests
+{
+    /// <summary>Seats 0 and 1 on team 0, seat 2 on team 1; every seat has placed its orders and a Feint; turns have begun.</summary>
+    private static GameState TwoVsOne()
+    {
+        var slots = new[]
+        {
+            new PlayerSlot(P(0), new TeamId(0), "ironbound", 0),
+            new PlayerSlot(P(1), new TeamId(0), "unfettered", 1),
+            new PlayerSlot(P(2), new TeamId(1), "ironbound", 2),
+        };
+        var s = GameSetup.Create(Flat(12, 10, zones: 3), Cards, Armies, slots, 4);
+        Do(ref s, new AssignOrders(P(0), Three(U(0, "warden_halveth")), U(0, "chainspeaker_orra")));
+        Do(ref s, new AssignOrders(P(1), Three(U(1, "kesh_brokenchain")), U(1, "vell_thornwise")));
+        Do(ref s, new AssignOrders(P(2), Three(U(2, "gaol_sentinels")), U(2, "warden_halveth")));
+        return s;
+    }
+
+    [Fact]
+    public void Ally_SeesTeammatesOrdersAndFeint()
+    {
+        var s = TwoVsOne();
+        var v = PlayerView.For(s, P(0));
+        Assert.Equal(s.Orders[P(1)], v.Orders[P(1)]);
+        Assert.Equal(s.Feints[P(1)], v.Feints[P(1)]);
+        Assert.Equal(s.Feints[P(0)], v.Feints[P(0)]);
+    }
+
+    [Fact]
+    public void Enemy_StillSeesHiddenOrders()
+    {
+        var s = TwoVsOne();
+        var v = PlayerView.For(s, P(0));
+        int revealed = s.RevealedCount.GetValueOrDefault(P(2));
+        for (int k = revealed; k < 3; k++) Assert.Equal(PlayerView.Hidden, v.Orders[P(2)][k]);
+        Assert.False(v.Feints.ContainsKey(P(2)));
+        var enemyView = PlayerView.For(s, P(2));
+        Assert.False(enemyView.Feints.ContainsKey(P(0)));
+        Assert.False(enemyView.Feints.ContainsKey(P(1)));
+    }
+
+    [Fact]
+    public void TwoPlayerView_Unchanged()
+    {
+        var s = TwoPlayer();
+        Do(ref s, new AssignOrders(P(0), Three(U(0, "warden_halveth"))));
+        Assert.All(PlayerView.For(s, P(1)).Orders[P(0)], o => Assert.Equal(PlayerView.Hidden, o));
+    }
+}
+
 public class ViewRoundTwoTests
 {
     [Fact]

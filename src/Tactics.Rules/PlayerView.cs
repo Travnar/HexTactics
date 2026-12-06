@@ -3,8 +3,8 @@ using System.Collections.Immutable;
 namespace Tactics.Rules;
 
 /// <summary>
-/// What one player is allowed to see: other players' unrevealed orders and Feints and every unopened coffer's face are
-/// blanked, and dice can't be predicted.
+/// What one player is allowed to see: opponents' unrevealed orders and Feints and every unopened coffer's face are
+/// blanked, and dice can't be predicted. Teammates see each other's orders and Feints, so allies can plan together.
 /// Where the face-down markers sit is open to everyone once turns begin (<see cref="FaceDown"/>).
 /// </summary>
 public static class PlayerView
@@ -15,10 +15,10 @@ public static class PlayerView
     {
         var orders = s.Orders.ToImmutableDictionary(
             kv => kv.Key,
-            kv => kv.Key == viewer
+            kv => s.TeamOf(kv.Key) == s.TeamOf(viewer)
                 ? kv.Value
                 : kv.Value.Select((id, k) => k < s.RevealedCount.GetValueOrDefault(kv.Key) ? id : Hidden).ToImmutableArray());
-        var feints = s.Feints.Where(kv => kv.Key == viewer).ToImmutableDictionary();
+        var feints = s.Feints.Where(kv => s.TeamOf(kv.Key) == s.TeamOf(viewer)).ToImmutableDictionary();
         var coffers = s.Coffers.ToImmutableDictionary(kv => kv.Key, _ => CofferFace.Unknown);
         return s with { Orders = orders, Feints = feints, Coffers = coffers, Rng = new Rng(0) };
     }
