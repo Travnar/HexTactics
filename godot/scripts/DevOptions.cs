@@ -13,7 +13,7 @@ namespace Tactics.Game;
 /// --screenshot=path.png --frames=N (save a screenshot after N frames and quit; with --frames=0, F12 saves one),
 /// --screenshot-screen=title|draft|match|paused|result (count the screenshot frames only once that screen is up),
 /// --screenshot-event=AttackResolved|FigureMoved|FigureDestroyed|... (count them only once a rules event of that type plays),
-/// --open=settings|howto|draft|draft-maps|builder|online|lobby|lobby-draft|cards|dice (open that panel over the title screen, or go on to
+/// --open=settings|howto|draft|draft-maps|builder|online|lobby|lobby-draft|cards|dice|match-setup (open that panel over the title screen, or go on to
 /// the draft screen, with draft-maps also opening its map list, or to the map builder, the Play online screen, or with --host
 /// the lobby, or the lobby's draft screen), --builder-map=<id> (with --open=builder: load that map into
 /// the builder, a built-in one as a copy), --builder-script=<file> (with --open=builder: replay the builder commands in that
@@ -72,6 +72,8 @@ public sealed record DevOptions
     public float CameraFocusDistance { get; init; } = 7f;
     /// <summary>Seats in an --autoplay match (each its own team), or null for the usual two.</summary>
     public int? Players { get; init; }
+    /// <summary>--rounds=N, --points=N and --draft-style=copies|one-per-army|one-per-match: the rules of matches against the computer, or null for the defaults.</summary>
+    public Tactics.Rules.MatchRules? Rules { get; init; }
     /// <summary>The map to play: a <see cref="MapCatalog"/> id (a file name in data/maps or user://maps without ".json").</summary>
     public string Map { get; init; } = MapCatalog.DefaultId;
     /// <summary>A directory to write the synthesized sound effects to (as .wav files) before quitting, or null.</summary>
@@ -115,6 +117,22 @@ public sealed record DevOptions
                 else Godot.GD.PrintErr($"Unknown --screenshot-event '{name}', ignored. Choose one of: {string.Join(", ", EventNames.Order())}.");
             }
             else if (arg.StartsWith("--open=")) options = options with { Open = arg["--open=".Length..] };
+            else if (arg.StartsWith("--rounds=") || arg.StartsWith("--points=") || arg.StartsWith("--draft-style="))
+            {
+                var rules = options.Rules ?? Tactics.Rules.MatchRules.Default;
+                string value = arg[(arg.IndexOf('=') + 1)..];
+                Tactics.Rules.MatchRules? next = arg.StartsWith("--draft-style=")
+                    ? value switch
+                    {
+                        "copies" => rules with { DraftStyle = Tactics.Rules.DraftStyle.Copies },
+                        "one-per-army" => rules with { DraftStyle = Tactics.Rules.DraftStyle.OnePerArmy },
+                        "one-per-match" => rules with { DraftStyle = Tactics.Rules.DraftStyle.OnePerMatch },
+                        _ => null,
+                    }
+                    : int.TryParse(value, out int n) ? (arg.StartsWith("--rounds=") ? rules with { Rounds = n } : rules with { ArmyPoints = n }) : null;
+                if (next is not null && next.Validate() is null) options = options with { Rules = next };
+                else Godot.GD.PrintErr($"'{arg}' ignored: {next?.Validate() ?? "use --rounds=N, --points=N or --draft-style=copies|one-per-army|one-per-match"}");
+            }
             else if (arg.StartsWith("--draft-query=")) options = options with { DraftQuery = arg["--draft-query=".Length..] };
             else if (arg.StartsWith("--pause-at-frame=")) options = options with { PauseAtFrame = int.Parse(arg["--pause-at-frame=".Length..]) };
             else if (arg.StartsWith("--start-at-frame=")) options = options with { StartAtFrame = int.Parse(arg["--start-at-frame=".Length..]) };

@@ -34,6 +34,7 @@ namespace Tactics.Game;
 /// counter-clockwise) · turn N (click the selected figure's arrow to turn it in place to N) · expectfacing &lt;unit id&gt; N
 /// (some figure of the unit faces N) · expectmoved (the figure selected at the last click or turn has moved or turned this
 /// activation) · expectarrows N (that many facing arrows are showing)</item>
+/// <item>expectstatus &lt;text&gt; (the status panel contains it) · restart (Restart match, as the pause menu does)</item>
 /// <item>print · wait N (frames) · screenshot &lt;path&gt; · quit</item>
 /// </list>
 /// Every command and its result is printed; checks print PASS or FAIL, and quit prints the tally.
@@ -278,6 +279,13 @@ public partial class MatchScript : Node
                 Check(_hud.Card.UnitId == want, $"large card shows {rest} (it shows {_hud.Card.UnitId ?? "none"})");
                 break;
             }
+            case "expectstatus":
+                Check(_hud.StatusText.Contains(rest, StringComparison.OrdinalIgnoreCase), $"status has \"{rest}\" ({_hud.StatusText.ReplaceLineEndings(" ")})");
+                break;
+            case "restart":
+                foreach (var b in _hud.Pause.FindChildren("*", nameof(Button), owned: false).OfType<Button>().Where(b => b.Text == "Restart match"))
+                    b.EmitSignal(BaseButton.SignalName.Pressed);
+                break;
             case "expectdice":
             {
                 var kind = rest == "d20" ? DieKind.D20 : DieKind.D6;

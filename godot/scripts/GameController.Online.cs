@@ -356,8 +356,9 @@ public partial class GameController
     {
         if (now == Screen.Draft || !_lobbyDraft) return;
         _lobbyDraft = false;
-        _flow.DraftBackTo = Screen.Title;
+        _flow.DraftBackTo = Screen.MatchSetup;
         _hud.Start.SetLobbyMode(null);
+        _hud.Start.SetRules(_rules);
     }
 
     // ---------- the match ----------

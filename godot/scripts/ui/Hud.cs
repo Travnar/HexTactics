@@ -27,6 +27,7 @@ public partial class Hud : CanvasLayer
     public StartPanel Start { get; private set; } = null!;
     public OnlinePanel Online { get; private set; } = null!;
     public LobbyPanel Lobby { get; private set; } = null!;
+    public MatchSettingsPanel MatchSetup { get; private set; } = null!;
     public MapBuilderPanel Builder { get; private set; } = null!;
     public GameOverPanel GameOver { get; private set; } = null!;
     /// <summary>Every player's army cards: the others' on the left under the status panel, yours along the bottom-left edge.</summary>
@@ -63,6 +64,8 @@ public partial class Hud : CanvasLayer
         Start = new StartPanel { Visible = false };
         Start.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         menus.AddChild(Start);
+        MatchSetup = new MatchSettingsPanel();
+        menus.AddChild(MatchSetup);
         Online = new OnlinePanel();
         menus.AddChild(Online);
         Lobby = new LobbyPanel();
@@ -240,6 +243,7 @@ public partial class Hud : CanvasLayer
     /// </summary>
     public void UpdateStatus(GameState s, Func<PlayerId, string> whoseTurn, Func<string, string> unitName)
     {
+        RoundLimit = s.Rules.Rounds;
         if (s.Phase == Phase.GameOver) _status.Text = "[b]Game over[/b]";
         else if (s.Phase == Phase.Turns && s.Current is not null)
             ShowTurnStatus(s.Round, $"{whoseTurn(s.ActivePlayer)}: Order {Numeral(s.ActiveOrderIndex)}, {unitName(s.Current.UnitId)}");
@@ -248,7 +252,13 @@ public partial class Hud : CanvasLayer
 
     /// <summary>The round and a second line, such as a turn that just started in playback (before the state settles).</summary>
     public void ShowTurnStatus(int round, string line) =>
-        _status.Text = $"[b]Round {round} of {Constants.MaxRounds}[/b]" + (line.Length > 0 ? "\n" + line : "");
+        _status.Text = $"[b]Round {round} of {RoundLimit}[/b]" + (line.Length > 0 ? "\n" + line : "");
+
+    /// <summary>The match's last round, from its rules (set by <see cref="UpdateStatus"/>).</summary>
+    public int RoundLimit { get; set; } = Constants.MaxRounds;
+
+    /// <summary>The status panel's text, round and turn (match-script checks).</summary>
+    public string StatusText => _status.Text;
 
     public static string Numeral(int index) => index switch { 0 => "I", 1 => "II", 2 => "III", _ => (index + 1).ToString() };
 

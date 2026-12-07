@@ -14,7 +14,17 @@ public partial class StartPanel : Control
 
     public DraftPanel Draft { get; private set; } = null!;
 
-    private static readonly string OfflineIntro = $"You against the computer. Pick a map and draft an army of up to {Constants.ArmyPointBudget} points.";
+    private MatchRules _rules = MatchRules.Default;
+    private string? _lobbyMap;
+    private string OfflineIntro => $"You against the computer. Pick a map and draft an army of up to {_rules.ArmyPoints} points.";
+
+    /// <summary>The match's rules: the budget in the intro line, and the draft's checks.</summary>
+    public void SetRules(MatchRules rules)
+    {
+        _rules = rules;
+        Draft.SetRules(rules);
+        SetLobbyMode(_lobbyMap);
+    }
     private Label _intro = null!;
     private Label _hint = null!;
     /// <summary>Screens at least this tall show the intro and camera-help lines.</summary>
@@ -23,8 +33,9 @@ public partial class StartPanel : Control
     /// <summary>Drafting for an online lobby on <paramref name="mapName"/>, or (null) for a match against the computer.</summary>
     public void SetLobbyMode(string? mapName)
     {
+        _lobbyMap = mapName;
         _intro.Text = mapName is null ? OfflineIntro
-            : $"Draft an army of up to {Constants.ArmyPointBudget} points for {mapName}. Done takes it back to the lobby.";
+            : $"Draft an army of up to {_rules.ArmyPoints} points for {mapName}. Done takes it back to the lobby.";
         Draft.SetLobbyMode(mapName is not null);
     }
 

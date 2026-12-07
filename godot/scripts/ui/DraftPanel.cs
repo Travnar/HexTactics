@@ -32,6 +32,14 @@ public partial class DraftPanel : VBoxContainer
 
     private IReadOnlyDictionary<string, UnitCard> _cards = new Dictionary<string, UnitCard>();
     private int _zoneSize;
+    private MatchRules _rules = MatchRules.Default;
+
+    /// <summary>The match's army points and draft style, which the totals line and every check use.</summary>
+    public void SetRules(MatchRules rules)
+    {
+        _rules = rules;
+        if (_cards.Count > 0) RefreshCards();
+    }
     // How many of each card are picked: a unique card 0 or 1, a common card any number.
     private readonly Dictionary<string, int> _picked = new();
     private readonly Dictionary<string, CardView> _shown = new();
@@ -447,8 +455,7 @@ public partial class DraftPanel : VBoxContainer
     {
         if (card.Unique && _picked.GetValueOrDefault(card.Id) > 0) return null;
         var ids = Picked().Append(card.Id).ToList();
-        bool over = Draft.Cost(_cards, ids) > Constants.ArmyPointBudget || Draft.Figures(_cards, ids) > _zoneSize;
-        return over ? Draft.Validate(_cards, ids, Constants.ArmyPointBudget, _zoneSize) ?? "It doesn't fit." : null;
+        return Draft.Validate(_cards, ids, _rules.ArmyPoints, _zoneSize, _rules.DraftStyle);
     }
 
     /// <summary>Rebuilds the card row from the query, then the army.</summary>
@@ -514,8 +521,8 @@ public partial class DraftPanel : VBoxContainer
             _hand.AddChild(holder);
         }
         var ids = Picked();
-        _totals.Text = $"{Draft.Cost(_cards, ids)} / {Constants.ArmyPointBudget} points · {Draft.Figures(_cards, ids)} of {_zoneSize} figures";
-        var reason = Draft.Validate(_cards, ids, Constants.ArmyPointBudget, _zoneSize);
+        _totals.Text = $"{Draft.Cost(_cards, ids)} / {_rules.ArmyPoints} points · {Draft.Figures(_cards, ids)} of {_zoneSize} figures";
+        var reason = Draft.Validate(_cards, ids, _rules.ArmyPoints, _zoneSize, _rules.DraftStyle);
         _reason.Text = reason ?? "";
         _reason.TooltipText = reason ?? "";
         _start.Disabled = reason is not null;

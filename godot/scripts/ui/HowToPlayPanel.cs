@@ -43,7 +43,12 @@ public partial class HowToPlayPanel : Control
         return
             H("The goal") +
             "Rival warbands meet on a rugged hex field. The last team with figures standing wins. If more than one team " +
-            $"is still standing after round {Constants.MaxRounds}, the team with the most life left wins.\n\n" +
+            $"is still standing after the last round ({Constants.MaxRounds} unless the match settings say otherwise), the team with the most life left wins.\n\n" +
+            H("Match settings") +
+            $"Before a match you can change how many rounds it lasts and how many points each army gets ({Constants.ArmyPointBudget} by default), " +
+            "and how the armies are drafted. Copies allowed is the standard draft: a hero once per army, a squad as often as your " +
+            "points allow. One per army lets nothing repeat within an army. One per match gives each card to one army only: " +
+            "players take turns picking a card at a time, back and forth, until everyone passes. Online the host sets them in the lobby.\n\n" +
             H("Orders") +
             $"Each round begins with every player secretly placing {Constants.OrdersPerRound} numbered order markers " +
             "(I, II and III) on their own units, and a Feint marker (F) as well. A unit may hold more than one. Once turns begin, " +

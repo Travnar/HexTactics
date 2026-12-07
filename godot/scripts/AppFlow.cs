@@ -4,8 +4,8 @@ using Tactics.Game.UI;
 
 namespace Tactics.Game;
 
-/// <summary>The top-level screens. Paused is a match with the pause menu over it. Online is the Play online screen (host or join), Lobby the lobby before an online match.</summary>
-public enum Screen { Title, Draft, Match, Paused, Result, MapBuilder, Online, Lobby }
+/// <summary>The top-level screens. MatchSetup is the Match settings screen before the draft against the computer. Paused is a match with the pause menu over it. Online is the Play online screen (host or join), Lobby the lobby before an online match.</summary>
+public enum Screen { Title, Draft, Match, Paused, Result, MapBuilder, Online, Lobby, MatchSetup }
 
 /// <summary>
 /// Owns which screen is up, and is the only code that shows or hides the top-level panels (title, draft, match HUD,
@@ -39,7 +39,7 @@ public partial class AppFlow : Node
     /// <summary>Esc in the map builder: closes its open prompt, or asks to leave (the builder decides; see MapBuilder.Escape).</summary>
     public Action BuilderEscape { get; set; } = () => { };
     /// <summary>Where Back (and Esc) on the draft screen goes: the title screen, or the lobby when drafting for an online match.</summary>
-    public Screen DraftBackTo { get; set; } = Screen.Title;
+    public Screen DraftBackTo { get; set; } = Screen.MatchSetup;
 
     /// <summary>Dev option --pause-at-frame: opens the pause menu at this frame, counted from app start, if a match is up then (0 = never).</summary>
     public int PauseAtFrame { get; init; }
@@ -54,7 +54,12 @@ public partial class AppFlow : Node
     {
         ProcessMode = ProcessModeEnum.Always;
 
-        Hud.Title.PlayPressed += () => Show(Screen.Draft);
+        Hud.Title.PlayPressed += () =>
+        {
+            Hud.MatchSetup.Open(Tactics.Rules.MatchRules.Default); // settings aren't kept between matches
+            Show(Screen.MatchSetup);
+        };
+        Hud.MatchSetup.BackPressed += () => Show(Screen.Title);
         Hud.Title.PlayOnlinePressed += () => Show(Screen.Online);
         Hud.Title.MapBuilderPressed += () => Show(Screen.MapBuilder);
         Hud.Title.HowToPlayPressed += () => OpenOverlay(Hud.HowToPlay);
@@ -108,6 +113,7 @@ public partial class AppFlow : Node
         Hud.MatchLayer.Visible = Current is Screen.Match or Screen.Paused or Screen.Result;
         Hud.Title.Visible = Current == Screen.Title && _overlay is null;
         Hud.Start.Visible = Current == Screen.Draft;
+        Hud.MatchSetup.Visible = Current == Screen.MatchSetup;
         Hud.Builder.Visible = Current == Screen.MapBuilder;
         Hud.Online.Visible = Current == Screen.Online;
         Hud.Lobby.Visible = Current == Screen.Lobby;
@@ -134,6 +140,9 @@ public partial class AppFlow : Node
                 break;
             case Screen.Draft:
                 Show(DraftBackTo);
+                break;
+            case Screen.MatchSetup:
+                Show(Screen.Title);
                 break;
             case Screen.Online:
                 Hud.Online.Back();

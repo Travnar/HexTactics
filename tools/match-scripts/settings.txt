@@ -1,0 +1,7 @@
+# Match settings against the computer: the round limit shows on the status panel and survives Restart match.
+# Run: <godot> --audio-driver Dummy --position -10000,-10000 --path godot -- --start=master_grell,ruinmaw --rounds=8 --points=450 --match-script=../tools/match-scripts/settings.txt
+expectstatus of 8
+restart
+wait 30
+expectstatus of 8
+quit

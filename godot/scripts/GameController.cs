@@ -51,6 +51,8 @@ public partial class GameController : Node
     // The last match's armies (for Restart and Rematch) and the human's last draft (for Main menu).
     private Dictionary<string, Army>? _armies;
     private IReadOnlyList<string> _humanCards = Array.Empty<string>();
+    /// <summary>The rules of matches against the computer: chosen on the Match settings screen (or by --rounds, --points and --draft-style).</summary>
+    private MatchRules _rules = MatchRules.Default;
 
     private DevOptions _dev = new();
 
@@ -159,6 +161,14 @@ public partial class GameController : Node
         _turn = new HumanTurnController(_board, _hud, _camera, _markers, _move, _attack, _figures, () => _localSeat, () => State,
             () => !_dev.Autoplay && !_player.Busy && !_aiThinking && _flow.Current == Screen.Match, () => _preview,
             () => !_dev.Autoplay && _mouseInWindow && State is not null && _flow.Current == Screen.Match, GetViewport, Propose);
+        _rules = _dev.Rules ?? MatchRules.Default;
+        _hud.Start.SetRules(_rules);
+        _hud.MatchSetup.Continued += rules =>
+        {
+            _rules = rules;
+            _hud.Start.SetRules(rules);
+            _flow.Show(Screen.Draft);
+        };
         _hud.Start.StartRequested += ids =>
         {
             if (_lobbyDraft) LobbyArmyChosen(ids);
@@ -205,6 +215,11 @@ public partial class GameController : Node
             else if (open == "online") _flow.Show(Screen.Online);
             else if (open == "cards") _hud.AddOverlay(CardGallery.Build(CardLoader.FromJson(DataPaths.Read("cards.json"))));
             else if (open == "dice") _hud.AddOverlay(DiceGallery.Build());
+            else if (open == "match-setup")
+            {
+                _hud.MatchSetup.Open(_rules);
+                _flow.Show(Screen.MatchSetup);
+            }
             else if (open == "builder")
             {
                 _flow.Show(Screen.MapBuilder);
@@ -335,9 +350,9 @@ public partial class GameController : Node
             int zoneSize = board.StartZones[slot.StartZone].Count;
             bool drafted = slot.Id != _localSeat || _dev.Autoplay;
             var ids = drafted
-                ? ArmyDrafter.Choose(cards, Constants.ArmyPointBudget, zoneSize, (ulong)Random.Shared.NextInt64())
+                ? ArmyDrafter.Choose(cards, _rules.ArmyPoints, zoneSize, (ulong)Random.Shared.NextInt64(), _rules.DraftStyle)
                 : screen == Screen.Match ? humanCards : PreviewArmy(cards, humanCards, zoneSize);
-            if (Draft.Validate(cards, ids, Constants.ArmyPointBudget, zoneSize) is { } reason)
+            if (Draft.Validate(cards, ids, _rules.ArmyPoints, zoneSize, _rules.DraftStyle) is { } reason)
             {
                 string error = drafted ? $"The computer could not draft an army for seat {slot.Id.Index}: {reason}" : $"Your army is not valid: {reason}";
                 GD.PrintErr(error);
@@ -434,12 +449,12 @@ public partial class GameController : Node
     /// The human's figures shown behind the title and draft screens: their army, or, if it doesn't fit this map's
     /// start zone, its longest legal first part (the draft screen itself shows why the full army can't start).
     /// </summary>
-    private static IReadOnlyList<string> PreviewArmy(IReadOnlyDictionary<string, UnitCard> cards, IReadOnlyList<string> ids, int zoneSize)
+    private IReadOnlyList<string> PreviewArmy(IReadOnlyDictionary<string, UnitCard> cards, IReadOnlyList<string> ids, int zoneSize)
     {
         for (int n = ids.Count; n > 0; n--)
         {
             var part = ids.Take(n).ToList();
-            if (Draft.Validate(cards, part, Constants.ArmyPointBudget, zoneSize) is null) return part;
+            if (Draft.Validate(cards, part, _rules.ArmyPoints, zoneSize, _rules.DraftStyle) is null) return part;
         }
         return ids;
     }
@@ -471,7 +486,7 @@ public partial class GameController : Node
         // The view layer is the only place allowed to pick a random seed.
         ulong seed = (ulong)Random.Shared.NextInt64();
         _armies = armies;
-        ShowGame(GameSetup.Create(board, cards, armies, _slots, seed), armies, screen, seed);
+        ShowGame(GameSetup.Create(board, cards, armies, _slots, seed, _rules), armies, screen, seed);
     }
 
     /// <summary>
@@ -796,7 +811,7 @@ public partial class GameController : Node
         if (_flow.Current == Screen.Result) return;
         string title = _naming.ResultTitle();
         if (!State.IsDraw) SoundBank.Play(title == "Defeat" ? Sfx.Defeat : Sfx.Victory);
-        int round = Math.Min(State.Round, Constants.MaxRounds);
+        int round = Math.Min(State.Round, State.Rules.Rounds);
         _hud.SetMessage("");
         _hud.GameOver.SetResult(title, _naming.ResultDetail(round));
         _hud.GameOver.SetOnline(_link is not null, _hostSession is not null);

@@ -88,7 +88,7 @@ public sealed class MatchNaming
     /// <summary>The result screen's detail: the round the match ended in and each player's remaining life.</summary>
     public string ResultDetail(int round)
     {
-        var detail = new StringBuilder($"Ended in round {round} of {Constants.MaxRounds}.\n");
+        var detail = new StringBuilder($"Ended in round {round} of {State.Rules.Rounds}.\n");
         foreach (var slot in State.Players)
             detail.Append($"[color=#{Ui.Hex(VisualCatalog.PlayerColor(slot.Id.Index))}]■[/color] {PlayerName(slot.Id)}: life {State.RemainingLife(slot.Id)}\n");
         return detail.ToString().TrimEnd();
