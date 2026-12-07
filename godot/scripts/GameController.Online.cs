@@ -103,6 +103,11 @@ public partial class GameController
         };
         lobby.DraftAgainPressed += DraftComputer;
         lobby.RulesPicked += HostPickRules;
+        lobby.StartDraftPressed += () =>
+        {
+            if (_hostSession is not { } host) return;
+            _hud.Lobby.SetMessage(host.StartTurnDraft((ulong)Random.Shared.NextInt64()));
+        };
     }
 
     // ---------- hosting and joining ----------
@@ -209,6 +214,7 @@ public partial class GameController
         {
             GD.Print(text);
             _hud.Log(text);
+            if (!InOnlineMatch) _hud.Lobby.SetMessage(text); // such as a draft cancelled because someone left
         };
         link.Ended += reason =>
         {
@@ -254,6 +260,7 @@ public partial class GameController
     {
         if (_hostSession is { } h) _hud.Lobby.Show(h.Lobby.ViewFor(0), 0, true, _maps, NetCards, HostAddressLine());
         else if (_client is { Lobby: { } view }) _hud.Lobby.Show(view, _client.Seat, false, _maps, NetCards, null);
+        SyncOnlineTurnDraft();
     }
 
     /// <summary>Where friends connect: this computer's network addresses and the port.</summary>
@@ -338,14 +345,17 @@ public partial class GameController
         var (lobby, seat) = _hostSession is { } h ? (h.Lobby, 0) : _client is { Lobby: { } v } c ? (v.Lobby, c.Seat) : (null, -1);
         if (lobby is null) return;
         _hud.Lobby.SetMessage(null);
-        if (lobby.Rules.DraftStyle == DraftStyle.OnePerMatch)
-        {
-            _hud.Lobby.SetMessage("Under one per match, armies are drafted in turns.");
-            return;
-        }
         if (lobby.ZoneOf(seat) is not int zone || zone >= lobby.StartZones)
         {
             _hud.Lobby.SetMessage($"{lobby.MapName} has only {lobby.StartZones} start zones.");
+            return;
+        }
+        if (lobby.Rules.DraftStyle == DraftStyle.OnePerMatch)
+        {
+            if (lobby.TurnDraft is { Done: false }) OpenOnlineTurnDraft(lobby, seat);
+            else _hud.Lobby.SetMessage(lobby.TurnDraft is null
+                ? "Under one per match, everyone drafts together: the host starts the draft once the seats are settled."
+                : "The draft is over: your army is set.");
             return;
         }
         var mine = lobby.Seats[seat].Army;
@@ -467,12 +477,28 @@ public partial class GameController
             }
         if (_dev.Open == "lobby-draft") OpenLobbyDraft();
         if (!_dev.Autoplay) return;
-        HostEdit(l => l.SetArmy(0, DraftFor(NetCards, l.Rules, l.ZoneSizes[0]), NetCards));
-        HostEdit(l => l.SetReady(0, true, NetCards));
-        bool started = false;
+        bool turnDraft = host.Lobby.Rules.DraftStyle == DraftStyle.OnePerMatch;
+        if (!turnDraft)
+        {
+            HostEdit(l => l.SetArmy(0, DraftFor(NetCards, l.Rules, l.ZoneSizes[0]), NetCards));
+            HostEdit(l => l.SetReady(0, true, NetCards));
+        }
+        bool started = false, drafted = false;
         host.LobbyUpdated += () =>
         {
-            if (host.InMatch || host.Lobby.WhyNotStart() is not null) return;
+            if (host.InMatch) return;
+            if (turnDraft && host.Lobby.TurnDraft is null && !drafted && host.Lobby.Seats.All(s => s.Kind != SeatKind.Open))
+            {
+                drafted = true;
+                Callable.From(() => GD.Print(host.StartTurnDraft((ulong)Random.Shared.NextInt64()) ?? "Everyone is seated: starting the draft.")).CallDeferred();
+                return;
+            }
+            if (turnDraft && host.Lobby.TurnDraft is { Done: true } && !host.Lobby.Seats[0].Ready)
+            {
+                Callable.From(() => HostEdit(l => l.SetReady(0, true, NetCards))).CallDeferred();
+                return;
+            }
+            if (host.Lobby.WhyNotStart() is not null) return;
             if (started && _dev.NetBackToLobby) return; // back in the lobby after the match: no second one
             started = true;
             GD.Print("Everyone is ready: starting the match.");
@@ -506,6 +532,11 @@ public partial class GameController
             if (!_dev.Autoplay) return;
             var l = client.Lobby!.Lobby;
             var mine = l.Seats[client.Seat];
+            if (l.Rules.DraftStyle == DraftStyle.OnePerMatch)
+            {
+                if (l.TurnDraft is { Done: true } && !mine.Army.IsDefaultOrEmpty && !mine.Ready) client.SetReady(true);
+                return; // picks are made on the draft screen (see SyncOnlineTurnDraft)
+            }
             if (mine.Army.IsDefaultOrEmpty && !_clientArmySent && l.ZoneOf(client.Seat) is int zone && zone < l.StartZones)
             {
                 _clientArmySent = true;

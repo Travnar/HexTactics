@@ -35,7 +35,9 @@ public partial class StartPanel : Control
     {
         _lobbyMap = mapName;
         _intro.Text = mapName is null ? OfflineIntro
-            : $"Draft an army of up to {_rules.ArmyPoints} points for {mapName}. Done takes it back to the lobby.";
+            : _rules.DraftStyle == DraftStyle.OnePerMatch
+                ? $"Take turns picking cards for {mapName}, up to {_rules.ArmyPoints} points: each card goes to one army. When everyone is done, you're back in the lobby."
+                : $"Draft an army of up to {_rules.ArmyPoints} points for {mapName}. Done takes it back to the lobby.";
         Draft.SetLobbyMode(mapName is not null);
     }
 

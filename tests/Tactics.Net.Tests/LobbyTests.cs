@@ -271,4 +271,105 @@ public class LobbyTests
         var back = Assert.IsType<LobbyChanged>(Wire.Decode(Wire.Encode(new LobbyChanged(l.ViewFor(0), 0))));
         Assert.Equal(l.Rules, back.Lobby.Lobby.Rules);
     }
+
+    private static readonly MatchRules TurnRules = new(12, 300, DraftStyle.OnePerMatch);
+
+    /// <summary>Host and Mara seated, one per match.</summary>
+    private static Lobby TurnLobby() => Ok(Ok(New().Join("Mara", 5)).SetRules(TurnRules));
+
+    /// <summary>Plays the draft to its end, each seat taking its first option until it has nothing left.</summary>
+    internal static Lobby PlayDraft(Lobby l)
+    {
+        var cards = TestData.Cards;
+        while (l.TurnDraft is { Done: false } d)
+        {
+            int seat = d.Turn!.Value;
+            var options = d.Options(seat);
+            l = Ok(options.Count > 0 ? l.TurnDraftPick(seat, options[0], cards) : l.TurnDraftPass(seat, cards));
+        }
+        return l;
+    }
+
+    [Fact]
+    public void StartTurnDraft_NeedsOnePerMatchAndSettledSeats()
+    {
+        var cards = TestData.Cards;
+        Assert.Contains("one per match", Ok(New().Join("Mara", 5)).StartTurnDraft(cards, 1).Item2);
+        Fails(Ok(New().SetRules(TurnRules)).StartTurnDraft(cards, 1), "Fill or close the open seats.");
+        var l = Ok(TurnLobby().StartTurnDraft(cards, 1));
+        Assert.NotNull(l.TurnDraft);
+        Assert.Equal([0, 1], l.TurnDraft!.Seats.Select(s => s.Seat).Order());
+        Assert.Equal(l.ZoneSizes[0], l.TurnDraft.Seats.First(s => s.Seat == 0).ZoneSize);
+    }
+
+    [Fact]
+    public void TurnDraft_Done_SetsArmies()
+    {
+        var l = PlayDraft(Ok(TurnLobby().StartTurnDraft(TestData.Cards, 3)));
+        Assert.True(l.TurnDraft!.Done);
+        Assert.All(l.Seats.Where(s => s.Occupied), s => Assert.NotEmpty(s.Army));
+        Assert.Empty(l.Seats[0].Army.Intersect(l.Seats[1].Army));
+        Assert.Equal(l.TurnDraft.PicksOf(1).Order(), l.Seats[1].Army.Order());
+    }
+
+    [Fact]
+    public void SetRules_DuringDraft_Cancels()
+    {
+        var l = Ok(TurnLobby().StartTurnDraft(TestData.Cards, 1));
+        l = Ok(l.SetRules(TurnRules with { Rounds = 8 }));
+        Assert.Null(l.TurnDraft);
+        var done = PlayDraft(Ok(TurnLobby().StartTurnDraft(TestData.Cards, 1)));
+        var changed = Ok(done.SetMap("ridge", "Chainridge", RidgeJson));
+        Assert.Null(changed.TurnDraft);
+        Assert.All(changed.Seats, s => Assert.Empty(s.Army));
+    }
+
+    [Fact]
+    public void Leave_DuringDraft_CancelsAndClearsArmies()
+    {
+        var cards = TestData.Cards;
+        var l = Ok(TurnLobby().StartTurnDraft(cards, 2));
+        l = Ok(l.TurnDraftPick(l.TurnDraft!.Turn!.Value, l.TurnDraft.Options(l.TurnDraft.Turn.Value)[0], cards));
+        l = Ok(l.Leave(5));
+        Assert.Null(l.TurnDraft);
+        Assert.All(l.Seats, s => Assert.Empty(s.Army));
+        Assert.Equal(SeatKind.Open, l.Seats[1].Kind);
+    }
+
+    [Fact]
+    public void WhyNotStart_OnePerMatch_NeedsFinishedDraft()
+    {
+        var cards = TestData.Cards;
+        var l = TurnLobby();
+        Assert.Equal("Draft the armies first.", l.WhyNotStart());
+        Fails(l.SetReady(0, true, cards), "Draft the armies first.");
+        l = Ok(l.StartTurnDraft(cards, 4));
+        Assert.Equal("Draft the armies first.", l.WhyNotStart());
+        l = PlayDraft(l);
+        l = Ok(Ok(l.SetReady(0, true, cards)).SetReady(1, true, cards));
+        Assert.Null(l.WhyNotStart(cards));
+    }
+
+    [Fact]
+    public void ViewFor_OnePerMatch_ShowsEveryArmy()
+    {
+        var l = PlayDraft(Ok(TurnLobby().StartTurnDraft(TestData.Cards, 3)));
+        Assert.NotEmpty(l.ViewFor(1).Lobby.Seats[0].Army);
+    }
+
+    [Fact]
+    public void Lobby_RoundTripsTurnDraft()
+    {
+        var cards = TestData.Cards;
+        var l = Ok(TurnLobby().StartTurnDraft(cards, 6));
+        for (int i = 0; i < 3; i++)
+            l = Ok(l.TurnDraftPick(l.TurnDraft!.Turn!.Value, l.TurnDraft.Options(l.TurnDraft.Turn.Value)[^1], cards));
+        var back = Assert.IsType<LobbyChanged>(Wire.Decode(Wire.Encode(new LobbyChanged(l.ViewFor(1), 1)), cards)).Lobby.Lobby.TurnDraft!;
+        Assert.Equal(l.TurnDraft!.Turn, back.Turn);
+        Assert.Equal(l.TurnDraft.Taken.OrderBy(kv => kv.Key), back.Taken.OrderBy(kv => kv.Key));
+        foreach (int seat in new[] { 0, 1 }) Assert.Equal(l.TurnDraft.PicksOf(seat).ToArray(), back.PicksOf(seat).ToArray());
+        Assert.Null(Assert.IsType<LobbyChanged>(Wire.Decode(Wire.Encode(new LobbyChanged(TurnLobby().ViewFor(0), 0)))).Lobby.Lobby.TurnDraft);
+        Assert.Equal("c1", Assert.IsType<DraftPick>(Wire.Decode(Wire.Encode(new DraftPick("c1")))).CardId);
+        Assert.IsType<DraftPass>(Wire.Decode(Wire.Encode(new DraftPass())));
+    }
 }

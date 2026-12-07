@@ -77,6 +77,20 @@ public sealed class HostSession : IMatchLink
         return null;
     }
 
+    /// <summary>Under one per match, starts the turn draft for every seat; null once started, or why not.</summary>
+    public string? StartTurnDraft(ulong seed) => InMatch ? "The match has started." : Edit(l => l.StartTurnDraft(_cards, seed));
+
+    /// <summary>
+    /// A pick (or, with a null card, a pass) for a computer seat whose turn it is in the turn draft; null once made, or
+    /// why not. The caller chooses the card (the computer's picker lives with the opponent, not the network).
+    /// </summary>
+    public string? ProposeDraftFor(int seat, string? cardId)
+    {
+        if (InMatch || Lobby.TurnDraft is not { Done: false }) return "No draft is running.";
+        if (Lobby.Seats[seat].Kind != SeatKind.Computer) return "The computer doesn't play that seat.";
+        return Edit(l => cardId is null ? l.TurnDraftPass(seat, _cards) : l.TurnDraftPick(seat, cardId, _cards));
+    }
+
     /// <summary>Plays the same seats again with a new seed.</summary>
     public string? Rematch(ulong seed) => StartMatch(seed);
 
@@ -130,7 +144,7 @@ public sealed class HostSession : IMatchLink
     private void OnReceived(int peer, byte[] data)
     {
         Message m;
-        try { m = Wire.Decode(data); }
+        try { m = Wire.Decode(data, _cards); }
         catch (FormatException) { return; }
         switch (m)
         {
@@ -143,6 +157,8 @@ public sealed class HostSession : IMatchLink
             case TakeSeat ts when !InMatch: LobbyChange(peer, Lobby.TakeSeat(peer, ts.Seat)); break;
             case SetArmy a when !InMatch && Lobby.SeatOf(peer) is int seat: LobbyChange(peer, Lobby.SetArmy(seat, a.CardIds, _cards)); break;
             case SetReady r when !InMatch && Lobby.SeatOf(peer) is int seat: LobbyChange(peer, Lobby.SetReady(seat, r.Ready, _cards)); break;
+            case DraftPick p when !InMatch && Lobby.SeatOf(peer) is int seat: LobbyChange(peer, Lobby.TurnDraftPick(seat, p.CardId, _cards)); break;
+            case DraftPass when !InMatch && Lobby.SeatOf(peer) is int seat: LobbyChange(peer, Lobby.TurnDraftPass(seat, _cards)); break;
         }
     }
 
@@ -191,7 +207,10 @@ public sealed class HostSession : IMatchLink
         if (Lobby.SeatOf(peer) is not int seat) return;
         if (!InMatch)
         {
+            bool drafting = Lobby.TurnDraft is not null;
+            string? name = Lobby.Seats[seat].Name;
             (Lobby, _) = Lobby.Leave(peer);
+            if (drafting) Tell($"{name} left, so the draft was cancelled.");
             SendLobby();
             return;
         }

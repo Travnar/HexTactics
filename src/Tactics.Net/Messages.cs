@@ -63,3 +63,9 @@ public sealed record SetArmy(IReadOnlyList<string> CardIds) : Message;
 
 /// <summary>A client is (or is no longer) ready to start.</summary>
 public sealed record SetReady(bool Ready) : Message;
+
+/// <summary>A client picks a card on its turn in the turn draft.</summary>
+public sealed record DraftPick(string CardId) : Message;
+
+/// <summary>A client is done drafting in the turn draft.</summary>
+public sealed record DraftPass : Message;

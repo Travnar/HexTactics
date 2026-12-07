@@ -15,12 +15,16 @@ public static class Wire
 {
     public static byte[] Encode(Message m) => Encoding.UTF8.GetBytes(Write(m).ToJsonString());
 
-    public static Message Decode(byte[] bytes)
+    /// <summary>
+    /// A message from bytes. A lobby holding a turn draft is rebuilt by replaying it, which needs the
+    /// <paramref name="cards"/>; without them such a lobby is refused.
+    /// </summary>
+    public static Message Decode(byte[] bytes, IReadOnlyDictionary<string, UnitCard>? cards = null)
     {
         JsonObject o;
         try { o = JsonNode.Parse(bytes)?.AsObject() ?? throw new FormatException("An empty message."); }
         catch (Exception e) when (e is JsonException or InvalidOperationException) { throw new FormatException("A message wasn't JSON.", e); }
-        try { return Read(o); }
+        try { return Read(o, cards); }
         catch (Exception e) when (e is not FormatException) { throw new FormatException("A message couldn't be read.", e); }
     }
 
@@ -62,13 +66,15 @@ public static class Wire
             case TakeSeat t: o["seat"] = t.Seat; break;
             case SetArmy a: o["cards"] = Strings(a.CardIds); break;
             case SetReady r: o["ready"] = r.Ready; break;
+            case DraftPick p: o["card"] = p.CardId; break;
+            case DraftPass: break;
             default:
                 throw new ArgumentException($"No wire format for {m.GetType().Name}.");
         }
         return o;
     }
 
-    private static Message Read(JsonObject o) => (string?)o["type"] switch
+    private static Message Read(JsonObject o, IReadOnlyDictionary<string, UnitCard>? cards) => (string?)o["type"] switch
     {
         nameof(Hello) => new Hello((int)o["protocol"]!, (string)o["gameVersion"]!, (string)o["dataHash"]!, (string)o["name"]!),
         nameof(Refused) => new Refused((string)o["reason"]!),
@@ -82,10 +88,12 @@ public static class Wire
         nameof(ResyncRequest) => new ResyncRequest(),
         nameof(BackToLobby) => new BackToLobby(),
         nameof(Leave) => new Leave(),
-        nameof(LobbyChanged) => new LobbyChanged(new LobbyView(ReadLobby(o["lobby"]!.AsObject())), (int)o["yourSeat"]!),
+        nameof(LobbyChanged) => new LobbyChanged(new LobbyView(ReadLobby(o["lobby"]!.AsObject(), cards)), (int)o["yourSeat"]!),
         nameof(TakeSeat) => new TakeSeat((int)o["seat"]!),
         nameof(SetArmy) => new SetArmy(ReadStrings(o["cards"])),
         nameof(SetReady) => new SetReady((bool)o["ready"]!),
+        nameof(DraftPick) => new DraftPick((string)o["card"]!),
+        nameof(DraftPass) => new DraftPass(),
         var other => throw new FormatException($"Unknown message '{other}'."),
     };
 
@@ -101,6 +109,12 @@ public static class Wire
         ["zones"] = new JsonArray(l.ZoneSizes.Select(z => (JsonNode)z).ToArray()),
         ["armiesShown"] = l.ArmiesShown,
         ["rules"] = WriteRules(l.Rules),
+        ["turnDraft"] = l.TurnDraft is { } d ? new JsonObject
+        {
+            ["seed"] = d.Seed.ToString(),
+            ["seats"] = new JsonArray(d.Seats.Select(s => (JsonNode)new JsonObject { ["seat"] = s.Seat, ["zone"] = s.ZoneSize }).ToArray()),
+            ["log"] = new JsonArray(d.Log.Select(a => (JsonNode)new JsonObject { ["seat"] = a.Seat, ["card"] = a.CardId }).ToArray()),
+        } : null,
         ["seats"] = new JsonArray(l.Seats.Select(s => (JsonNode)new JsonObject
         {
             ["index"] = s.Index, ["kind"] = s.Kind.ToString(), ["name"] = s.Name, ["peer"] = s.Peer, ["team"] = s.Team,
@@ -108,7 +122,18 @@ public static class Wire
         }).ToArray()),
     };
 
-    private static Lobby ReadLobby(JsonObject o) => new(
+    private static Lobby ReadLobby(JsonObject o, IReadOnlyDictionary<string, UnitCard>? cards)
+    {
+        var lobby = ReadLobbyCore(o);
+        if (o["turnDraft"] is not JsonObject d) return lobby;
+        if (cards is null) throw new FormatException("A lobby with a turn draft needs the cards to read.");
+        var seats = d["seats"]!.AsArray().Select(x => new DraftSeat((int)x!["seat"]!, (int)x["zone"]!)).ToList();
+        var log = d["log"]!.AsArray().Select(x => new DraftAction((int)x!["seat"]!, (string?)x["card"])).ToList();
+        try { return lobby with { TurnDraft = DraftSession.Replay(cards, lobby.Rules, seats, ulong.Parse((string)d["seed"]!), log) }; }
+        catch (ArgumentException e) { throw new FormatException("A turn draft didn't replay.", e); }
+    }
+
+    private static Lobby ReadLobbyCore(JsonObject o) => new(
         (string)o["mapId"]!, (string)o["mapName"]!, (string)o["board"]!,
         o["zones"]!.AsArray().Select(z => (int)z!).ToImmutableArray(),
         (bool)o["armiesShown"]!,

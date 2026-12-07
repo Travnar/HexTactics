@@ -53,6 +53,8 @@ public sealed class ClientSession : IMatchLink
     public void TakeSeat(int seat) => Send(new TakeSeat(seat));
     public void SetArmy(IReadOnlyList<string> cardIds) => Send(new SetArmy(cardIds));
     public void SetReady(bool ready) => Send(new SetReady(ready));
+    public void DraftPick(string cardId) => Send(new DraftPick(cardId));
+    public void DraftPass() => Send(new DraftPass());
 
     /// <summary>Leaves the game on purpose; in a match the computer plays this seat from now on.</summary>
     public void Leave()
@@ -70,7 +72,7 @@ public sealed class ClientSession : IMatchLink
     private void OnReceived(byte[] data)
     {
         Message m;
-        try { m = Wire.Decode(data); }
+        try { m = Wire.Decode(data, _cards); }
         catch (FormatException) { return; }
         switch (m)
         {

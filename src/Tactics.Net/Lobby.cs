@@ -27,6 +27,14 @@ public sealed record Lobby(string MapId, string MapName, string BoardJson, Immut
     /// <summary>The match's rules, which the host sets: they travel to everyone in the lobby and in <see cref="StartInfo"/>.</summary>
     public MatchRules Rules { get; init; } = MatchRules.Default;
 
+    /// <summary>
+    /// Under one per match, the turn draft: null until the host starts it, then running, then done (every seat's army is
+    /// set from its picks). Changing the rules, the map or the seats cancels it, and every army with it.
+    /// </summary>
+    public DraftSession? TurnDraft { get; init; }
+
+    private const string DraftFirst = "Draft the armies first.";
+
     public static Lobby Create(string hostName, string mapId, string mapName, string boardJson)
     {
         var seats = Enumerable.Range(0, Constants.MaxPlayers).Select(i => new Seat(i,
@@ -49,12 +57,12 @@ public sealed record Lobby(string MapId, string MapName, string BoardJson, Immut
         if (Seats.Any(s => s.Kind == SeatKind.Human && string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)))
             return (this, $"Someone in the lobby is already called {name}.");
         if (Seats.FirstOrDefault(s => s.Kind == SeatKind.Open) is not { } open) return (this, "The lobby is full.");
-        return (Replace(open with { Kind = SeatKind.Human, Name = name, Peer = peer, Army = [], Ready = false, Away = false }), null);
+        return (Replace(open with { Kind = SeatKind.Human, Name = name, Peer = peer, Army = [], Ready = false, Away = false }).Cancelled(), null);
     }
 
-    /// <summary>A player leaves the lobby: their seat opens again.</summary>
+    /// <summary>A player leaves the lobby: their seat opens again (and a turn draft is cancelled).</summary>
     public (Lobby, string?) Leave(int peer) =>
-        SeatOf(peer) is int i ? (Replace(Emptied(Seats[i])), null) : (this, null);
+        SeatOf(peer) is int i ? (Replace(Emptied(Seats[i])).Cancelled(), null) : (this, null);
 
     /// <summary>A player moves to another open seat, keeping their army but not their Ready.</summary>
     public (Lobby, string?) TakeSeat(int peer, int seat)
@@ -63,11 +71,11 @@ public sealed record Lobby(string MapId, string MapName, string BoardJson, Immut
         if (seat < 0 || seat >= Seats.Length || Seats[seat].Kind != SeatKind.Open) return (this, "That seat is taken.");
         var me = Seats[from];
         var moved = Replace(Emptied(me)).Replace(Seats[seat] with { Kind = SeatKind.Human, Name = me.Name, Peer = peer, Army = me.Army, Ready = false });
-        return (moved.ClearReady(), null);
+        return (moved.ClearReady().Cancelled(), null);
     }
 
     public (Lobby, string?) SetMap(string mapId, string mapName, string boardJson) =>
-        ((this with { MapId = mapId, MapName = mapName, BoardJson = boardJson, ZoneSizes = Zones(boardJson) }).ClearReady(), null);
+        ((this with { MapId = mapId, MapName = mapName, BoardJson = boardJson, ZoneSizes = Zones(boardJson) }).ClearReady().Cancelled(), null);
 
     public (Lobby, string?) SetArmiesShown(bool shown) => ((this with { ArmiesShown = shown }).ClearReady(), null);
 
@@ -81,7 +89,7 @@ public sealed record Lobby(string MapId, string MapName, string BoardJson, Immut
         var changed = kind == SeatKind.Computer
             ? s with { Kind = kind, Name = "Computer", Peer = null, Army = s.Kind == SeatKind.Computer ? s.Army : [], Ready = false }
             : Emptied(s) with { Kind = kind };
-        return (Replace(changed).ClearReady(), null);
+        return (Replace(changed).ClearReady().Cancelled(), null);
     }
 
     public (Lobby, string?) SetTeam(int seat, int team) =>
@@ -97,8 +105,55 @@ public sealed record Lobby(string MapId, string MapName, string BoardJson, Immut
         var next = this with { Rules = rules };
         if (rules.DraftStyle == DraftStyle.OnePerMatch && Rules.DraftStyle != DraftStyle.OnePerMatch)
             next = next with { Seats = Seats.Select(s => s with { Army = [] }).ToImmutableArray() };
-        return (next.ClearReady(), null);
+        return (next.ClearReady().Cancelled(), null);
     }
+
+    /// <summary>
+    /// The host starts the turn draft (one per match, every seat settled): seats in seat order, each with its start
+    /// zone's size. Every army clears.
+    /// </summary>
+    public (Lobby, string?) StartTurnDraft(IReadOnlyDictionary<string, UnitCard> cards, ulong seed)
+    {
+        if (Rules.DraftStyle != DraftStyle.OnePerMatch) return (this, "The draft style isn't one per match.");
+        if (TurnDraft is { Done: false }) return (this, "The draft is already running.");
+        if (Seats.Any(s => s.Kind == SeatKind.Open)) return (this, "Fill or close the open seats.");
+        var seats = new List<DraftSeat>();
+        foreach (var s in Seats.Where(s => s.Occupied))
+        {
+            if (ZoneOf(s.Index) is not int zone || zone >= StartZones) return (this, $"{MapName} has only {StartZones} start zones.");
+            seats.Add(new DraftSeat(s.Index, ZoneSizes[zone]));
+        }
+        if (DraftSession.WhyCannotStart(cards, Rules, seats) is { } why) return (this, why);
+        var cleared = this with { Seats = Seats.Select(s => s with { Army = [], Ready = false }).ToImmutableArray() };
+        return (cleared with { TurnDraft = DraftSession.Start(cards, Rules, seats, seed) }, null);
+    }
+
+    /// <summary>A seat picks a card on its turn. When the draft ends, every seat's army is set from its picks.</summary>
+    public (Lobby, string?) TurnDraftPick(int seat, string cardId, IReadOnlyDictionary<string, UnitCard> cards) =>
+        TurnDraft is not { Done: false } d ? (this, "No draft is running.") : AfterDraft(d.Pick(seat, cardId), cards);
+
+    /// <summary>A seat is done drafting.</summary>
+    public (Lobby, string?) TurnDraftPass(int seat, IReadOnlyDictionary<string, UnitCard> cards) =>
+        TurnDraft is not { Done: false } d ? (this, "No draft is running.") : AfterDraft(d.Pass(seat), cards);
+
+    /// <summary>Ends the turn draft, running or done: every army clears and the draft goes back to not started.</summary>
+    public Lobby CancelTurnDraft() =>
+        this with { TurnDraft = null, Seats = Seats.Select(s => s with { Army = [], Ready = false }).ToImmutableArray() };
+
+    private (Lobby, string?) AfterDraft((DraftSession Session, string? Error) r, IReadOnlyDictionary<string, UnitCard> cards)
+    {
+        if (r.Error is not null) return (this, r.Error);
+        var next = this with { TurnDraft = r.Session };
+        if (!r.Session.Done) return (next, null);
+        var order = cards.Keys.ToList(); // card-list order, the order figures deploy in
+        return (next with
+        {
+            Seats = Seats.Select(s => s.Occupied
+                ? s with { Army = r.Session.PicksOf(s.Index).OrderBy(order.IndexOf).ToImmutableArray(), Ready = false } : s).ToImmutableArray(),
+        }, null);
+    }
+
+    private Lobby Cancelled() => TurnDraft is null ? this : CancelTurnDraft();
 
     /// <summary>A seat's army, checked as the draft screen checks it against the seat's start zone. Clears its Ready.</summary>
     public (Lobby, string?) SetArmy(int seat, IReadOnlyList<string> ids, IReadOnlyDictionary<string, UnitCard> cards)
@@ -112,6 +167,7 @@ public sealed record Lobby(string MapId, string MapName, string BoardJson, Immut
     public (Lobby, string?) SetReady(int seat, bool ready, IReadOnlyDictionary<string, UnitCard> cards)
     {
         if (!ready) return (Replace(Seats[seat] with { Ready = false }), null);
+        if (Rules.DraftStyle == DraftStyle.OnePerMatch && TurnDraft is not { Done: true }) return (this, DraftFirst);
         if (Seats[seat].Army.IsDefaultOrEmpty) return (this, "Draft an army first.");
         if (ArmyProblem(seat, Seats[seat].Army, cards) is { } reason) return (this, reason);
         return (Replace(Seats[seat] with { Ready = true }), null);
@@ -127,6 +183,7 @@ public sealed record Lobby(string MapId, string MapName, string BoardJson, Immut
         var occupied = Seats.Where(s => s.Occupied).ToList();
         if (occupied.Count > StartZones) return $"{MapName} has only {StartZones} start zones.";
         if (occupied.Select(s => s.Team).Distinct().Count() < 2) return "At least two teams are needed.";
+        if (Rules.DraftStyle == DraftStyle.OnePerMatch && TurnDraft is not { Done: true }) return DraftFirst;
         if (occupied.FirstOrDefault(s => s.Kind == SeatKind.Human && !s.Ready) is { } waiting) return $"{waiting.Name} isn't ready.";
         if (cards is not null)
             foreach (var s in occupied)
@@ -146,7 +203,7 @@ public sealed record Lobby(string MapId, string MapName, string BoardJson, Immut
 
     /// <summary>The lobby as <paramref name="seat"/> may see it: other seats' armies are blank unless armies are shown.</summary>
     public LobbyView ViewFor(int seat) =>
-        new(ArmiesShown ? this : this with { Seats = Seats.Select(s => s.Index == seat ? s : s with { Army = [] }).ToImmutableArray() });
+        new(ArmiesShown || Rules.DraftStyle == DraftStyle.OnePerMatch ? this : this with { Seats = Seats.Select(s => s.Index == seat ? s : s with { Army = [] }).ToImmutableArray() });
 
     internal Lobby Replace(Seat s) => this with { Seats = Seats.SetItem(s.Index, s) };
 

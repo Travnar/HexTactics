@@ -37,20 +37,95 @@ public partial class GameController
     {
         var draft = _hud.Start.Draft;
         draft.BeginDraftPressed += BeginTurnDraft;
-        draft.TurnPickRequested += id => TurnDraftAct(_localSeat.Index, id);
-        draft.TurnPassRequested += () => TurnDraftAct(_localSeat.Index, null);
+        draft.TurnPickRequested += id => { if (_onlineTurnDraft) OnlineDraftAct(id); else TurnDraftAct(_localSeat.Index, id); };
+        draft.TurnPassRequested += () => { if (_onlineTurnDraft) OnlineDraftAct(null); else TurnDraftAct(_localSeat.Index, null); };
         _flow.Changed += screen =>
         {
             if (screen == Screen.Draft) ShowTurnDraftMode();
-            else _turnDraft = null; // Back (or the match starting) ends the draft; pending computer picks see it's gone
+            else
+            {
+                _turnDraft = null; // Back (or the match starting) ends the draft; pending computer picks see it's gone
+                _onlineTurnDraft = false; // online, the draft goes on in the lobby: Draft my army opens it again
+            }
         };
     }
 
     /// <summary>On the draft screen: turn mode (before Begin draft, or the draft so far) under one per match, else the usual draft.</summary>
     private void ShowTurnDraftMode()
     {
-        if (OfflineTurnDraft) _hud.Start.Draft.ShowTurnDraft(_turnDraft, _localSeat.Index, TurnDraftName, VisualCatalog.PlayerColor);
+        if (_onlineTurnDraft && OnlineLobby is { TurnDraft: { } online } lobby)
+            _hud.Start.Draft.ShowTurnDraft(online, OnlineLobbySeat, s => OnlineSeatName(lobby, s), s => VisualCatalog.PlayerColor(lobby.ZoneOf(s) ?? s));
+        else if (OfflineTurnDraft) _hud.Start.Draft.ShowTurnDraft(_turnDraft, _localSeat.Index, TurnDraftName, VisualCatalog.PlayerColor);
         else _hud.Start.Draft.EndTurnDraft();
+    }
+
+    // ---------- online ----------
+
+    /// <summary>The draft screen shows the lobby's turn draft.</summary>
+    private bool _onlineTurnDraft;
+    /// <summary>The seed of the last online draft opened for this player, so Back keeps it closed until Draft my army.</summary>
+    private ulong? _onlineDraftOpened;
+
+    private Tactics.Net.Lobby? OnlineLobby => _hostSession?.Lobby ?? _client?.Lobby?.Lobby;
+    private int OnlineLobbySeat => _hostSession is not null ? 0 : _client?.Seat ?? -1;
+
+    private string OnlineSeatName(Tactics.Net.Lobby lobby, int seat) =>
+        seat == OnlineLobbySeat ? "You" : lobby.Seats[seat].Name ?? $"Seat {seat + 1}";
+
+    /// <summary>The draft screen in turn mode for the lobby's running draft.</summary>
+    private void OpenOnlineTurnDraft(Tactics.Net.Lobby lobby, int seat)
+    {
+        if (lobby.ZoneOf(seat) is not int zone || zone >= lobby.StartZones || lobby.TurnDraft is not { } d) return;
+        _onlineDraftOpened = d.Seed;
+        _hud.Start.SetRules(lobby.Rules);
+        _hud.Start.Draft.Setup(NetCards, ArmyLoader.FromJson(DataPaths.Read("armies.json")), lobby.ZoneSizes[zone], []);
+        _lobbyDraft = true;
+        _onlineTurnDraft = true;
+        _flow.DraftBackTo = Screen.Lobby;
+        _hud.Start.SetLobbyMode(lobby.MapName);
+        if (_flow.Current == Screen.Draft) ShowTurnDraftMode();
+        else _flow.Show(Screen.Draft);
+    }
+
+    /// <summary>
+    /// After every lobby update: a newly started turn draft opens the draft screen for everyone; a running one updates it
+    /// (and the host has the computer pick for its seats); a finished or cancelled one takes everyone back to the lobby.
+    /// </summary>
+    private void SyncOnlineTurnDraft()
+    {
+        if (OnlineLobby is not { } lobby || InOnlineMatch) return;
+        int me = OnlineLobbySeat;
+        if (lobby.TurnDraft is not { Done: false } d)
+        {
+            if (_onlineTurnDraft && _flow.Current == Screen.Draft) _flow.Show(Screen.Lobby);
+            return;
+        }
+        if (_onlineTurnDraft && _flow.Current == Screen.Draft) ShowTurnDraftMode();
+        else if (_onlineDraftOpened != d.Seed && _flow.Current == Screen.Lobby) OpenOnlineTurnDraft(lobby, me);
+        if (d.Turn is not int seat) return;
+        if (_hostSession is { } host && lobby.Seats[seat].Kind == Tactics.Net.SeatKind.Computer)
+            GetTree().CreateTimer(Pacing.DraftPick, processAlways: false).Timeout += () =>
+            {
+                if (!ReferenceEquals(host.Lobby.TurnDraft, d) || _hostSession != host) return;
+                host.ProposeDraftFor(seat, TurnDraftPicker.Choose(d, seat, (ulong)Random.Shared.NextInt64()));
+            };
+        else if (seat == me && _dev.Autoplay)
+            GetTree().CreateTimer(Pacing.DraftPick, processAlways: false).Timeout += () =>
+            {
+                if (!ReferenceEquals(OnlineLobby?.TurnDraft, d)) return;
+                OnlineDraftAct(TurnDraftPicker.Choose(d, me, (ulong)Random.Shared.NextInt64()));
+            };
+    }
+
+    /// <summary>This player's pick (or, with a null card, pass) in the lobby's turn draft: the host applies it, a client sends it.</summary>
+    private void OnlineDraftAct(string? cardId)
+    {
+        if (_hostSession is { } host) HostEdit(l => cardId is null ? l.TurnDraftPass(0, NetCards) : l.TurnDraftPick(0, cardId, NetCards));
+        else if (_client is { } client)
+        {
+            if (cardId is null) client.DraftPass();
+            else client.DraftPick(cardId);
+        }
     }
 
     private string TurnDraftName(int seat) => seat == _localSeat.Index ? "You" : _slots.Count > 2 ? $"Computer {seat + 1}" : "Computer";

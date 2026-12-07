@@ -466,4 +466,93 @@ public class SessionTests
         tb.Pump();
         Assert.All(tb.Links, l => Assert.Equal(new MatchRules(8, 300, DraftStyle.OnePerArmy), l.State.Rules));
     }
+
+    /// <summary>A host, one client and one computer seat, one per match, the draft started.</summary>
+    private static Table TurnDrafting(int clients = 1)
+    {
+        var tb = new Table();
+        tb.HostT = tb.Net.Host();
+        tb.Host = new HostSession(tb.HostT, Version, Data, TestData.Cards,
+            Lobby.Create("Host", "ridge", "Chainridge", LobbyTests.RidgeJson));
+        tb.Listen(tb.Host);
+        Assert.Null(tb.Host.Edit(l => l.SetRules(new MatchRules(12, 300, DraftStyle.OnePerMatch))));
+        for (int i = 2; i <= clients; i++) { int seat = i; Assert.Null(tb.Host.Edit(l => l.SetKind(seat, SeatKind.Open))); }
+        for (int i = 0; i < clients; i++) tb.Join($"Guest{i + 1}");
+        Assert.Null(tb.Host.Edit(l => l.SetKind(clients + 1, SeatKind.Computer)));
+        Assert.Null(tb.Host.StartTurnDraft(5));
+        tb.Pump();
+        return tb;
+    }
+
+    [Fact]
+    public void OnlineTurnDraft_WithComputerSeat_Completes()
+    {
+        var tb = TurnDrafting();
+        var client = tb.Clients[0].S;
+        var cards = TestData.Cards;
+        for (int step = 0; step < 300 && tb.Host.Lobby.TurnDraft is { Done: false } d; step++)
+        {
+            int seat = d.Turn!.Value;
+            if (seat == 2) Assert.Null(tb.Host.ProposeDraftFor(2, TurnDraftPicker.Choose(d, 2, (ulong)step)));
+            else if (seat == 0)
+            {
+                var o = d.Options(0);
+                Assert.Null(tb.Host.Edit(l => o.Count > 0 ? l.TurnDraftPick(0, o[0], cards) : l.TurnDraftPass(0, cards)));
+            }
+            else
+            {
+                var mine = client.Lobby!.Lobby.TurnDraft!;
+                Assert.Equal(1, mine.Turn);
+                var o = mine.Options(1);
+                if (o.Count > 0) client.DraftPick(o[^1]);
+                else client.DraftPass();
+            }
+            tb.Pump();
+        }
+        var lobby = tb.Host.Lobby;
+        Assert.True(lobby.TurnDraft!.Done);
+        Assert.True(client.Lobby!.Lobby.TurnDraft!.Done);
+        var all = lobby.Seats.Where(s => s.Occupied).SelectMany(s => s.Army).ToList();
+        Assert.Equal(all.Count, all.Distinct().Count());
+        Assert.Null(tb.Host.Edit(l => l.SetReady(0, true, cards)));
+        client.SetReady(true);
+        tb.Pump();
+        Assert.Null(tb.Host.StartMatch(9));
+        tb.Pump();
+        Assert.True(client.InMatch);
+        AllAgree(tb);
+    }
+
+    [Fact]
+    public void OutOfTurnPick_Refused()
+    {
+        var tb = TurnDrafting();
+        var client = tb.Clients[0].S;
+        // make it someone else's turn: let others act until it isn't seat 1's
+        var cards = TestData.Cards;
+        while (tb.Host.Lobby.TurnDraft!.Turn == 1)
+        {
+            client.DraftPick(tb.Host.Lobby.TurnDraft.Options(1)[0]);
+            tb.Pump();
+        }
+        var before = tb.Host.Lobby;
+        client.DraftPick(before.TurnDraft!.Options(1)[0]);
+        tb.Pump();
+        Assert.Equal("It isn't your pick.", tb.Rejections[client].Last());
+        Assert.Same(before, tb.Host.Lobby);
+    }
+
+    [Fact]
+    public void ClientDisconnect_DuringDraft_CancelsWithNotice()
+    {
+        var tb = TurnDrafting(clients: 2);
+        Assert.NotNull(tb.Host.Lobby.TurnDraft);
+        tb.Clients[0].S.Leave();
+        tb.Pump();
+        Assert.Null(tb.Host.Lobby.TurnDraft);
+        Assert.Null(tb.Clients[1].S.Lobby!.Lobby.TurnDraft);
+        Assert.Contains(tb.Notices[tb.Host], n => n.Contains("Guest1 left, so the draft was cancelled."));
+        Assert.Contains(tb.Notices[tb.Clients[1].S], n => n.Contains("draft was cancelled"));
+        Assert.All(tb.Host.Lobby.Seats, s => Assert.Empty(s.Army));
+    }
 }

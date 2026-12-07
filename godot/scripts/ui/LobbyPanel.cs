@@ -27,6 +27,8 @@ public partial class LobbyPanel : Control
     public event Action<int>? DraftAgainPressed;
     /// <summary>The host changed the match settings.</summary>
     public event Action<MatchRules>? RulesPicked;
+    /// <summary>The host starts the turn draft (one per match).</summary>
+    public event Action? StartDraftPressed;
 
     private static readonly SeatKind[] HostKinds = [SeatKind.Open, SeatKind.Computer, SeatKind.Closed];
     private static readonly Color HintColor = new(0.75f, 0.75f, 0.78f);
@@ -35,7 +37,7 @@ public partial class LobbyPanel : Control
     private HBoxContainer _settings = null!;
     private MatchRulesEditor _rules = null!;
     private VBoxContainer _seats = null!;
-    private Button _draft = null!, _ready = null!, _start = null!;
+    private Button _draft = null!, _ready = null!, _start = null!, _startDraft = null!;
     private bool _imReady;
 
     public override void _Ready()
@@ -59,6 +61,10 @@ public partial class LobbyPanel : Control
         _draft = Ui.Button("Draft my army", () => DraftPressed?.Invoke());
         _draft.CustomMinimumSize = new Vector2(180, 40);
         buttons.AddChild(_draft);
+        _startDraft = Ui.Button("Start draft", () => StartDraftPressed?.Invoke());
+        _startDraft.CustomMinimumSize = new Vector2(160, 40);
+        _startDraft.TooltipText = "Everyone takes turns picking cards; each card goes to one army.";
+        buttons.AddChild(_startDraft);
         _ready = Ui.Button("Ready", () => ReadyToggled?.Invoke(!_imReady));
         buttons.AddChild(_ready);
         buttons.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
@@ -138,7 +144,12 @@ public partial class LobbyPanel : Control
         _imReady = me.Ready;
         _ready.Text = me.Ready ? "Not ready" : "Ready";
         _ready.Disabled = me.Army.IsDefaultOrEmpty && !me.Ready;
-        _draft.Disabled = false;
+        bool turns = lobby.Rules.DraftStyle == DraftStyle.OnePerMatch;
+        _draft.Text = turns ? "Open the draft" : "Draft my army";
+        _draft.Disabled = turns && lobby.TurnDraft is not { Done: false };
+        _startDraft.Visible = isHost && turns && lobby.TurnDraft is not { Done: false };
+        _startDraft.Text = lobby.TurnDraft is { Done: true } ? "Draft again" : "Start draft";
+        _startDraft.Disabled = lobby.Seats.Any(s => s.Kind == SeatKind.Open);
         _start.Visible = isHost;
         string? why = lobby.WhyNotStart();
         _start.Disabled = why is not null;
@@ -179,7 +190,7 @@ public partial class LobbyPanel : Control
         string status = seat.Kind switch
         {
             SeatKind.Human => seat.Ready ? "Ready" : "Drafting...",
-            SeatKind.Computer => "Ready",
+            SeatKind.Computer => lobby.Rules.DraftStyle == DraftStyle.OnePerMatch && lobby.TurnDraft is not { Done: true } ? "Drafting..." : "Ready",
             _ => "",
         };
         var statusLabel = Fixed(status, 110);
