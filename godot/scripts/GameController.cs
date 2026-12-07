@@ -175,6 +175,7 @@ public partial class GameController : Node
             else NewGame(ids, Screen.Match);
         };
         WireOnlineScreens();
+        WireTurnDraft();
         _hud.Start.Draft.MapPicked += PickMap;
         _markers.DraftChanged = RefreshTable;
         _markers.AllyTag = _naming.PlayerTag;
@@ -211,6 +212,10 @@ public partial class GameController : Node
             {
                 _flow.Show(Screen.Draft);
                 if (_dev.DraftQuery is { } query) _hud.Start.Draft.SetQuery(ParseDraftQuery(query));
+                // A match script from the draft screen: it can drive a turn draft, then the match that follows.
+                if (_dev.MatchScript is { } draftScript)
+                    MatchScript.Attach(this, draftScript, _turn, _hud, _board, _camera, _markers, () => _localSeat, () => State, Propose,
+                        () => !_player.Busy && !_aiThinking);
             }
             else if (open == "online") _flow.Show(Screen.Online);
             else if (open == "cards") _hud.AddOverlay(CardGallery.Build(CardLoader.FromJson(DataPaths.Read("cards.json"))));

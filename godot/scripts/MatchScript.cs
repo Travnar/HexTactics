@@ -35,6 +35,11 @@ namespace Tactics.Game;
 /// (some figure of the unit faces N) · expectmoved (the figure selected at the last click or turn has moved or turned this
 /// activation) · expectarrows N (that many facing arrows are showing)</item>
 /// <item>expectstatus &lt;text&gt; (the status panel contains it) · restart (Restart match, as the pause menu does)</item>
+/// <item>On the draft screen (--open=draft), the turn draft of one per match: begindraft · draftpick &lt;card id&gt; ·
+/// draftpickany (your first option) · draftpass (Done drafting, confirmed) · untildraftturn (wait for your pick or the end) ·
+/// expectdraftturn you|computer|done · expecttaken &lt;card id&gt; you|computer · expectpicks you|computer N (at least N
+/// picks) · draftsearch &lt;text&gt;|@computer (search the cards; @computer finds one the computer took) · expecttakenany you|computer (some card that side took; the computer's shows "Taken by" on its card) · untilmatch (wait for the match, then
+/// check no card is in two armies)</item>
 /// <item>print · wait N (frames) · screenshot &lt;path&gt; · quit</item>
 /// </list>
 /// Every command and its result is printed; checks print PASS or FAIL, and quit prints the tally.
@@ -82,6 +87,8 @@ public partial class MatchScript : Node
     }
 
     private GameState State => _state();
+    private GameController Game => (GameController)GetParent();
+    private DraftPanel Draft => _hud.Start.Draft;
 
     public override void _Process(double delta)
     {
@@ -279,6 +286,66 @@ public partial class MatchScript : Node
                 Check(_hud.Card.UnitId == want, $"large card shows {rest} (it shows {_hud.Card.UnitId ?? "none"})");
                 break;
             }
+            case "begindraft": Draft.PressTurnButton(confirm: false); break;
+            case "draftpick": Draft.ClickCard(rest); break;
+            case "draftpickany":
+                if (Game.TurnDraft is { } pickable && pickable.Options(Game.LocalSeatIndex) is { Count: > 0 } options) Draft.ClickCard(options[0]);
+                else Check(false, "no card to pick");
+                break;
+            case "draftpass": Draft.PressTurnButton(confirm: true); break;
+            case "untildraftturn":
+                _untilFrames = 60 * 60;
+                _until = () => Game.TurnDraft is not { } d || d.Done || d.Turn == Game.LocalSeatIndex;
+                return;
+            case "expectdraftturn":
+            {
+                var d = Game.TurnDraft;
+                string now = d is null || d.Done ? "done" : d.Turn == Game.LocalSeatIndex ? "you" : "computer";
+                Check(now == rest, $"draft turn is {rest} (it's {now})");
+                break;
+            }
+            case "expecttaken":
+            {
+                var who = parts[2];
+                bool ok = Game.TurnDraft?.Taken.TryGetValue(parts[1], out int by) == true && (by == Game.LocalSeatIndex) == (who == "you");
+                Check(ok, $"{parts[1]} taken by {who}");
+                break;
+            }
+            case "expectpicks":
+            {
+                var d = Game.TurnDraft;
+                int n = d is null ? 0 : d.Seats.Where(x => (x.Seat == Game.LocalSeatIndex) == (parts[1] == "you")).Sum(x => d.PicksOf(x.Seat).Length);
+                Check(n >= int.Parse(parts[2]), $"{parts[1]} picked at least {parts[2]} (picked {n})");
+                break;
+            }
+            case "expecttakenany":
+            {
+                // a card the other side took shows greyed with their name
+                var d = Game.TurnDraft;
+                var taken = d?.Taken.FirstOrDefault(kv => (kv.Value == Game.LocalSeatIndex) == (parts[1] == "you"));
+                Check(taken is { Key: not null } t && Draft.ShowsTakenBy(t.Key) == (parts[1] != "you"),
+                    $"a card taken by {parts[1]} shows as taken on the draft screen");
+                break;
+            }
+            case "draftsearch":
+            {
+                // @computer searches for the first card the computer took
+                string text = rest == "@computer" && Game.TurnDraft is { } d
+                    ? d.Taken.Where(kv => kv.Value != Game.LocalSeatIndex).Select(kv => d.Cards[kv.Key].Name).FirstOrDefault() ?? "" : rest;
+                Draft.SetQuery(new CardQuery { Text = text });
+                break;
+            }
+            case "untilmatch":
+                _untilFrames = 60 * 120;
+                _until = () =>
+                {
+                    if (Game.CurrentScreen != Screen.Match || Game.LastArmies is not { } armies) return false;
+                    var all = armies.Values.SelectMany(a => a.CardIds).ToList();
+                    Check(all.Count > 0 && all.Count == all.Distinct().Count(),
+                        $"match started; no card in two armies ({string.Join(" | ", armies.Values.Select(a => string.Join(",", a.CardIds)))})");
+                    return true;
+                };
+                return;
             case "expectstatus":
                 Check(_hud.StatusText.Contains(rest, StringComparison.OrdinalIgnoreCase), $"status has \"{rest}\" ({_hud.StatusText.ReplaceLineEndings(" ")})");
                 break;

@@ -22,6 +22,22 @@ public partial class DraftPanel : VBoxContainer
     public event Action<IReadOnlyList<string>>? StartRequested;
     /// <summary>Raised with a map id when the player picks a playable map other than the current one.</summary>
     public event Action<string>? MapPicked;
+    /// <summary>Turn mode: Begin draft was pressed (the map is settled and the turn draft can start).</summary>
+    public event Action? BeginDraftPressed;
+    /// <summary>Turn mode: the player picks this card on their turn.</summary>
+    public event Action<string>? TurnPickRequested;
+    /// <summary>Turn mode: Done drafting, confirmed if points were left.</summary>
+    public event Action? TurnPassRequested;
+
+    // Turn mode (one per match): the session shown (null before Begin draft), this player's seat, and how seats are named and coloured.
+    private bool _turnMode;
+    private DraftSession? _session;
+    private int _mySeat;
+    private Func<int, string> _seatName = i => $"Seat {i + 1}";
+    private Func<int, Color> _seatColor = _ => Colors.White;
+    private HBoxContainer _turnStrip = null!;
+    private Label _turnLine = null!;
+    private ConfirmationDialog _passConfirm = null!;
 
     /// <summary>The cost limits the "Up to" chip cycles through; null is no limit.</summary>
     private static readonly int?[] CostSteps = [null, 60, 80, 100, 150];
@@ -119,8 +135,125 @@ public partial class DraftPanel : VBoxContainer
         _mapError.Visible = false;
         AddChild(_mapError);
 
+        _turnStrip = new HBoxContainer { Visible = false };
+        _turnStrip.AddThemeConstantOverride("separation", 10);
+        AddChild(_turnStrip);
+        _turnLine = Ui.Label("", 16);
+        _turnLine.Visible = false;
+        AddChild(_turnLine);
+
         AddChild(CardRow());
         AddChild(ArmyBand());
+
+        _passConfirm = new ConfirmationDialog { Title = "Done drafting", OkButtonText = "Done drafting", CancelButtonText = "Keep picking" };
+        _passConfirm.Confirmed += () => TurnPassRequested?.Invoke();
+        AddChild(_passConfirm);
+    }
+
+    /// <summary>
+    /// Turn mode, for one per match: <paramref name="session"/> null shows the map list and Begin draft (cards can't be
+    /// added yet); otherwise the pick order, whose pick it is, the cards others took (greyed, with their name), and this
+    /// player's picks as their army, which can't be taken back. Adding works only on your pick; Done drafting passes.
+    /// </summary>
+    public void ShowTurnDraft(DraftSession? session, int mySeat, Func<int, string> seatName, Func<int, Color> seatColor)
+    {
+        _turnMode = true;
+        _session = session;
+        _mySeat = mySeat;
+        _seatName = seatName;
+        _seatColor = seatColor;
+        _picked.Clear();
+        if (session is not null) foreach (var id in session.PicksOf(mySeat)) _picked[id] = 1;
+        _maps.Disabled = session is not null;
+        _presets.Visible = false;
+        RefreshTurnStrip();
+        RefreshArmy();
+    }
+
+    /// <summary>Back to drafting on your own (any other draft style).</summary>
+    public void EndTurnDraft()
+    {
+        if (!_turnMode) return;
+        _turnMode = false;
+        _session = null;
+        _picked.Clear();
+        _maps.Disabled = false;
+        _presets.Visible = true;
+        _turnStrip.Visible = _turnLine.Visible = false;
+        RefreshArmy();
+    }
+
+    public bool TurnMode => _turnMode;
+
+    /// <summary>Presses Begin draft or Done drafting as a player would (for match scripts); the pass is confirmed.</summary>
+    public void PressTurnButton(bool confirm)
+    {
+        _start.EmitSignal(BaseButton.SignalName.Pressed);
+        if (confirm && _passConfirm.Visible)
+        {
+            _passConfirm.Hide();
+            TurnPassRequested?.Invoke();
+        }
+    }
+
+    /// <summary>Whether the card <paramref name="id"/> shows another player's "Taken by" tag (for match scripts).</summary>
+    public bool ShowsTakenBy(string id) => _shown.TryGetValue(id, out var view) && view.TakenBy is not null;
+
+    /// <summary>Clicks the card <paramref name="id"/> as a player would (for match scripts).</summary>
+    public void ClickCard(string id)
+    {
+        if (_cards.TryGetValue(id, out var card)) OnCardClicked(card);
+    }
+
+    private void RefreshTurnStrip()
+    {
+        foreach (var child in _turnStrip.GetChildren()) { _turnStrip.RemoveChild(child); child.QueueFree(); }
+        _turnStrip.Visible = _turnLine.Visible = _session is not null;
+        if (_session is not { } s) return;
+        var caption = Ui.Label("Pick order:", 15);
+        caption.AutowrapMode = TextServer.AutowrapMode.Off;
+        _turnStrip.AddChild(caption);
+        foreach (int seat in s.Order)
+        {
+            bool now = s.Turn == seat;
+            string text = _seatName(seat) + (s.HasPassed(seat) ? " (done)" : "");
+            var l = Ui.Label(now ? $"▶ {text}" : text, now ? 17 : 15);
+            l.AutowrapMode = TextServer.AutowrapMode.Off;
+            l.AddThemeColorOverride("font_color", _seatColor(seat));
+            if (!now) l.Modulate = new Color(1, 1, 1, s.HasPassed(seat) ? 0.4f : 0.75f);
+            _turnStrip.AddChild(l);
+        }
+        _turnLine.Text = s.Turn switch
+        {
+            null => "The draft is over.",
+            int t when t == _mySeat => $"Your pick · {s.PointsLeft(_mySeat)} points and {s.ZoneLeft(_mySeat)} start hexes left.",
+            int t => $"{_seatName(t)} is picking…",
+        };
+        _turnLine.AddThemeColorOverride("font_color", s.Turn == _mySeat ? VisualCatalog.MarkerColor : HintColor);
+    }
+
+    /// <summary>Why a card can't be picked in turn mode (null when it can, or it's already yours); not your turn isn't a reason.</summary>
+    private string? TurnWhy(UnitCard card)
+    {
+        if (_session is not { } s) return "Press Begin draft to start picking.";
+        if (s.Taken.TryGetValue(card.Id, out int by)) return by == _mySeat ? null : $"Taken by {_seatName(by)}.";
+        if (s.HasPassed(_mySeat)) return "You're done drafting.";
+        if (!s.Options(_mySeat).Contains(card.Id)) return $"{card.Name} doesn't fit your points or start zone.";
+        return null;
+    }
+
+    private void OnStartPressed()
+    {
+        if (!_turnMode) { StartRequested?.Invoke(Picked()); return; }
+        if (_session is null) { BeginDraftPressed?.Invoke(); return; }
+        if (_session.Turn != _mySeat) return;
+        if (_session.PointsLeft(_mySeat) > 0 && _session.Options(_mySeat).Count > 0)
+        {
+            _passConfirm.DialogText = $"You still have {_session.PointsLeft(_mySeat)} points to spend. Stop drafting? Your army is final.";
+            _passConfirm.PopupCentered();
+            return;
+        }
+        TurnPassRequested?.Invoke();
     }
 
     /// <summary>
@@ -146,7 +279,7 @@ public partial class DraftPanel : VBoxContainer
         _cards = cards;
         _zoneSize = zoneSize;
         foreach (var gone in _picked.Keys.Where(id => !cards.ContainsKey(id)).ToList()) _picked.Remove(gone);
-        if (_picked.Values.All(n => n == 0)) Load(initial);
+        if (_picked.Values.All(n => n == 0) && !_turnMode) Load(initial);
 
         foreach (var child in _presets.GetChildren()) { _presets.RemoveChild(child); child.QueueFree(); }
         foreach (var army in armies.Values)
@@ -419,7 +552,7 @@ public partial class DraftPanel : VBoxContainer
         pad.AddChild(_hand);
         handScroll.AddChild(pad);
         line.AddChild(handScroll);
-        _start = Ui.Button("Start", () => StartRequested?.Invoke(Picked()));
+        _start = Ui.Button("Start", OnStartPressed);
         _start.CustomMinimumSize = new Vector2(160, 52);
         _start.AddThemeFontSizeOverride("font_size", 22);
         _start.SizeFlagsVertical = SizeFlags.ShrinkEnd;
@@ -442,6 +575,15 @@ public partial class DraftPanel : VBoxContainer
 
     private void OnCardClicked(UnitCard card)
     {
+        if (_turnMode)
+        {
+            if (_session?.Turn == _mySeat && !_picked.ContainsKey(card.Id) && TurnWhy(card) is null)
+            {
+                SoundBank.Play(Sfx.Click);
+                TurnPickRequested?.Invoke(card.Id);
+            }
+            return;
+        }
         int n = _picked.GetValueOrDefault(card.Id);
         if (card.Unique && n > 0) _picked[card.Id] = 0;
         else if (WhyNotAdd(card) is null) _picked[card.Id] = n + 1;
@@ -453,6 +595,7 @@ public partial class DraftPanel : VBoxContainer
     /// <summary>Why <paramref name="card"/> can't join the army now (over the budget, or the start zone is full), or null.</summary>
     private string? WhyNotAdd(UnitCard card)
     {
+        if (_turnMode) return TurnWhy(card);
         if (card.Unique && _picked.GetValueOrDefault(card.Id) > 0) return null;
         var ids = Picked().Append(card.Id).ToList();
         return Draft.Validate(_cards, ids, _rules.ArmyPoints, _zoneSize, _rules.DraftStyle);
@@ -506,6 +649,8 @@ public partial class DraftPanel : VBoxContainer
         {
             view.SetPicked(_picked.GetValueOrDefault(id));
             view.SetDimmed(WhyNotAdd(view.Card));
+            int? by = _turnMode && _session is { } s && s.Taken.TryGetValue(id, out int seat) && seat != _mySeat ? seat : null;
+            view.SetTakenBy(by is int b ? _seatName(b) : null, by is int c ? _seatColor(c) : Colors.White);
         }
         foreach (var child in _hand.GetChildren()) { _hand.RemoveChild(child); child.QueueFree(); }
         foreach (var id in Picked())
@@ -517,6 +662,7 @@ public partial class DraftPanel : VBoxContainer
             remove.CustomMinimumSize = new Vector2(26, 26);
             remove.TooltipText = card.Unique ? $"Take {card.Name} out" : $"Take one {card.Name} out";
             remove.Position = new Vector2(ArmyCardWidth - 16, -10);
+            remove.Visible = !_turnMode; // turn-draft picks are final
             holder.AddChild(remove);
             _hand.AddChild(holder);
         }
@@ -526,5 +672,17 @@ public partial class DraftPanel : VBoxContainer
         _reason.Text = reason ?? "";
         _reason.TooltipText = reason ?? "";
         _start.Disabled = reason is not null;
+        if (_turnMode)
+        {
+            _reason.Text = _reason.TooltipText = "";
+            _start.Text = _session is null ? "Begin draft" : "Done drafting";
+            _start.Disabled = _session is { } s && (s.Turn != _mySeat || s.PicksOf(_mySeat).IsEmpty);
+            _start.TooltipText = _session is null ? "Lock the map and start taking turns." : "Stop picking: your army is final.";
+        }
+        else
+        {
+            _start.Text = _lobbyMode ? "Done" : "Start";
+            _start.TooltipText = "";
+        }
     }
 }

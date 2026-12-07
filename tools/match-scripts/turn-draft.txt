@@ -1,0 +1,14 @@
+# The turn draft against the computer under one per match.
+# Run: -- --open=draft --draft-style=one-per-match --match-script=../tools/match-scripts/turn-draft.txt
+begindraft
+untildraftturn
+expectdraftturn you
+draftpickany
+untildraftturn
+draftpickany
+untildraftturn
+expectpicks computer 2
+expecttakenany computer
+draftpass
+untilmatch
+quit

@@ -80,6 +80,8 @@ public partial class CardView : Control
     private Label _woundText = null!;
     private VBoxContainer _markers = null!;
     private Label _picked = null!;
+    private PanelContainer? _takenTag;
+    private Label? _takenLabel;
     private ColorRect _dim = null!;
     private Control _fallen = null!;
     private TextureRect _art = null!;
@@ -153,6 +155,30 @@ public partial class CardView : Control
         RefreshFrame();
     }
 
+    /// <summary>In a turn draft, the card is in another player's army: a tag with their name in their colour; null removes it.</summary>
+    public void SetTakenBy(string? name, Color color)
+    {
+        if (name is null)
+        {
+            if (_takenTag is not null) _takenTag.Visible = false;
+            return;
+        }
+        if (_takenTag is null)
+        {
+            _takenLabel = Text("", Mathf.Max(11, _w * 0.05f), UiTheme.DisplayBold, color);
+            _takenTag = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+            _takenTag.AddChild(_takenLabel);
+            _takenTag.SetAnchorsPreset(LayoutPreset.CenterTop);
+            _takenTag.GrowHorizontal = GrowDirection.Both;
+            _takenTag.Position = new Vector2(0, -12);
+            _overlay.AddChild(_takenTag); // added after the dim, so it stays bright over it
+        }
+        _takenTag.AddThemeStyleboxOverride("panel", Round(new Color("1a1209"), color, 9, 8, 1));
+        _takenLabel!.AddThemeColorOverride("font_color", color);
+        _takenLabel.Text = $"Taken by {name}";
+        _takenTag.Visible = true;
+    }
+
     /// <summary>Darkens the card, with the reason as its tooltip; null lifts it.</summary>
     public void SetDimmed(string? reason)
     {
@@ -172,6 +198,8 @@ public partial class CardView : Control
     public void SetFallen(bool on) => _fallen.Visible = on;
 
     public bool Picked => _picked.Visible;
+    /// <summary>The name on the "Taken by" tag, or null when there is none.</summary>
+    public string? TakenBy => _takenTag is { Visible: true } ? _takenLabel!.Text["Taken by ".Length..] : null;
     public bool Dimmed => _dim.Visible;
     public bool Active => _active;
     public bool Fallen => _fallen.Visible;

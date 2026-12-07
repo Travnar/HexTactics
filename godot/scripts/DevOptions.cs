@@ -8,7 +8,7 @@ namespace Tactics.Game;
 /// <summary>
 /// Dev options, given after "--" on the command line: --autoplay (AI drafts and plays every seat),
 /// --start=ironbound|unfettered (skip the draft screen with that preset army; the computer still drafts; or a comma list of
-/// card ids to play instead), --match-script=<file> (with --start: play the human's side from the commands in that file;
+/// card ids to play instead), --match-script=<file> (with --start, or from the draft screen with --open=draft: play the human's side from the commands in that file;
 /// see <see cref="MatchScript"/>), --speed=N,
 /// --screenshot=path.png --frames=N (save a screenshot after N frames and quit; with --frames=0, F12 saves one),
 /// --screenshot-screen=title|draft|match|paused|result (count the screenshot frames only once that screen is up),

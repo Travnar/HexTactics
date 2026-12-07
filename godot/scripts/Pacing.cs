@@ -24,6 +24,8 @@ public static class Pacing
     public static float Banner => Scaled(1.2f);
     /// <summary>Shortest time a computer action takes, so you can follow it.</summary>
     public static float AiMinThink => Scaled(0.6f);
+    /// <summary>The computer's pause before each pick in a turn draft, so you can see what it took.</summary>
+    public static float DraftPick => Scaled(0.8f);
     /// <summary>Time a figure takes to be dragged down a level.</summary>
     public static float Pull => Scaled(0.3f);
     /// <summary>Pause after a figure flashes for a wound.</summary>
