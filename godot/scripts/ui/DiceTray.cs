@@ -103,7 +103,6 @@ public partial class DiceTray : Control
             string verdict = success ? $"[color=#{Ui.Hex(VisualCatalog.OmenColor)}][b]{roll}: it holds[/b][/color]" : $"[b]{roll}: it fails[/b]";
             Finish(gen, verdict);
         });
-        SoundBank.Play(Sfx.Dice);
     }
 
     private int Begin(string title, Action done)
@@ -166,7 +165,6 @@ public partial class DiceTray : Control
                 if (gen == _generation && --left == 0) then();
             });
         }
-        SoundBank.Play(Sfx.Dice);
     }
 
     private static void Grey(List<Die3D> dice, IReadOnlyList<DieFace> faces, bool attack)

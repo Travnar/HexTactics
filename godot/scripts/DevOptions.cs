@@ -25,7 +25,7 @@ namespace Tactics.Game;
 /// free-for-all on the map's start zones 1 to N, 2 to Constants.MaxPlayers), --map=<id> (the map to play and to show picked on the
 /// draft screen: a built-in id from data/maps or a saved map id from user://maps, file name without ".json"; default
 /// ridge, for every match: autoplay, --start and screenshots; an unknown or broken map falls back to ridge), --pick-map=<id> (with --open=draft: pick that map from the draft screen's list, as
-/// a player would), --dump-sfx=<dir> (write every sound effect to
+/// a player would), --dump-sfx=<dir> (write every synthesized sound effect to
 /// that directory as a .wav file and quit), --host[=port] (host an online game on that port, default 24680, with the map from
 /// --map), --join=address[:port] (join one), --net-name=<name> (the player's name online), --net-password=<p> (the room
 /// password to host or join with), --net-seats=N (host: N seats,

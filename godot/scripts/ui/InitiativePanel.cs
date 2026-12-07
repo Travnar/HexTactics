@@ -128,7 +128,6 @@ public partial class InitiativePanel : Control
                 _begin.GrabFocus();
             });
         }
-        SoundBank.Play(Sfx.Dice);
     }
 
     // Where die i of the row lands, spread evenly across the table, and where it waits in the hand before that.
