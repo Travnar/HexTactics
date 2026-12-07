@@ -19,14 +19,15 @@ public sealed class ClientSession : IMatchLink
     private bool _resyncing, _caughtUp, _ended;
     private const string OutOfStep = "Out of step with the host";
 
-    public ClientSession(ITransport t, string name, string gameVersion, string dataHash, IReadOnlyDictionary<string, UnitCard> cards)
+    /// <param name="password">The room password to join with; empty for a room that has none.</param>
+    public ClientSession(ITransport t, string name, string gameVersion, string dataHash, IReadOnlyDictionary<string, UnitCard> cards, string password = "")
     {
         _t = t;
         _name = name;
         _gameVersion = gameVersion;
         _dataHash = dataHash;
         _cards = cards;
-        _t.PeerConnected += p => { if (p == Protocol.HostPeer) Send(new Hello(Protocol.Version, _gameVersion, _dataHash, _name)); };
+        _t.PeerConnected += p => { if (p == Protocol.HostPeer) Send(new Hello(Protocol.Version, _gameVersion, _dataHash, _name, password)); };
         _t.Received += (_, data) => OnReceived(data);
         _t.Closed += () => End("The host left the match");
     }

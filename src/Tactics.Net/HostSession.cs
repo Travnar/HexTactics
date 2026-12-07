@@ -18,10 +18,14 @@ public sealed class HostSession : IMatchLink
     private StartInfo? _start;
     private GameState? _state;
     private int[] _lobbySeatOf = [];
+    private readonly string _password;
 
-    public HostSession(ITransport t, string gameVersion, string dataHash, IReadOnlyDictionary<string, UnitCard> cards, Lobby lobby)
+    /// <param name="password">The room password every player must join (or rejoin) with; empty lets anyone in. It stays
+    /// here, never in the <see cref="Lobby"/> players are sent.</param>
+    public HostSession(ITransport t, string gameVersion, string dataHash, IReadOnlyDictionary<string, UnitCard> cards, Lobby lobby, string password = "")
     {
         _t = t;
+        _password = password;
         _gameVersion = gameVersion;
         _dataHash = dataHash;
         _cards = cards;
@@ -178,6 +182,11 @@ public sealed class HostSession : IMatchLink
             Refuse(peer, "The host has a different version of the game");
             return;
         }
+        if (h.Password != _password)
+        {
+            Refuse(peer, WrongPassword);
+            return;
+        }
         if (InMatch)
         {
             var seat = Lobby.Seats.FirstOrDefault(s => s.Away && string.Equals(s.Name, h.Name.Trim(), StringComparison.OrdinalIgnoreCase));
@@ -194,6 +203,23 @@ public sealed class HostSession : IMatchLink
         if (error is not null) { Refuse(peer, error); return; }
         Lobby = next;
         SendLobby();
+    }
+
+    public const string WrongPassword = "Wrong room password.";
+    public const string Kicked = "The host removed you from the lobby.";
+
+    /// <summary>
+    /// The host removes another player from the lobby: they are told why and disconnected, and their seat opens again
+    /// (cancelling a turn draft, as leaving does). Null, or why not: only in the lobby, and only another player's seat.
+    /// </summary>
+    public string? Kick(int seat)
+    {
+        if (InMatch) return "Players can only be removed in the lobby.";
+        if (seat <= 0 || seat >= Lobby.Seats.Length || Lobby.Seats[seat] is not { Kind: SeatKind.Human, Peer: int peer })
+            return "There's no other player in that seat.";
+        Refuse(peer, Kicked);
+        OnDisconnected(peer);
+        return null;
     }
 
     private void Refuse(int peer, string reason)

@@ -4,7 +4,7 @@ namespace Tactics.Net;
 public static class Protocol
 {
     /// <summary>Raised whenever the messages change in a way an older game can't read.</summary>
-    public const int Version = 2;
+    public const int Version = 3;
 
     /// <summary>The host's peer id, as Godot's networking numbers it.</summary>
     public const int HostPeer = 1;

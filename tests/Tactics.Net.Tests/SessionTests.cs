@@ -36,10 +36,10 @@ public class SessionTests
             link.Resynced += _ => Waiting[link] = false;
         }
 
-        public ClientSession Join(string name, string version = Version, string? data = null, IReadOnlyDictionary<string, UnitCard>? cards = null)
+        public ClientSession Join(string name, string version = Version, string? data = null, IReadOnlyDictionary<string, UnitCard>? cards = null, string password = "")
         {
             var t = Net.Join();
-            var s = new ClientSession(t, name, version, data ?? Data, cards ?? TestData.Cards);
+            var s = new ClientSession(t, name, version, data ?? Data, cards ?? TestData.Cards, password);
             Clients.Add((t, s));
             Listen(s);
             Pump();
@@ -56,16 +56,16 @@ public class SessionTests
     }
 
     /// <summary>A host on Chainridge with <paramref name="clients"/> joined, armies set and everyone ready.</summary>
-    private static Table Ready(int clients = 2, int computers = 1, string? boardJson = null, MatchRules? rules = null)
+    private static Table Ready(int clients = 2, int computers = 1, string? boardJson = null, MatchRules? rules = null, string password = "")
     {
         var tb = new Table();
         tb.HostT = tb.Net.Host();
         var lobby = Lobby.Create("Host", "ridge", "Chainridge", boardJson ?? LobbyTests.RidgeJson);
-        tb.Host = new HostSession(tb.HostT, Version, Data, TestData.Cards, lobby);
+        tb.Host = new HostSession(tb.HostT, Version, Data, TestData.Cards, lobby, password);
         tb.Listen(tb.Host);
         if (rules is not null) Assert.Null(tb.Host.Edit(l => l.SetRules(rules)));
         for (int i = 2; i < 1 + clients + computers; i++) Assert.Null(tb.Host.Edit(l => l.SetKind(i, SeatKind.Open)));
-        for (int i = 0; i < clients; i++) tb.Join($"Guest{i + 1}");
+        for (int i = 0; i < clients; i++) tb.Join($"Guest{i + 1}", password: password);
         for (int i = 1 + clients; i < 1 + clients + computers; i++)
         {
             int seat = i;
@@ -84,9 +84,9 @@ public class SessionTests
         return tb;
     }
 
-    private static Table Started(int clients = 2, int computers = 1, string? boardJson = null, MatchRules? rules = null)
+    private static Table Started(int clients = 2, int computers = 1, string? boardJson = null, MatchRules? rules = null, string password = "")
     {
-        var tb = Ready(clients, computers, boardJson, rules);
+        var tb = Ready(clients, computers, boardJson, rules, password);
         Assert.Null(tb.Host.StartMatch(7));
         tb.Pump();
         return tb;
@@ -554,5 +554,118 @@ public class SessionTests
         Assert.Contains(tb.Notices[tb.Host], n => n.Contains("Guest1 left, so the draft was cancelled."));
         Assert.Contains(tb.Notices[tb.Clients[1].S], n => n.Contains("draft was cancelled"));
         Assert.All(tb.Host.Lobby.Seats, s => Assert.Empty(s.Army));
+    }
+
+    // ---------- room password ----------
+
+    /// <summary>A host with a room password and an open seat, before anyone joins.</summary>
+    private static Table Locked(string password = "wolfsbane")
+    {
+        var tb = new Table();
+        tb.HostT = tb.Net.Host();
+        tb.Host = new HostSession(tb.HostT, Version, Data, TestData.Cards,
+            Lobby.Create("Host", "ridge", "Chainridge", LobbyTests.RidgeJson), password);
+        tb.Listen(tb.Host);
+        return tb;
+    }
+
+    [Fact]
+    public void Password_Wrong_IsRefused()
+    {
+        var tb = Locked();
+        var c = tb.Join("Stranger", password: "guess");
+        Assert.Equal(["Wrong room password."], tb.Endings[c]);
+        Assert.DoesNotContain(tb.Host.Lobby.Seats, s => s.Name == "Stranger");
+    }
+
+    [Fact]
+    public void Password_Missing_IsRefused()
+    {
+        var tb = Locked();
+        var c = tb.Join("Stranger");
+        Assert.Equal(["Wrong room password."], tb.Endings[c]);
+    }
+
+    [Fact]
+    public void Password_Right_Joins()
+    {
+        var tb = Locked();
+        var c = tb.Join("Friend", password: "wolfsbane");
+        Assert.Empty(tb.Endings[c]);
+        Assert.Contains(tb.Host.Lobby.Seats, s => s.Kind == SeatKind.Human && s.Name == "Friend");
+    }
+
+    [Fact]
+    public void Password_IsCheckedOnlyAfterTheVersion()
+    {
+        var tb = Locked();
+        var c = tb.Join("Old", version: "other", password: "wolfsbane");
+        Assert.Equal(["The host has a different version of the game"], tb.Endings[c]);
+    }
+
+    [Fact]
+    public void Password_NotSentToPlayers()
+    {
+        var tb = Locked();
+        var c = tb.Join("Friend", password: "wolfsbane");
+        Assert.DoesNotContain("wolfsbane", System.Text.Encoding.UTF8.GetString(Wire.Encode(new LobbyChanged(c.Lobby!, 1))));
+    }
+
+    [Fact]
+    public void Password_RejoinMidMatch_NeedsIt()
+    {
+        var tb = Started(password: "wolfsbane");
+        tb.Clients[0].T.Close();
+        tb.Clients.RemoveAt(0);
+        tb.Pump();
+        var impostor = tb.Join("Guest1", password: "guess");
+        Assert.Equal(["Wrong room password."], tb.Endings[impostor]);
+        Assert.True(tb.Host.Lobby.Seats[1].Away);
+        var back = tb.Join("Guest1", password: "wolfsbane");
+        tb.Pump();
+        Assert.Equal(new PlayerId(1), back.LocalSeat);
+    }
+
+    // ---------- kick ----------
+
+    [Fact]
+    public void Kick_OpensTheSeatAndEndsTheirConnection()
+    {
+        var tb = Ready(clients: 2, computers: 0);
+        int seat = tb.Host.Lobby.Seats.First(s => s.Name == "Guest1").Index;
+        Assert.Null(tb.Host.Kick(seat));
+        tb.Pump();
+        Assert.Equal(["The host removed you from the lobby."], tb.Endings[tb.Clients[0].S]);
+        Assert.Equal(SeatKind.Open, tb.Host.Lobby.Seats[seat].Kind);
+        Assert.DoesNotContain(tb.Clients[1].S.Lobby!.Lobby.Seats, s => s.Name == "Guest1");
+        Assert.Empty(tb.Endings[tb.Clients[1].S]);
+    }
+
+    [Fact]
+    public void Kick_OnlyAnotherPlayersSeat()
+    {
+        var tb = Ready(clients: 1, computers: 1);
+        Assert.NotNull(tb.Host.Kick(0));
+        Assert.NotNull(tb.Host.Kick(2));
+        Assert.NotNull(tb.Host.Kick(99));
+    }
+
+    [Fact]
+    public void Kick_DuringMatch_IsRefused()
+    {
+        var tb = Started();
+        Assert.NotNull(tb.Host.Kick(1));
+        tb.Pump();
+        Assert.Empty(tb.Endings[tb.Clients[0].S]);
+    }
+
+    [Fact]
+    public void Kick_DuringTurnDraft_CancelsIt()
+    {
+        var tb = TurnDrafting(clients: 2);
+        Assert.Null(tb.Host.Kick(1));
+        tb.Pump();
+        Assert.Null(tb.Host.Lobby.TurnDraft);
+        Assert.Contains(tb.Notices[tb.Clients[1].S], n => n.Contains("draft was cancelled"));
     }
 }

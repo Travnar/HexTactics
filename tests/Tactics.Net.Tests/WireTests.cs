@@ -43,6 +43,18 @@ public class WireTests
     private static T RoundTrip<T>(T m) where T : Message => Assert.IsType<T>(Wire.Decode(Wire.Encode(m)));
 
     [Fact]
+    public void Hello_CarriesThePassword() =>
+        Assert.Equal("wolfsbane", RoundTrip(new Hello(Protocol.Version, "1.0", "abc", "Mara", "wolfsbane")).Password);
+
+    [Fact]
+    public void Hello_FromAnOlderGame_ReadsWithNoPassword()
+    {
+        // An older game sends no password; it must still decode, so the host can tell it the versions differ.
+        var old = System.Text.Encoding.UTF8.GetBytes("{\"type\":\"Hello\",\"protocol\":2,\"gameVersion\":\"0.9\",\"dataHash\":\"x\",\"name\":\"Mara\"}");
+        Assert.Equal("", Assert.IsType<Hello>(Wire.Decode(old)).Password);
+    }
+
+    [Fact]
     public void EveryCommandType_HasACodec()
     {
         var types = typeof(Command).Assembly.GetTypes().Where(t => t.IsSubclassOf(typeof(Command)) && !t.IsAbstract).ToList();

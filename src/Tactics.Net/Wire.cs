@@ -38,6 +38,7 @@ public static class Wire
                 o["gameVersion"] = h.GameVersion;
                 o["dataHash"] = h.DataHash;
                 o["name"] = h.Name;
+                o["password"] = h.Password;
                 break;
             case Refused r: o["reason"] = r.Reason; break;
             case Rejected r: o["reason"] = r.Reason; break;
@@ -76,7 +77,8 @@ public static class Wire
 
     private static Message Read(JsonObject o, IReadOnlyDictionary<string, UnitCard>? cards) => (string?)o["type"] switch
     {
-        nameof(Hello) => new Hello((int)o["protocol"]!, (string)o["gameVersion"]!, (string)o["dataHash"]!, (string)o["name"]!),
+        nameof(Hello) => new Hello((int)o["protocol"]!, (string)o["gameVersion"]!, (string)o["dataHash"]!, (string)o["name"]!,
+            (string?)o["password"] ?? ""), // an older game sends none, and is then refused for its version
         nameof(Refused) => new Refused((string)o["reason"]!),
         nameof(Rejected) => new Rejected((string)o["reason"]!),
         nameof(Notice) => new Notice((string)o["text"]!),

@@ -9,8 +9,11 @@ namespace Tactics.Net;
 /// </summary>
 public abstract record Message;
 
-/// <summary>A client's first message. The host refuses a different protocol, game version or card data.</summary>
-public sealed record Hello(int ProtocolVersion, string GameVersion, string DataHash, string Name) : Message;
+/// <summary>
+/// A client's first message. The host refuses a different protocol, game version or card data, and then a
+/// <see cref="Password"/> that isn't its room password (empty when the room has none).
+/// </summary>
+public sealed record Hello(int ProtocolVersion, string GameVersion, string DataHash, string Name, string Password = "") : Message;
 
 /// <summary>The host turned a client away, and why; the connection closes after it.</summary>
 public sealed record Refused(string Reason) : Message;
