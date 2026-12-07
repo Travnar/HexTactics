@@ -452,7 +452,8 @@ public partial class GameController : Node
 
     /// <summary>
     /// The human's figures shown behind the title and draft screens: their army, or, if it doesn't fit this map's
-    /// start zone, its longest legal first part (the draft screen itself shows why the full army can't start).
+    /// start zone or the settings, its longest legal first part (the draft screen itself shows why the full army can't
+    /// start), or an army drafted to fit when no part of it does.
     /// </summary>
     private IReadOnlyList<string> PreviewArmy(IReadOnlyDictionary<string, UnitCard> cards, IReadOnlyList<string> ids, int zoneSize)
     {
@@ -461,7 +462,9 @@ public partial class GameController : Node
             var part = ids.Take(n).ToList();
             if (Draft.Validate(cards, part, _rules.ArmyPoints, zoneSize, _rules.DraftStyle) is null) return part;
         }
-        return ids;
+        // Not even its first card fits these settings (a lower budget, say): preview an army drafted to fit, so a map
+        // change or test play isn't refused over a preview.
+        return ArmyDrafter.Choose(cards, _rules.ArmyPoints, zoneSize, (ulong)Random.Shared.NextInt64(), _rules.DraftStyle);
     }
 
     /// <summary>Restart match and Rematch: the same armies with a new seed.</summary>
