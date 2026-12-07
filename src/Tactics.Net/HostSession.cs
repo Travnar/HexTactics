@@ -62,12 +62,12 @@ public sealed class HostSession : IMatchLink
 
     public string? StartMatch(ulong seed)
     {
-        if (Lobby.WhyNotStart() is { } why) return why;
+        if (Lobby.WhyNotStart(_cards) is { } why) return why;
         var seats = Lobby.Seats.Where(s => s.Occupied).ToList();
         _lobbySeatOf = seats.Select(s => s.Index).ToArray();
         var infos = seats.Select((s, p) => new SeatInfo(p, s.Team, p, s.Name ?? "", s.Kind == SeatKind.Computer || s.Away)).ToList();
         var armies = seats.Select((s, p) => new Army($"seat-{p}", s.Name ?? "", s.Army.ToList())).ToDictionary(a => a.Id);
-        _start = new StartInfo(seed, Lobby.BoardJson, infos, armies);
+        _start = new StartInfo(seed, Lobby.BoardJson, infos, armies) { Rules = Lobby.Rules };
         _state = Replay(_start, [], _cards);
         _log.Clear();
         _rejoining.Clear();
@@ -111,7 +111,7 @@ public sealed class HostSession : IMatchLink
     public static GameState Replay(StartInfo start, IEnumerable<Command> log, IReadOnlyDictionary<string, UnitCard> cards)
     {
         var slots = start.Seats.Select(s => new PlayerSlot(new PlayerId(s.Seat), new TeamId(s.Team), $"seat-{s.Seat}", s.StartZone)).ToList();
-        var state = GameSetup.Create(BoardLoader.FromJson(start.BoardJson), cards, start.Armies, slots, start.Seed);
+        var state = GameSetup.Create(BoardLoader.FromJson(start.BoardJson), cards, start.Armies, slots, start.Seed, start.Rules);
         foreach (var c in log)
         {
             var r = GameRules.Apply(state, c);
@@ -142,7 +142,7 @@ public sealed class HostSession : IMatchLink
             case Leave: OnDisconnected(peer); break;
             case TakeSeat ts when !InMatch: LobbyChange(peer, Lobby.TakeSeat(peer, ts.Seat)); break;
             case SetArmy a when !InMatch && Lobby.SeatOf(peer) is int seat: LobbyChange(peer, Lobby.SetArmy(seat, a.CardIds, _cards)); break;
-            case SetReady r when !InMatch && Lobby.SeatOf(peer) is int seat: LobbyChange(peer, Lobby.SetReady(seat, r.Ready)); break;
+            case SetReady r when !InMatch && Lobby.SeatOf(peer) is int seat: LobbyChange(peer, Lobby.SetReady(seat, r.Ready, _cards)); break;
         }
     }
 

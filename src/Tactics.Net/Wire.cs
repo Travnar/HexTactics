@@ -100,6 +100,7 @@ public static class Wire
         ["board"] = l.BoardJson,
         ["zones"] = new JsonArray(l.ZoneSizes.Select(z => (JsonNode)z).ToArray()),
         ["armiesShown"] = l.ArmiesShown,
+        ["rules"] = WriteRules(l.Rules),
         ["seats"] = new JsonArray(l.Seats.Select(s => (JsonNode)new JsonObject
         {
             ["index"] = s.Index, ["kind"] = s.Kind.ToString(), ["name"] = s.Name, ["peer"] = s.Peer, ["team"] = s.Team,
@@ -112,12 +113,27 @@ public static class Wire
         o["zones"]!.AsArray().Select(z => (int)z!).ToImmutableArray(),
         (bool)o["armiesShown"]!,
         o["seats"]!.AsArray().Select(x => new Seat((int)x!["index"]!, Enum.Parse<SeatKind>((string)x["kind"]!), (string?)x["name"],
-            (int?)x["peer"], (int)x["team"]!, ReadStrings(x["army"]).ToImmutableArray(), (bool)x["ready"]!, (bool)x["away"]!)).ToImmutableArray());
+            (int?)x["peer"], (int)x["team"]!, ReadStrings(x["army"]).ToImmutableArray(), (bool)x["ready"]!, (bool)x["away"]!)).ToImmutableArray())
+    { Rules = ReadRules(o["rules"]!.AsObject()) };
+
+    private static JsonObject WriteRules(MatchRules r) => new()
+    {
+        ["rounds"] = r.Rounds, ["points"] = r.ArmyPoints, ["draftStyle"] = r.DraftStyle.ToString(),
+    };
+
+    /// <summary>Rules from the wire, refused (as a bad packet) if out of range.</summary>
+    private static MatchRules ReadRules(JsonObject o)
+    {
+        var r = new MatchRules((int)o["rounds"]!, (int)o["points"]!, Enum.Parse<DraftStyle>((string)o["draftStyle"]!));
+        string? bad = Enum.IsDefined(r.DraftStyle) ? r.Validate() : "unknown draft style";
+        return bad is null ? r : throw new FormatException($"Bad match rules: {bad}");
+    }
 
     private static JsonObject WriteStart(StartInfo s) => new()
     {
         ["seed"] = s.Seed.ToString(),
         ["board"] = s.BoardJson,
+        ["rules"] = WriteRules(s.Rules),
         ["seats"] = new JsonArray(s.Seats.Select(x => (JsonNode)new JsonObject
         {
             ["seat"] = x.Seat, ["team"] = x.Team, ["zone"] = x.StartZone, ["name"] = x.Name, ["computer"] = x.Computer,
@@ -133,5 +149,6 @@ public static class Wire
         (string)o["board"]!,
         o["seats"]!.AsArray().Select(x => new SeatInfo((int)x!["seat"]!, (int)x["team"]!, (int)x["zone"]!, (string)x["name"]!, (bool)x["computer"]!)).ToList(),
         o["armies"]!.AsArray().Select(a => new Army((string)a!["id"]!, (string)a["name"]!, a["cards"]!.AsArray().Select(c => (string)c!).ToList()))
-            .ToDictionary(a => a.Id));
+            .ToDictionary(a => a.Id))
+    { Rules = ReadRules(o["rules"]!.AsObject()) };
 }

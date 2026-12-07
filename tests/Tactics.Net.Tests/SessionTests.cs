@@ -56,13 +56,14 @@ public class SessionTests
     }
 
     /// <summary>A host on Chainridge with <paramref name="clients"/> joined, armies set and everyone ready.</summary>
-    private static Table Ready(int clients = 2, int computers = 1, string? boardJson = null)
+    private static Table Ready(int clients = 2, int computers = 1, string? boardJson = null, MatchRules? rules = null)
     {
         var tb = new Table();
         tb.HostT = tb.Net.Host();
         var lobby = Lobby.Create("Host", "ridge", "Chainridge", boardJson ?? LobbyTests.RidgeJson);
         tb.Host = new HostSession(tb.HostT, Version, Data, TestData.Cards, lobby);
         tb.Listen(tb.Host);
+        if (rules is not null) Assert.Null(tb.Host.Edit(l => l.SetRules(rules)));
         for (int i = 2; i < 1 + clients + computers; i++) Assert.Null(tb.Host.Edit(l => l.SetKind(i, SeatKind.Open)));
         for (int i = 0; i < clients; i++) tb.Join($"Guest{i + 1}");
         for (int i = 1 + clients; i < 1 + clients + computers; i++)
@@ -72,7 +73,7 @@ public class SessionTests
             Assert.Null(tb.Host.Edit(l => l.SetArmy(seat, ArmyB, TestData.Cards)));
         }
         Assert.Null(tb.Host.Edit(l => l.SetArmy(0, ArmyA, TestData.Cards)));
-        Assert.Null(tb.Host.Edit(l => l.SetReady(0, true)));
+        Assert.Null(tb.Host.Edit(l => l.SetReady(0, true, TestData.Cards)));
         foreach (var (_, c) in tb.Clients)
         {
             c.SetArmy(ArmyB);
@@ -83,9 +84,9 @@ public class SessionTests
         return tb;
     }
 
-    private static Table Started(int clients = 2, int computers = 1, string? boardJson = null)
+    private static Table Started(int clients = 2, int computers = 1, string? boardJson = null, MatchRules? rules = null)
     {
-        var tb = Ready(clients, computers, boardJson);
+        var tb = Ready(clients, computers, boardJson, rules);
         Assert.Null(tb.Host.StartMatch(7));
         tb.Pump();
         return tb;
@@ -264,7 +265,7 @@ public class SessionTests
         odd.SetArmy(ArmyB);
         tb.Pump();
         odd.SetReady(true);
-        Assert.Null(tb.Host.Edit(l => l.SetReady(0, true)));
+        Assert.Null(tb.Host.Edit(l => l.SetReady(0, true, TestData.Cards)));
         tb.Pump();
         Assert.Null(tb.Host.StartMatch(7));
         tb.Pump();
@@ -299,7 +300,7 @@ public class SessionTests
         odd.SetArmy(ArmyB);
         tb.Pump();
         odd.SetReady(true);
-        Assert.Null(tb.Host.Edit(l => l.SetReady(0, true)));
+        Assert.Null(tb.Host.Edit(l => l.SetReady(0, true, TestData.Cards)));
         tb.Pump();
         Assert.Null(tb.Host.StartMatch(7));
         tb.Pump();
@@ -444,5 +445,25 @@ public class SessionTests
         Assert.Equal(2, returned);
         Assert.False(tb.Host.InMatch);
         Assert.All(tb.Clients, c => Assert.NotNull(c.S.Lobby));
+    }
+
+    [Fact]
+    public void ClientGame_EndsOnTheHostsRound()
+    {
+        var tb = Started(rules: new MatchRules(6, 300, DraftStyle.Copies));
+        Assert.All(tb.Links, l => Assert.Equal(6, l.State.Rules.Rounds));
+        Play(tb, () => tb.Links.All(l => l.State.Phase == Phase.GameOver));
+        Assert.All(tb.Links, l => Assert.True(l.State.Round <= 7));
+        Assert.Single(tb.Links.Select(l => l.State.Round).Distinct());
+        AllAgree(tb);
+    }
+
+    [Fact]
+    public void Rematch_KeepsRules()
+    {
+        var tb = Started(rules: new MatchRules(8, 300, DraftStyle.OnePerArmy));
+        Assert.Null(tb.Host.Rematch(99));
+        tb.Pump();
+        Assert.All(tb.Links, l => Assert.Equal(new MatchRules(8, 300, DraftStyle.OnePerArmy), l.State.Rules));
     }
 }

@@ -109,15 +109,15 @@ public class LobbyTests
     [Fact]
     public void Ready_NeedsAnArmy()
     {
-        Fails(New().SetReady(0, true), "Draft an army first.");
-        var l = Ok(Ok(New().SetArmy(0, Small, TestData.Cards)).SetReady(0, true));
+        Fails(New().SetReady(0, true, TestData.Cards), "Draft an army first.");
+        var l = Ok(Ok(New().SetArmy(0, Small, TestData.Cards)).SetReady(0, true, TestData.Cards));
         Assert.True(l.Seats[0].Ready);
     }
 
     [Fact]
     public void MapChange_ArmiesSetting_AndSeatKinds_ClearReady()
     {
-        var ready = Ok(Ok(New().SetArmy(0, Small, TestData.Cards)).SetReady(0, true));
+        var ready = Ok(Ok(New().SetArmy(0, Small, TestData.Cards)).SetReady(0, true, TestData.Cards));
         Assert.False(Ok(ready.SetMap("ridge2", "Ridge two", RidgeJson)).Seats[0].Ready);
         Assert.False(Ok(ready.SetArmiesShown(true)).Seats[0].Ready);
         Assert.False(Ok(ready.SetKind(2, SeatKind.Computer)).Seats[0].Ready);
@@ -136,9 +136,9 @@ public class LobbyTests
         Assert.Equal("At least two teams are needed.", l.WhyNotStart());
         l = Ok(l.SetTeam(1, 1));
         Assert.Equal("Travis isn't ready.", l.WhyNotStart());
-        l = Ok(Ok(l.SetArmy(0, Small, cards)).SetReady(0, true));
+        l = Ok(Ok(l.SetArmy(0, Small, cards)).SetReady(0, true, cards));
         Assert.Equal("Mara isn't ready.", l.WhyNotStart());
-        l = Ok(Ok(l.SetArmy(1, Small, cards)).SetReady(1, true));
+        l = Ok(Ok(l.SetArmy(1, Small, cards)).SetReady(1, true, cards));
         Assert.Null(l.WhyNotStart());
     }
 
@@ -189,5 +189,86 @@ public class LobbyTests
         Assert.Equal(3, Assert.IsType<TakeSeat>(Wire.Decode(Wire.Encode(new TakeSeat(3)))).Seat);
         Assert.Equal(Small, Assert.IsType<SetArmy>(Wire.Decode(Wire.Encode(new SetArmy(Small)))).CardIds);
         Assert.True(Assert.IsType<SetReady>(Wire.Decode(Wire.Encode(new SetReady(true)))).Ready);
+    }
+
+    private static readonly string[] Big = ["warden_halveth", "chainspeaker_orra", "gaol_sentinels"]; // 220 points
+
+    [Fact]
+    public void SetRules_ClearsReady()
+    {
+        var l = Ok(Ok(New().SetArmy(0, Small, TestData.Cards)).SetReady(0, true, TestData.Cards));
+        l = Ok(l.SetRules(new MatchRules(8, 300, DraftStyle.Copies)));
+        Assert.False(l.Seats[0].Ready);
+        Assert.Equal(8, l.Rules.Rounds);
+    }
+
+    [Fact]
+    public void SetRules_RefusesBadValues()
+    {
+        var bad = new MatchRules(3, 300, DraftStyle.Copies);
+        Fails(New().SetRules(bad), bad.Validate()!);
+        Fails(New().SetRules(new MatchRules(12, 175, DraftStyle.Copies)), new MatchRules(12, 175, DraftStyle.Copies).Validate()!);
+    }
+
+    [Fact]
+    public void SetRules_ToOnePerMatch_ClearsArmies()
+    {
+        var l = Ok(Ok(New().Join("Mara", 5)).SetArmy(0, Small, TestData.Cards));
+        l = Ok(l.SetRules(new MatchRules(12, 300, DraftStyle.OnePerArmy)));
+        Assert.Equal(Small, l.Seats[0].Army.ToArray()); // other styles keep armies
+        l = Ok(l.SetRules(new MatchRules(12, 300, DraftStyle.OnePerMatch)));
+        Assert.All(l.Seats, s => Assert.Empty(s.Army));
+    }
+
+    [Fact]
+    public void SetRules_LowerBudget_KeepsArmyButRefusesReady()
+    {
+        var l = Ok(New().SetArmy(0, Big, TestData.Cards));
+        l = Ok(l.SetRules(new MatchRules(12, 150, DraftStyle.Copies)));
+        Assert.Equal(Big, l.Seats[0].Army.ToArray());
+        var (_, error) = l.SetReady(0, true, TestData.Cards);
+        Assert.Contains("budget", error);
+    }
+
+    [Fact]
+    public void SetArmy_UsesTheLobbysBudget()
+    {
+        var l = Ok(New().SetRules(new MatchRules(12, 150, DraftStyle.Copies)));
+        Assert.Contains("budget is 150", l.SetArmy(0, Big, TestData.Cards).Item2);
+    }
+
+    [Fact]
+    public void SetArmy_OnePerArmy_RefusesRepeat()
+    {
+        var l = Ok(New().SetRules(new MatchRules(12, 300, DraftStyle.OnePerArmy)));
+        Assert.Contains("only once", l.SetArmy(0, ["gaol_sentinels", "gaol_sentinels"], TestData.Cards).Item2);
+        Assert.Null(New().SetArmy(0, ["gaol_sentinels", "gaol_sentinels"], TestData.Cards).Item2);
+    }
+
+    [Fact]
+    public void SetArmy_OnePerMatch_Refused()
+    {
+        var l = Ok(New().SetRules(new MatchRules(12, 300, DraftStyle.OnePerMatch)));
+        Fails(l.SetArmy(0, Small, TestData.Cards), "Under one per match, armies are drafted in turns.");
+    }
+
+    [Fact]
+    public void WhyNotStart_ArmyThatBreaksTheRules()
+    {
+        var cards = TestData.Cards;
+        var l = Ok(Ok(New().SetKind(1, SeatKind.Computer)).SetArmy(1, Big, cards));
+        l = Ok(Ok(l.SetArmy(0, Small, cards)).SetReady(0, true, cards));
+        Assert.Null(l.WhyNotStart(cards));
+        l = Ok(l.SetRules(new MatchRules(12, 200, DraftStyle.Copies)));
+        l = Ok(l.SetReady(0, true, cards));
+        Assert.Equal("Computer: Army costs 220, budget is 200.", l.WhyNotStart(cards));
+    }
+
+    [Fact]
+    public void Lobby_RoundTripsRules()
+    {
+        var l = Ok(New().SetRules(new MatchRules(9, 450, DraftStyle.OnePerArmy)));
+        var back = Assert.IsType<LobbyChanged>(Wire.Decode(Wire.Encode(new LobbyChanged(l.ViewFor(0), 0))));
+        Assert.Equal(l.Rules, back.Lobby.Lobby.Rules);
     }
 }

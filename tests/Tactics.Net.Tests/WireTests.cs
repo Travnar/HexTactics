@@ -101,4 +101,14 @@ public class WireTests
     {
         Assert.Throws<FormatException>(() => Wire.Decode(Encoding.UTF8.GetBytes(text)));
     }
+
+    [Fact]
+    public void MatchStart_RoundTripsRules()
+    {
+        var start = new StartInfo(5UL, """{ "name": "Tiny" }""", [new SeatInfo(0, 0, 0, "Travis", false)],
+            new Dictionary<string, Army> { ["seat-0"] = new("seat-0", "Travis", ["warden_halveth"]) })
+        { Rules = new MatchRules(7, 550, DraftStyle.OnePerMatch) };
+        Assert.Equal(start.Rules, RoundTrip(new MatchStart(start, 0)).Start.Rules);
+        Assert.Equal(start.Rules, RoundTrip(new CatchUp(start, [], 0)).Start.Rules);
+    }
 }

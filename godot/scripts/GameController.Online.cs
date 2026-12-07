@@ -86,7 +86,7 @@ public partial class GameController
         lobby.ReadyToggled += ready =>
         {
             lobby.SetMessage(null);
-            if (_hostSession is not null) HostEdit(l => l.SetReady(0, ready));
+            if (_hostSession is not null) HostEdit(l => l.SetReady(0, ready, NetCards));
             else _client?.SetReady(ready);
         };
         lobby.StartPressed += HostStart;
@@ -102,6 +102,7 @@ public partial class GameController
             foreach (var s in _hostSession!.Lobby.Seats.Where(s => s.Kind == SeatKind.Computer && s.Army.IsDefaultOrEmpty)) DraftComputer(s.Index);
         };
         lobby.DraftAgainPressed += DraftComputer;
+        lobby.RulesPicked += HostPickRules;
     }
 
     // ---------- hosting and joining ----------
@@ -277,12 +278,21 @@ public partial class GameController
     private void DraftComputer(int seat)
     {
         var l = _hostSession!.Lobby;
+        if (l.Rules.DraftStyle == DraftStyle.OnePerMatch) return; // armies come from the turn draft
         if (l.ZoneOf(seat) is not int zone || zone >= l.StartZones) return; // WhyNotStart says the map is too small
-        HostEdit(x => x.SetArmy(seat, DraftFor(NetCards, l.ZoneSizes[zone]), NetCards));
+        HostEdit(x => x.SetArmy(seat, DraftFor(NetCards, l.Rules, l.ZoneSizes[zone]), NetCards));
     }
 
-    private static IReadOnlyList<string> DraftFor(IReadOnlyDictionary<string, UnitCard> cards, int zoneSize) =>
-        ArmyDrafter.Choose(cards, Constants.ArmyPointBudget, zoneSize, (ulong)Random.Shared.NextInt64());
+    private static IReadOnlyList<string> DraftFor(IReadOnlyDictionary<string, UnitCard> cards, MatchRules rules, int zoneSize) =>
+        ArmyDrafter.Choose(cards, rules.ArmyPoints, zoneSize, (ulong)Random.Shared.NextInt64(), rules.DraftStyle);
+
+    /// <summary>The host changes the match settings: computer armies that no longer fit draft again.</summary>
+    private void HostPickRules(MatchRules rules)
+    {
+        if (_hostSession is not { } host || !HostEdit(l => l.SetRules(rules))) return;
+        foreach (var s in host.Lobby.Seats.Where(s => s.Kind == SeatKind.Computer && !s.Army.IsDefaultOrEmpty))
+            if (ArmyProblem(host.Lobby, s) is not null) DraftComputer(s.Index);
+    }
 
     /// <summary>The host picks another map: the board behind the lobby changes too, and computer armies draft again to fit it.</summary>
     private void HostPickMap(string id)
@@ -319,7 +329,7 @@ public partial class GameController
 
     private string? ArmyProblem(Tactics.Net.Lobby l, Seat s) =>
         l.ZoneOf(s.Index) is int zone && zone < l.StartZones
-            ? Draft.Validate(NetCards, s.Army, Constants.ArmyPointBudget, l.ZoneSizes[zone])
+            ? Draft.Validate(NetCards, s.Army, l.Rules.ArmyPoints, l.ZoneSizes[zone], l.Rules.DraftStyle)
             : $"{l.MapName} has only {l.StartZones} start zones.";
 
     /// <summary>Draft my army: the draft screen for this seat's start zone; Done hands the army to the lobby.</summary>
@@ -328,12 +338,18 @@ public partial class GameController
         var (lobby, seat) = _hostSession is { } h ? (h.Lobby, 0) : _client is { Lobby: { } v } c ? (v.Lobby, c.Seat) : (null, -1);
         if (lobby is null) return;
         _hud.Lobby.SetMessage(null);
+        if (lobby.Rules.DraftStyle == DraftStyle.OnePerMatch)
+        {
+            _hud.Lobby.SetMessage("Under one per match, armies are drafted in turns.");
+            return;
+        }
         if (lobby.ZoneOf(seat) is not int zone || zone >= lobby.StartZones)
         {
             _hud.Lobby.SetMessage($"{lobby.MapName} has only {lobby.StartZones} start zones.");
             return;
         }
         var mine = lobby.Seats[seat].Army;
+        _hud.Start.SetRules(lobby.Rules);
         _hud.Start.Draft.Setup(NetCards, ArmyLoader.FromJson(DataPaths.Read("armies.json")), lobby.ZoneSizes[zone],
             mine.IsDefaultOrEmpty ? _humanCards : mine);
         _lobbyDraft = true;
@@ -429,6 +445,7 @@ public partial class GameController
         }
         var host = _hostSession!;
         if (_dev.NetArmiesShown) HostEdit(l => l.SetArmiesShown(true));
+        if (_dev.Rules is { } rules) HostEdit(l => l.SetRules(rules));
         int seats = _dev.NetSeats ?? 2;
         if (seats > host.Lobby.StartZones)
         {
@@ -450,8 +467,8 @@ public partial class GameController
             }
         if (_dev.Open == "lobby-draft") OpenLobbyDraft();
         if (!_dev.Autoplay) return;
-        HostEdit(l => l.SetArmy(0, DraftFor(NetCards, l.ZoneSizes[0]), NetCards));
-        HostEdit(l => l.SetReady(0, true));
+        HostEdit(l => l.SetArmy(0, DraftFor(NetCards, l.Rules, l.ZoneSizes[0]), NetCards));
+        HostEdit(l => l.SetReady(0, true, NetCards));
         bool started = false;
         host.LobbyUpdated += () =>
         {
@@ -492,7 +509,7 @@ public partial class GameController
             if (mine.Army.IsDefaultOrEmpty && !_clientArmySent && l.ZoneOf(client.Seat) is int zone && zone < l.StartZones)
             {
                 _clientArmySent = true;
-                client.SetArmy(DraftFor(NetCards, l.ZoneSizes[zone]));
+                client.SetArmy(DraftFor(NetCards, l.Rules, l.ZoneSizes[zone]));
             }
             else if (!mine.Army.IsDefaultOrEmpty && !mine.Ready) client.SetReady(true);
         };

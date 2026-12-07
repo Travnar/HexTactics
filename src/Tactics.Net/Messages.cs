@@ -16,7 +16,11 @@ public sealed record Hello(int ProtocolVersion, string GameVersion, string DataH
 public sealed record Refused(string Reason) : Message;
 
 /// <summary>Everything every computer needs to build the same match: the seed, the board itself, the seats and the armies.</summary>
-public sealed record StartInfo(ulong Seed, string BoardJson, IReadOnlyList<SeatInfo> Seats, IReadOnlyDictionary<string, Army> Armies);
+public sealed record StartInfo(ulong Seed, string BoardJson, IReadOnlyList<SeatInfo> Seats, IReadOnlyDictionary<string, Army> Armies)
+{
+    /// <summary>The match's rules, as the host's lobby set them.</summary>
+    public MatchRules Rules { get; init; } = MatchRules.Default;
+}
 
 /// <summary>One seat of a match: its team, its start zone, who sits in it, and whether the computer plays it from the start.</summary>
 public sealed record SeatInfo(int Seat, int Team, int StartZone, string Name, bool Computer);

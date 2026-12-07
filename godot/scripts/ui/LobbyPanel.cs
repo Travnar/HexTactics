@@ -25,12 +25,15 @@ public partial class LobbyPanel : Control
     public event Action<bool>? ArmiesShownToggled;
     /// <summary>The host asks a computer seat to draft again (armies shown).</summary>
     public event Action<int>? DraftAgainPressed;
+    /// <summary>The host changed the match settings.</summary>
+    public event Action<MatchRules>? RulesPicked;
 
     private static readonly SeatKind[] HostKinds = [SeatKind.Open, SeatKind.Computer, SeatKind.Closed];
     private static readonly Color HintColor = new(0.75f, 0.75f, 0.78f);
 
     private Label _heading = null!, _why = null!, _message = null!, _address = null!;
     private HBoxContainer _settings = null!;
+    private MatchRulesEditor _rules = null!;
     private VBoxContainer _seats = null!;
     private Button _draft = null!, _ready = null!, _start = null!;
     private bool _imReady;
@@ -44,6 +47,9 @@ public partial class LobbyPanel : Control
         _settings = new HBoxContainer();
         _settings.AddThemeConstantOverride("separation", 12);
         box.AddChild(_settings);
+        _rules = new MatchRulesEditor();
+        _rules.Changed += r => Callable.From(() => RulesPicked?.Invoke(r)).CallDeferred();
+        box.AddChild(_rules);
         _seats = new VBoxContainer();
         _seats.AddThemeConstantOverride("separation", 4);
         box.AddChild(_seats);
@@ -108,9 +114,18 @@ public partial class LobbyPanel : Control
             _settings.AddChild(Picker(playable.Select(m => m.Name), playable.FindIndex(m => m.Id == lobby.MapId),
                 i => MapPicked?.Invoke(playable[i].Id), 240));
             _settings.AddChild(Caption("Armies while drafting:"));
-            _settings.AddChild(Picker(["Hidden", "Shown"], lobby.ArmiesShown ? 1 : 0, i => ArmiesShownToggled?.Invoke(i == 1), 130));
+            var shown = Picker(["Hidden", "Shown"], lobby.ArmiesShown ? 1 : 0, i => ArmiesShownToggled?.Invoke(i == 1), 130);
+            if (lobby.Rules.DraftStyle == DraftStyle.OnePerMatch)
+            {
+                shown.Disabled = true;
+                shown.TooltipText = "Picks are public in a turn draft.";
+            }
+            _settings.AddChild(shown);
         }
-        else _settings.AddChild(Caption($"Armies while drafting: {(lobby.ArmiesShown ? "Shown" : "Hidden")}"));
+        else if (lobby.Rules.DraftStyle != DraftStyle.OnePerMatch)
+            _settings.AddChild(Caption($"Armies while drafting: {(lobby.ArmiesShown ? "Shown" : "Hidden")}"));
+        _rules.ReadOnly = !isHost;
+        _rules.Rules = lobby.Rules;
 
         foreach (var child in _seats.GetChildren()) child.QueueFree();
         foreach (var seat in lobby.Seats)

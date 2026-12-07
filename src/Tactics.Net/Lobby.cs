@@ -24,6 +24,9 @@ public sealed record Lobby(string MapId, string MapName, string BoardJson, Immut
 {
     public int StartZones => ZoneSizes.Length;
 
+    /// <summary>The match's rules, which the host sets: they travel to everyone in the lobby and in <see cref="StartInfo"/>.</summary>
+    public MatchRules Rules { get; init; } = MatchRules.Default;
+
     public static Lobby Create(string hostName, string mapId, string mapName, string boardJson)
     {
         var seats = Enumerable.Range(0, Constants.MaxPlayers).Select(i => new Seat(i,
@@ -84,27 +87,61 @@ public sealed record Lobby(string MapId, string MapName, string BoardJson, Immut
     public (Lobby, string?) SetTeam(int seat, int team) =>
         team < 0 || team >= Constants.MaxPlayers ? (this, "Teams are 1 to 8.") : (Replace(Seats[seat] with { Team = team }), null);
 
+    /// <summary>
+    /// The host changes the match's rules. Every Ready clears; armies stay, though one that no longer fits can't be
+    /// readied until it's fixed. Switching to one per match clears every army, since those are drafted in turns.
+    /// </summary>
+    public (Lobby, string?) SetRules(MatchRules rules)
+    {
+        if (rules.Validate() is { } bad) return (this, bad);
+        var next = this with { Rules = rules };
+        if (rules.DraftStyle == DraftStyle.OnePerMatch && Rules.DraftStyle != DraftStyle.OnePerMatch)
+            next = next with { Seats = Seats.Select(s => s with { Army = [] }).ToImmutableArray() };
+        return (next.ClearReady(), null);
+    }
+
     /// <summary>A seat's army, checked as the draft screen checks it against the seat's start zone. Clears its Ready.</summary>
     public (Lobby, string?) SetArmy(int seat, IReadOnlyList<string> ids, IReadOnlyDictionary<string, UnitCard> cards)
     {
-        if (ZoneOf(seat) is not int zone) return (this, "That seat is closed.");
-        if (zone >= StartZones) return (this, $"{MapName} has only {StartZones} start zones.");
-        if (Draft.Validate(cards, ids, Constants.ArmyPointBudget, ZoneSizes[zone]) is { } reason) return (this, reason);
+        if (Rules.DraftStyle == DraftStyle.OnePerMatch) return (this, "Under one per match, armies are drafted in turns.");
+        if (ArmyProblem(seat, ids, cards) is { } reason) return (this, reason);
         return (Replace(Seats[seat] with { Army = ids.ToImmutableArray(), Ready = false }), null);
     }
 
-    public (Lobby, string?) SetReady(int seat, bool ready) =>
-        ready && Seats[seat].Army.IsDefaultOrEmpty ? (this, "Draft an army first.") : (Replace(Seats[seat] with { Ready = ready }), null);
+    /// <summary>Readying needs an army that fits the current rules (they may have changed since it was drafted).</summary>
+    public (Lobby, string?) SetReady(int seat, bool ready, IReadOnlyDictionary<string, UnitCard> cards)
+    {
+        if (!ready) return (Replace(Seats[seat] with { Ready = false }), null);
+        if (Seats[seat].Army.IsDefaultOrEmpty) return (this, "Draft an army first.");
+        if (ArmyProblem(seat, Seats[seat].Army, cards) is { } reason) return (this, reason);
+        return (Replace(Seats[seat] with { Ready = true }), null);
+    }
 
-    /// <summary>Why the match can't start yet, or null if it can.</summary>
-    public string? WhyNotStart()
+    /// <summary>
+    /// Why the match can't start yet, or null if it can. Given the cards, it also checks every army against the current
+    /// rules, for computer seats, which never ready.
+    /// </summary>
+    public string? WhyNotStart(IReadOnlyDictionary<string, UnitCard>? cards = null)
     {
         if (Seats.Any(s => s.Kind == SeatKind.Open)) return "Fill or close the open seats.";
         var occupied = Seats.Where(s => s.Occupied).ToList();
         if (occupied.Count > StartZones) return $"{MapName} has only {StartZones} start zones.";
         if (occupied.Select(s => s.Team).Distinct().Count() < 2) return "At least two teams are needed.";
         if (occupied.FirstOrDefault(s => s.Kind == SeatKind.Human && !s.Ready) is { } waiting) return $"{waiting.Name} isn't ready.";
+        if (cards is not null)
+            foreach (var s in occupied)
+            {
+                string? why = s.Army.IsDefaultOrEmpty ? "Draft an army first." : ArmyProblem(s.Index, s.Army, cards);
+                if (why is not null) return $"{s.Name}: {why}";
+            }
         return null;
+    }
+
+    private string? ArmyProblem(int seat, IReadOnlyList<string> ids, IReadOnlyDictionary<string, UnitCard> cards)
+    {
+        if (ZoneOf(seat) is not int zone) return "That seat is closed.";
+        if (zone >= StartZones) return $"{MapName} has only {StartZones} start zones.";
+        return Draft.Validate(cards, ids, Rules.ArmyPoints, ZoneSizes[zone], Rules.DraftStyle);
     }
 
     /// <summary>The lobby as <paramref name="seat"/> may see it: other seats' armies are blank unless armies are shown.</summary>
