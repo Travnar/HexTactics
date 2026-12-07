@@ -16,11 +16,13 @@ public static class ArmyDrafter
 
     /// <summary>
     /// Builds <see cref="Tries"/> random armies with the seeded RNG. Each one adds a random card that still fits (budget,
-    /// start zone, and a unique card only once; a common card may come again) until none does. Keeps the distinct armies
+    /// start zone, and a unique card only once; a common card may come again, unless <paramref name="style"/> allows
+    /// nothing to repeat) until none does. Keeps the distinct armies
     /// costing at least <see cref="SpendPercent"/>% of the best one, and picks one of those. Returns card ids in card-id
     /// order (repeats side by side), or an empty list when no card fits.
     /// </summary>
-    public static IReadOnlyList<string> Choose(IReadOnlyDictionary<string, UnitCard> cards, int budget, int zoneSize, ulong seed)
+    public static IReadOnlyList<string> Choose(IReadOnlyDictionary<string, UnitCard> cards, int budget, int zoneSize, ulong seed,
+        DraftStyle style = DraftStyle.Copies)
     {
         var ids = cards.Keys.OrderBy(id => id, StringComparer.Ordinal).ToList();
         var rng = new Rng(seed);
@@ -35,7 +37,7 @@ public static class ArmyDrafter
                 var options = ids.Where(id =>
                 {
                     var c = cards[id];
-                    return cost + c.Points <= budget && figures + c.Hexes <= zoneSize && !(c.Unique && pick.Contains(id));
+                    return cost + c.Points <= budget && figures + c.Hexes <= zoneSize && !((c.Unique || style != DraftStyle.Copies) && pick.Contains(id));
                 }).ToList();
                 if (options.Count == 0) break;
                 (int i, rng) = rng.NextInt(options.Count);

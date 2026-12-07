@@ -96,4 +96,27 @@ public class DrafterTests
         }
         Assert.True(repeated, "never took a common card twice");
     }
+
+    [Fact]
+    public void OnePerArmy_NeverRepeats()
+    {
+        var cards = Cards;
+        for (ulong seed = 1; seed <= 50; seed++)
+        {
+            var army = ArmyDrafter.Choose(cards, 600, Zone, seed, DraftStyle.OnePerArmy);
+            Assert.Equal(army.Count, army.Distinct().Count());
+            Assert.Null(Draft.Validate(cards, army, 600, Zone, DraftStyle.OnePerArmy));
+        }
+    }
+
+    [Theory]
+    [InlineData(150)]
+    [InlineData(300)]
+    [InlineData(600)]
+    public void Choose_RespectsAnyBudget(int budget)
+    {
+        var army = ArmyDrafter.Choose(Cards, budget, Zone, 7);
+        Assert.NotEmpty(army);
+        Assert.True(Draft.Cost(Cards, army) <= budget);
+    }
 }
