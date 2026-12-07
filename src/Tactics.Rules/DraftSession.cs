@@ -46,6 +46,9 @@ public sealed record DraftSession
         _position = position;
     }
 
+    /// <summary>The card pool the draft picks from.</summary>
+    public IReadOnlyDictionary<string, UnitCard> Cards => _cards;
+
     public bool Done => _passed.Count == Seats.Length;
 
     /// <summary>The seat whose pick it is, or null when the draft is over.</summary>
