@@ -51,8 +51,32 @@ public static class WorldDressing
 
         // The table: far larger than the board, so it fills the view behind it from any camera angle.
         float size = Mathf.Max(boardRadius * 12f, 200f);
-        // Wood grain: smooth, low-frequency noise run through a banded ramp draws contour lines like growth rings,
-        // and the UV scale below stretches them along X into long grain lines.
+        parent.AddChild(new MeshInstance3D
+        {
+            Name = "Table",
+            Mesh = new PlaneMesh { Size = new Vector2(size, size) },
+            // A hair below the columns' feet, so they never fight over the same depth.
+            Position = new Vector3(boardCenter.X, -0.02f, boardCenter.Z),
+            MaterialOverride = VisualCatalog.TexturedTable() ?? new StandardMaterial3D
+            {
+                AlbedoTexture = WoodGrain(),
+                Roughness = 0.75f,
+                // Stretched along X for a wood-grain look, repeated across the table.
+                Uv1Scale = new Vector3(size / 60f, size / 12f, 1f),
+            },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
+    }
+
+    /// <summary>
+    /// The plain table's wood grain, made only when the table has no photo texture. Godot fills a noise texture on a
+    /// thread of its own; one made and dropped unused could be collected by .NET while that thread still writes to it,
+    /// which crashes the engine (an online player's first match on a board of another size, while the computer thinks).
+    /// </summary>
+    private static NoiseTexture2D WoodGrain()
+    {
+        // Smooth, low-frequency noise run through a banded ramp draws contour lines like growth rings,
+        // and the table's UV scale stretches them along X into long grain lines.
         var dark = VisualCatalog.TableWood.Darkened(0.18f);
         var light = VisualCatalog.TableWood.Lightened(0.08f);
         var bands = new float[9];
@@ -62,7 +86,7 @@ public static class WorldDressing
             bands[i] = i / 8f;
             colors[i] = i % 2 == 0 ? dark : light;
         }
-        var grain = new NoiseTexture2D
+        return new NoiseTexture2D
         {
             Width = 1024,
             Height = 1024,
@@ -70,20 +94,5 @@ public static class WorldDressing
             Noise = new FastNoiseLite { NoiseType = FastNoiseLite.NoiseTypeEnum.Perlin, Frequency = 0.006f, FractalOctaves = 2 },
             ColorRamp = new Gradient { Offsets = bands, Colors = colors },
         };
-        parent.AddChild(new MeshInstance3D
-        {
-            Name = "Table",
-            Mesh = new PlaneMesh { Size = new Vector2(size, size) },
-            // A hair below the columns' feet, so they never fight over the same depth.
-            Position = new Vector3(boardCenter.X, -0.02f, boardCenter.Z),
-            MaterialOverride = VisualCatalog.TexturedTable() ?? new StandardMaterial3D
-            {
-                AlbedoTexture = grain,
-                Roughness = 0.75f,
-                // Stretched along X for a wood-grain look, repeated across the table.
-                Uv1Scale = new Vector3(size / 60f, size / 12f, 1f),
-            },
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        });
     }
 }
