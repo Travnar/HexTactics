@@ -75,6 +75,9 @@ public sealed record GameState(
     TeamId? WinningTeam,
     bool IsDraw)
 {
+    /// <summary>The rules this match is played under: its round limit, army points and draft style.</summary>
+    public MatchRules Rules { get; init; } = MatchRules.Default;
+
     /// <summary>Each player's Feint marker this round (see <see cref="AssignOrders.Feint"/>), if they placed one.</summary>
     public ImmutableDictionary<PlayerId, string> Feints { get; init; } = ImmutableDictionary<PlayerId, string>.Empty;
 

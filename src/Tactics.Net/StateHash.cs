@@ -13,6 +13,9 @@ public static class StateHash
     {
         var h = new Fnv();
         h.Add(s.Round);
+        h.Add(s.Rules.Rounds);
+        h.Add(s.Rules.ArmyPoints);
+        h.Add((int)s.Rules.DraftStyle);
         h.Add((int)s.Phase);
         h.Add(s.TurnIndex);
         h.Add(s.TurnOrder.Length);

@@ -39,8 +39,11 @@ public static class GameSetup
         IReadOnlyDictionary<string, UnitCard> cards,
         IReadOnlyDictionary<string, Army> armies,
         IReadOnlyList<PlayerSlot> players,
-        ulong seed)
+        ulong seed,
+        MatchRules? rules = null)
     {
+        rules ??= MatchRules.Default;
+        if (rules.Validate() is { } bad) throw new ArgumentException(bad);
         if (players.Count < Constants.MinPlayers || players.Count > Constants.MaxPlayers)
             throw new ArgumentException($"A game needs {Constants.MinPlayers} to {Constants.MaxPlayers} players.");
         for (int i = 0; i < players.Count; i++)
@@ -117,6 +120,6 @@ public static class GameSetup
             Current: null,
             Rng: new Rng(seed),
             WinningTeam: null,
-            IsDraw: false) { Coffers = Rules.Coffers.Deal(board, seed) };
+            IsDraw: false) { Coffers = Rules.Coffers.Deal(board, seed), Rules = rules };
     }
 }

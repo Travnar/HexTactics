@@ -141,7 +141,7 @@ public static class GameRules
             TurnIndex = 0,
             RevealedCount = s.Players.ToImmutableDictionary(p => p.Id, _ => 0),
         };
-        if (s.Round > Constants.MaxRounds)
+        if (s.Round > s.Rules.Rounds)
         {
             var standing = s.TeamsStanding.Select(t => (Team: t, Life: s.RemainingLife(t))).OrderByDescending(x => x.Life).ToList();
             bool draw = standing.Count == 0 || (standing.Count > 1 && standing[0].Life == standing[1].Life);

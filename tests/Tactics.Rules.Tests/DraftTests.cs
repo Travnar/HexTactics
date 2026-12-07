@@ -70,4 +70,20 @@ public class DraftTests
     [InlineData("unfettered")]
     public void RealCards_PresetsAreValid(string armyId) =>
         Assert.Null(Draft.Validate(TestGames.Cards, TestGames.Armies[armyId].CardIds, Constants.ArmyPointBudget, 12));
+
+    [Fact]
+    public void OnePerArmy_RefusesRepeatedSquad() =>
+        Assert.Contains("only once", Draft.Validate(Cards, ["squad_b", "squad_b"], 300, 12, DraftStyle.OnePerArmy));
+
+    [Fact]
+    public void OnePerArmy_AllowsDistinctCards() =>
+        Assert.Null(Draft.Validate(Cards, ["hero_a", "squad_b"], 300, 12, DraftStyle.OnePerArmy));
+
+    [Fact]
+    public void Copies_StillAllowsRepeatedSquad() =>
+        Assert.Null(Draft.Validate(Cards, ["squad_b", "squad_b"], 300, 12, DraftStyle.Copies));
+
+    [Fact]
+    public void OnePerMatch_RefusesRepeat() =>
+        Assert.Contains("only once", Draft.Validate(Cards, ["squad_b", "squad_b"], 300, 12, DraftStyle.OnePerMatch));
 }
