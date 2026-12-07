@@ -169,6 +169,9 @@ public partial class HowToPlayPanel : Control
             "port on your router to your computer, or have everyone install Tailscale, which puts your computers on one " +
             "private network without touching the router, and share your Tailscale address instead. Everyone needs the " +
             "same version of the game, with the same cards.\n" +
+            "To keep strangers out, type a Room password before you host; friends type the same one before they join, and " +
+            "anyone without it is turned away. It isn't saved and isn't encrypted, so don't reuse an important password. " +
+            "The host can also Kick a player from the lobby.\n" +
             "In the lobby the host picks the map, the teams and which seats the computer plays; each player drafts their " +
             "army and presses Ready, and the host starts the match. Teammates see each other's orders and Feint. The menu " +
             "doesn't pause an online match. If someone drops out or leaves, the computer plays their seat; they can come " +

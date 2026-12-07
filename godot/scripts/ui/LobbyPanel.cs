@@ -29,6 +29,8 @@ public partial class LobbyPanel : Control
     public event Action<MatchRules>? RulesPicked;
     /// <summary>The host starts the turn draft (one per match).</summary>
     public event Action? StartDraftPressed;
+    /// <summary>The host removes the player in this seat.</summary>
+    public event Action<int>? KickPressed;
 
     private static readonly SeatKind[] HostKinds = [SeatKind.Open, SeatKind.Computer, SeatKind.Closed];
     private static readonly Color HintColor = new(0.75f, 0.75f, 0.78f);
@@ -202,6 +204,11 @@ public partial class LobbyPanel : Control
             int index = seat.Index;
             row.AddChild(Picker(HostKinds.Select(k => k.ToString()), Array.IndexOf(HostKinds, seat.Kind),
                 i => SeatKindPicked?.Invoke(index, HostKinds[i]), 130));
+        }
+        if (isHost && seat.Index != 0 && seat.Kind == SeatKind.Human)
+        {
+            int index = seat.Index;
+            row.AddChild(Ui.Button("Kick", () => KickPressed?.Invoke(index)));
         }
         if (isHost && lobby.ArmiesShown && seat.Kind == SeatKind.Computer)
         {

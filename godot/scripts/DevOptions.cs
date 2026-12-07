@@ -27,7 +27,8 @@ namespace Tactics.Game;
 /// ridge, for every match: autoplay, --start and screenshots; an unknown or broken map falls back to ridge), --pick-map=<id> (with --open=draft: pick that map from the draft screen's list, as
 /// a player would), --dump-sfx=<dir> (write every sound effect to
 /// that directory as a .wav file and quit), --host[=port] (host an online game on that port, default 24680, with the map from
-/// --map), --join=address[:port] (join one), --net-name=<name> (the player's name online), --net-seats=N (host: N seats,
+/// --map), --join=address[:port] (join one), --net-name=<name> (the player's name online), --net-password=<p> (the room
+/// password to host or join with), --net-seats=N (host: N seats,
 /// seat 2 open for a player and the rest played by the computer), --net-game-version=<v> (pretend to be another version
 /// of the game, to see the host refuse it). With --autoplay online, the computer drafts, readies and plays this
 /// player's seat, the host starts once everyone is ready, and each computer prints "Online game over: ..., hash ...".
@@ -83,6 +84,7 @@ public sealed record DevOptions
     /// <summary>The address (and port) of an online game to join, or null.</summary>
     public string? Join { get; init; }
     public string? NetName { get; init; }
+    public string? NetPassword { get; init; }
     public int? NetSeats { get; init; }
     public string? NetGameVersion { get; init; }
     public bool NetArmiesShown { get; init; }
@@ -183,6 +185,7 @@ public sealed record DevOptions
             else if (arg == "--net-back-to-lobby") options = options with { NetBackToLobby = true };
             else if (arg == "--net-armies-shown") options = options with { NetArmiesShown = true };
             else if (arg.StartsWith("--net-name=")) options = options with { NetName = arg["--net-name=".Length..] };
+            else if (arg.StartsWith("--net-password=")) options = options with { NetPassword = arg["--net-password=".Length..] };
             else if (arg.StartsWith("--net-game-version=")) options = options with { NetGameVersion = arg["--net-game-version=".Length..] };
             else if (arg.StartsWith("--net-seats="))
             {

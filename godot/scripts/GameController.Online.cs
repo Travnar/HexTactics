@@ -58,14 +58,14 @@ public partial class GameController
         {
             if (name.Length == 0) { _hud.Online.ShowStatus("Enter a name first.", error: true); return; }
             Settings.PlayerName = name;
-            if (HostGame(name, port) is { } error) _hud.Online.ShowStatus(error, error: true);
+            if (HostGame(name, port, _hud.Online.Password) is { } error) _hud.Online.ShowStatus(error, error: true);
         };
         _hud.Online.JoinPressed += (name, address, port) =>
         {
             if (name.Length == 0) { _hud.Online.ShowStatus("Enter a name first.", error: true); return; }
             if (address.Length == 0) { _hud.Online.ShowStatus("Enter the host's address.", error: true); return; }
             Settings.PlayerName = name;
-            if (JoinGame(name, address, port) is { } error) _hud.Online.ShowStatus(error, error: true);
+            if (JoinGame(name, address, port, _hud.Online.Password) is { } error) _hud.Online.ShowStatus(error, error: true);
         };
         _hud.Online.BackPressed += () =>
         {
@@ -103,6 +103,13 @@ public partial class GameController
         };
         lobby.DraftAgainPressed += DraftComputer;
         lobby.RulesPicked += HostPickRules;
+        lobby.KickPressed += seat =>
+        {
+            if (_hostSession is not { } host) return;
+            string? name = host.Lobby.Seats[seat].Name;
+            if (host.Kick(seat) is { } why) _hud.Lobby.SetMessage(why);
+            else GD.Print($"Removed {name} from the lobby.");
+        };
         lobby.StartDraftPressed += () =>
         {
             if (_hostSession is not { } host) return;
@@ -112,21 +119,21 @@ public partial class GameController
 
     // ---------- hosting and joining ----------
 
-    /// <summary>Hosts a game on the picked map and shows the lobby; or says why it can't.</summary>
-    private string? HostGame(string name, int port)
+    /// <summary>Hosts a game on the picked map and shows the lobby; or says why it can't. An empty password lets anyone join.</summary>
+    private string? HostGame(string name, int port, string password)
     {
         LeaveOnline();
         var (transport, error) = EnetTransport.Host(port);
         if (transport is null) return error;
         var lobby = Tactics.Net.Lobby.Create(name, _map.Id, _map.Name, BoardWriter.ToJson(_map.Board!));
-        var host = new HostSession(transport, GameVersion, CardDataHash(), NetCards, lobby);
+        var host = new HostSession(transport, GameVersion, CardDataHash(), NetCards, lobby, password);
         host.LobbyUpdated += RefreshLobby;
         host.Started += StartOnline;
         host.SeatsChanged += LookAgainWhoActs;
         _hostSession = host;
         _hostPort = port;
         Attach(host, transport, host.Poll);
-        GD.Print($"Hosting on port {port} as {name} on {_map.Name}.");
+        GD.Print($"Hosting on port {port} as {name} on {_map.Name}{(password.Length > 0 ? ", with a room password" : "")}.");
         _hud.Online.ShowStatus(null);
         _hud.Lobby.SetMessage(null);
         _flow.Show(Screen.Lobby);
@@ -135,12 +142,12 @@ public partial class GameController
     }
 
     /// <summary>Starts joining a game; the lobby shows once the host lets this player in.</summary>
-    private string? JoinGame(string name, string address, int port)
+    private string? JoinGame(string name, string address, int port, string password)
     {
         LeaveOnline();
         var (transport, error) = EnetTransport.Join(address, port);
         if (transport is null) return error;
-        var client = new ClientSession(transport, name, GameVersion, CardDataHash(), NetCards);
+        var client = new ClientSession(transport, name, GameVersion, CardDataHash(), NetCards, password);
         client.LobbyUpdated += () =>
         {
             if (_flow.Current == Screen.Online)
@@ -448,7 +455,8 @@ public partial class GameController
     /// <summary>--host: a lobby with --net-seats seats (seat 2 or --net-open-seat open, the rest the computer's); with --autoplay it readies and starts by itself.</summary>
     private void HostFromDevOptions(int port)
     {
-        if (HostGame(_dev.NetName ?? "Host", port) is { } error)
+        _hud.Online.SetPassword(_dev.NetPassword ?? "");
+        if (HostGame(_dev.NetName ?? "Host", port, _dev.NetPassword ?? "") is { } error)
         {
             NetFailed(error);
             return;
@@ -519,7 +527,8 @@ public partial class GameController
         _flow.Show(Screen.Online);
         _hud.Online.SetAddress(address);
         _hud.Online.SetPlayerName(_dev.NetName ?? "Guest");
-        if (JoinGame(_dev.NetName ?? "Guest", address, port) is { } error)
+        _hud.Online.SetPassword(_dev.NetPassword ?? "");
+        if (JoinGame(_dev.NetName ?? "Guest", address, port, _dev.NetPassword ?? "") is { } error)
         {
             _hud.Online.ShowStatus(error, error: true);
             NetFailed(error);

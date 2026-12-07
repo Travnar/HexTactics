@@ -14,7 +14,7 @@ public partial class OnlinePanel : Control
     public event Action<string, string, int>? JoinPressed;
     public event Action? BackPressed;
 
-    private LineEdit _name = null!, _address = null!;
+    private LineEdit _name = null!, _address = null!, _password = null!;
     private SpinBox _hostPort = null!, _joinPort = null!;
     private Label _status = null!;
     private Button _host = null!, _join = null!;
@@ -31,6 +31,13 @@ public partial class OnlinePanel : Control
         _name.TextChanged += t => Settings.PlayerName = t.Trim();
         nameRow.AddChild(_name);
         box.AddChild(nameRow);
+
+        // One box for both: the password a hosted room asks for, or the one to join with. Not saved.
+        var passwordRow = Row();
+        passwordRow.AddChild(Caption("Room password"));
+        _password = new LineEdit { PlaceholderText = "Optional: leave empty to let anyone join", MaxLength = 32, CustomMinimumSize = new Vector2(360, 0) };
+        passwordRow.AddChild(_password);
+        box.AddChild(passwordRow);
 
         var hostRow = Row();
         _host = Ui.Button("Host a game", () => HostPressed?.Invoke(_name.Text.Trim(), (int)_hostPort.Value));
@@ -88,6 +95,12 @@ public partial class OnlinePanel : Control
 
     /// <summary>Fills the name without saving it (for dev options).</summary>
     public void SetPlayerName(string name) => _name.Text = name;
+
+    /// <summary>The room password typed in, to host or join with; empty for none.</summary>
+    public string Password => _password.Text.Trim();
+
+    /// <summary>Fills the room password (for dev options).</summary>
+    public void SetPassword(string password) => _password.Text = password;
 
     /// <summary>Fills the join address (for dev options).</summary>
     public void SetAddress(string address) => _address.Text = address;
