@@ -1,8 +1,8 @@
 // Ported from src/Tactics.Rules/Facings.cs. A facing is an index into DIRECTIONS (0 is east, then counter-clockwise).
+import { seesAllRound } from './abilities';
 import type { Figure, GameState } from './gameState';
 import { cardOf, footprint } from './gameState';
 import { DIRECTIONS, hexEq, hexSub, type Hex } from './hex';
-import { ABILITY_IDS, has } from './unitCard';
 
 /** Dot product of two axial offsets on a pointy-top grid, scaled by 4 to stay integer. */
 function dot(a: Hex, b: Hex): number {
@@ -50,7 +50,7 @@ export function opposite(facing: number): number {
  * its tail is its back). A Watchful figure sees every hex.
  */
 export function seesHex(s: GameState, viewer: Figure, h: Hex): boolean {
-  return inFront(viewer.hex, viewer.facing, h) || has(cardOf(s, viewer), ABILITY_IDS.Watchful);
+  return inFront(viewer.hex, viewer.facing, h) || seesAllRound(cardOf(s, viewer));
 }
 
 /** Whether `viewer` sees `target`: either of the target's hexes is in its front half. */

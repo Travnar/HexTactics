@@ -4,10 +4,9 @@ import { loadBoard } from '../../src/boardLoader';
 import { loadArmies, loadCards } from '../../src/cardLoader';
 import { createGame } from '../../src/gameSetup';
 import type { Figure, GameState, PlayerSlot } from '../../src/gameState';
-import { directionOf } from '../../src/facings';
+import { directionOf, toward } from '../../src/facings';
 import { fromOffsetOddR, hexKey, type Hex } from '../../src/hex';
 import { tailFor } from '../../src/movement';
-import { toward } from '../../src/facings';
 import type { PlayerId } from '../../src/board';
 import { readData } from './testData';
 

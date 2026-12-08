@@ -1,10 +1,10 @@
 // Ported from tests/Tactics.Rules.Tests/LargeFigureTests.cs (Game and Ready live in helpers/largeFigure.ts, WithTail in
 // helpers/testGames.ts).
-// Deferred to Task 9: AShrineUnderTheTail_IsHeld_AndACofferUnderItOpens (Shrines, Coffers.OpenIfOnCoffer) and
-// DragDown_NeverPullsIt (Abilities.DragDownDestination).
 // Deferred to Task 10: AnAreaAttackCatchesItOnce_EvenWithBothHexesInside, Exchange_NeverSwapsWithIt and
 // Blink_NeverLandsOnItsTail (SpecialAttacks).
 import { describe, expect, it } from 'vitest';
+import { dragDownDestination } from '../src/abilities';
+import { boardWith, tileAt } from '../src/board';
 import { loadCards } from '../src/cardLoader';
 import { canAttack, defenseModifiers } from '../src/combat';
 import { moveFigure } from '../src/commands';
@@ -15,6 +15,7 @@ import type { GameEvent } from '../src/events';
 import { figureAt, figureDistance, heightAt, heightOf, standsOn } from '../src/gameState';
 import { DIRECTIONS, distance, fromOffsetOddR, hexEq, hexFromKey, hexKey, hexSub } from '../src/hex';
 import { sightBetween } from '../src/lineOfSight';
+import { shrinesHeld } from '../src/shrines';
 import { landingFacings, preview, reachable, tailAfter, tailFor } from '../src/movement';
 import { sortedById } from '../src/util';
 import { P, faceToward, place } from './helpers/testGames';
@@ -138,6 +139,20 @@ describe('LargeFigureTests', () => {
     expect(s.figures.get(1)!.wounds).toBe(LAVA_WOUNDS);
   });
 
+  it('AShrineUnderTheTail_IsHeld_AndACofferUnderItOpens', () => {
+    let s = ready();
+    s = {
+      ...s,
+      board: boardWith(boardWith(s.board, { ...tileAt(s.board, H(7, 4))!, shrine: 'Iron' }), { ...tileAt(s.board, H(8, 4))!, coffer: true }),
+      coffers: new Map(s.coffers).set(hexKey(H(8, 4)), 'Salve'),
+    };
+    let events: GameEvent[];
+    [s, events] = doCmd(s, moveFigure(P(0), 1, H(8, 4)));
+    expect(events.filter((e) => e.type === 'CofferOpened')).toHaveLength(1);
+    expect(events.some((e) => e.type === 'ShrineClaimed' && hexEq(e.at, H(7, 4)))).toBe(true);
+    expect(shrinesHeld(s, P(0), 'Iron')).toBe(1);
+  });
+
   // ---------- being attacked, and attacking ----------
 
   it('AnEnemyBesideTheTail_CanStrikeIt', () => {
@@ -163,5 +178,10 @@ describe('LargeFigureTests', () => {
     const s = place(ready((c, r) => (c === 4 && r === 4 ? 1 : 0)), 6, 6, 4);
     expect(heightOf(s, s.figures.get(1)!)).toBe(1);
     expect(defenseModifiers(s, s.figures.get(6)!, s.figures.get(1)!).some((m) => m.kind === 'HigherGround')).toBe(true);
+  });
+
+  it('DragDown_NeverPullsIt', () => {
+    const s = place(ready(), 2, 9, 4); // Orra has Drag Down
+    expect(dragDownDestination(s, s.figures.get(2)!, s.figures.get(1)!)).toBeNull();
   });
 });

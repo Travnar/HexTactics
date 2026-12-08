@@ -24,6 +24,8 @@ export * from './gameState';
 export * from './commands';
 export * from './events';
 export * from './coffers';
+export * from './shrines';
+export * from './abilities';
 export * from './gameRules';
 export * from './gameSetup';
 export * from './playerView';

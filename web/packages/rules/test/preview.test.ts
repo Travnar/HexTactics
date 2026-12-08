@@ -1,10 +1,8 @@
 // Ported from tests/Tactics.Rules.Tests/PreviewTests.cs
-// Deferred to Task 9: DefenseModifiers_HoldFast_NamedAfterCard (Hold Fast) and AttackModifiers_Volley_AfterSquadmateAttacked
-// (Volley); both need Abilities.cs, whose bonuses are stubs until then.
 import { describe, expect, it } from 'vitest';
 import type { PlayerId } from '../src/board';
 import { attackDice, attackModifiers, defenseDice, defenseModifiers } from '../src/combat';
-import { moveFigure } from '../src/commands';
+import { attackFigure, moveFigure } from '../src/commands';
 import { diceModifier } from '../src/diceModifier';
 import { type GameState, areEnemies, ownerOf } from '../src/gameState';
 import { fromOffsetOddR, hexFromKey } from '../src/hex';
@@ -35,6 +33,23 @@ describe('PreviewTests', () => {
   it('AttackModifiers_HigherGround_Listed', () => {
     const s = faceToward(faceToward(place(place(only(game((c, r) => (c === 4 && r === 5 ? 1 : 0)), 1, 6), 1, 4, 5), 6, 5, 5), 1, H(5, 5)), 6, H(4, 5));
     expect(attackModifiers(s, s.figures.get(1)!, s.figures.get(6)!)).toEqual([diceModifier('Base', 3), diceModifier('HigherGround', 1)]);
+  });
+
+  it('DefenseModifiers_HoldFast_NamedAfterCard', () => {
+    const s = place(place(place(only(game((c, r) => (c === 5 && r === 5 ? 2 : c === 6 && r === 5 ? 1 : 0)), 1, 6, 7), 1, 5, 5), 6, 6, 5), 7, 13, 0);
+    expect(defenseModifiers(s, s.figures.get(6)!, s.figures.get(1)!)).toEqual([
+      diceModifier('Base', 4),
+      diceModifier('HigherGround', 1),
+      diceModifier('Ability', 1, 'Hold Fast'),
+    ]);
+  });
+
+  it('AttackModifiers_Volley_AfterSquadmateAttacked', () => {
+    let s = place(place(place(only(activeTurn(game(), P(1), 'warden_halveth', 'ashmark_skirmishers'), 1, 8, 9), 1, 5, 5), 8, 8, 5), 9, 8, 6);
+    s = faceToward(faceToward(faceToward(s, 8, H(5, 5)), 9, H(5, 5)), 1, H(8, 5));
+    [s] = doCmd(s, attackFigure(P(1), 8, 1));
+    if (!s.figures.has(1)) return; // killed outright: nothing to check
+    expect(attackModifiers(s, s.figures.get(9)!, s.figures.get(1)!).at(-1)).toEqual(diceModifier('Ability', 1, 'Volley'));
   });
 
   it('Dice_AreSumsOfModifiers', () => {

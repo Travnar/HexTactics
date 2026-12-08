@@ -1,6 +1,6 @@
 // Ported from tests/Tactics.Rules.Tests/TerrainTests.cs
-// Deferred to Task 9: Pull_OntoLava_WoundsOnce and DragDown_SkipsFeatureHexes (Drag Down, Abilities.cs).
 import { describe, expect, it } from 'vitest';
+import { dragDownDestination } from '../src/abilities';
 import type { Board, PlayerId } from '../src/board';
 import { loadBoard } from '../src/boardLoader';
 import { canAttack, defenseDice, defenseModifiers, attackModifiers } from '../src/combat';
@@ -311,6 +311,74 @@ describe('TerrainTests', () => {
       }
     }
     expect(sawKill && sawSurvive, 'expected seeds with both a killing and a missed strike').toBe(true);
+  });
+
+  it('Pull_OntoLava_WoundsOnce', () => {
+    let sawLethal = false, sawSurvive = false;
+    for (let seed = 1n; seed < 400n && !(sawLethal && sawSurvive); seed++) {
+      // Orra pulls Kesh from (6,5) to (5,5), which is lava
+      let s = place(place(place(only(activeTurn(game(map(at('L', [5, 5])), seed), P(0), 'chainspeaker_orra', 'kesh_brokenchain'),
+        2, 6, 7), 2, 2, 5), 6, 6, 5), 7, 13, 9);
+      const lethal = seed % 2n === 0n;
+      if (lethal) s = { ...s, figures: new Map(s.figures).set(6, { ...fig(s, 6), wounds: 4 }) }; // 2 life left
+      let events: GameEvent[];
+      [s, events] = doCmd(s, attackFigure(P(0), 2, 6));
+      const resolved = ofType(events, 'AttackResolved');
+      expect(resolved).toHaveLength(1);
+      if (resolved[0]!.wounds !== 1) continue;
+
+      const pulledAt = events.findIndex((e) => e.type === 'FigurePulled');
+      const tail = pulledAt < 0 ? [] : events.slice(pulledAt);
+      expect(tail[0]).toEqual({ type: 'FigurePulled', figureId: 6, from: H(6, 5), to: H(5, 5) });
+      expect(tail[1]).toEqual({ type: 'TerrainWounded', figureId: 6, terrain: 'Lava' });
+      expect(ofType(events, 'TerrainWounded')).toHaveLength(1);
+      if (lethal) {
+        sawLethal = true;
+        expect(tail).toEqual([tail[0], tail[1], { type: 'FigureWounded', figureId: 6, wounds: 1, remainingLife: 0 }, { type: 'FigureDestroyed', figureId: 6 }]);
+        expect(ofType(events, 'FigureDestroyed')).toHaveLength(1);
+        expect(s.figures.has(6)).toBe(false);
+        expect(s.phase).not.toBe('GameOver'); // Vell still stands
+      } else {
+        sawSurvive = true;
+        expect(tail).toEqual([tail[0], tail[1], { type: 'FigureWounded', figureId: 6, wounds: 1, remainingLife: 4 }]);
+        expect(fig(s, 6).wounds).toBe(2);
+        expect(fig(s, 6).hex).toEqual(H(5, 5));
+      }
+    }
+    expect(sawLethal && sawSurvive, 'expected 1-wound attacks for both cases').toBe(true);
+  });
+
+  it('DragDown_SkipsFeatureHexes', () => {
+    // Orra at (3,1), Kesh at (6,5): (5,5) and (6,4) are both one step closer; (5,5) wins the tie on open ground.
+    // The line of sight runs through (6,4), not (5,5), so a tree on (5,5) doesn't stop the attack.
+    const open = place(place(place(only(game(map()), 2, 6, 7), 2, 3, 1), 6, 6, 5), 7, 13, 9);
+    expect(dragDownDestination(open, fig(open, 2), fig(open, 6))).toEqual(H(5, 5));
+
+    const board = map(undefined, at('T', [5, 5]));
+    const s = place(place(place(only(game(board), 2, 6, 7), 2, 3, 1), 6, 6, 5), 7, 13, 9);
+    expect(canAttack(s, fig(s, 2), fig(s, 6))).toBe(true);
+    expect(dragDownDestination(s, fig(s, 2), fig(s, 6))).toEqual(H(6, 4)); // the next open hex
+
+    // with the other closer hex occupied as well, there is nowhere to pull to
+    const blocked = place(s, 7, 6, 4);
+    expect(dragDownDestination(blocked, fig(blocked, 2), fig(blocked, 6))).toBeNull();
+
+    // a real wounding attack pulls Kesh to (6,4), never into the tree
+    for (let seed = 1n; seed < 200n; seed++) {
+      let g = place(place(place(only(activeTurn(game(board, seed), P(0), 'chainspeaker_orra', 'kesh_brokenchain'), 2, 6, 7), 2, 3, 1), 6, 6, 5), 7, 13, 9);
+      let events: GameEvent[];
+      [g, events] = doCmd(g, attackFigure(P(0), 2, 6));
+      const resolved = ofType(events, 'AttackResolved');
+      expect(resolved).toHaveLength(1);
+      if (resolved[0]!.wounds === 0) continue;
+      const pulls = ofType(events, 'FigurePulled');
+      expect(pulls).toHaveLength(1);
+      expect(pulls[0]).toEqual({ type: 'FigurePulled', figureId: 6, from: H(6, 5), to: H(6, 4) });
+      expect(fig(g, 6).hex).toEqual(H(6, 4));
+      for (const f of g.figures.values()) expect(board.tiles.get(hexKey(f.hex))!.feature).toBe('None');
+      return;
+    }
+    expect.fail('no wounding attack found');
   });
 
   // ---------- move preview ----------

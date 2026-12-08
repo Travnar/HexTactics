@@ -24,14 +24,14 @@ Map from the C# rules (`src/Tactics.Rules`) to this package. Rows are filled in 
 | `GameSetup.cs` | `src/gameSetup.ts` (`Create` is `createGame`, `UnitId` is `unitId`, `CopyOf` is `copyOf`, `BoardCenter` is `boardCenter`) |
 | `PlayerView.cs` | `src/playerView.ts` (`For` is `viewFor`, `FaceDown` is `faceDown`, `Hidden` is `HIDDEN`) |
 | `Facings.cs` | `src/facings.ts` (`SeesHex`/`Sees`/`IsBehind` are `seesHex`/`sees`/`isBehind`) |
-| `Coffers.cs` | `src/coffers.ts` (`Deal` is `dealCoffers`, `ShrineOf` is `shrineOf`; `OpenIfOnCoffer` is a Task 9 stub that does nothing) |
+| `Coffers.cs` | `src/coffers.ts` (`Deal` is `dealCoffers`, `ShrineOf` is `shrineOf`, `OpenIfOnCoffer` is `openIfOnCoffer`; the private `OpenAt` is `openAt`) |
 | `GameRules.cs` | `src/gameRules.ts` (`Apply` is `apply`; orders, Feint, initiative, turn flow, `DoMove`, `DoTurn`, `DoAttack`, `StrikeMover`, `EndActivation`, round end, victory; `ApplyWounds`, `CheckActive`, `CheckOwnFigure` and `BurnIfOnLava` are `applyWounds`, `checkActive`, `checkOwnFigure` and `burnIfOnLava`. `UseSpecialAttack` (Task 10) answers `'not ported yet'`) |
 | `LegalCommands.cs` | `src/legalCommands.ts` (`ForTurn` is `legalCommandsForTurn`) |
 | `Movement.cs` | `src/movement.ts` (`Movement` and `MovePreview`: `movePoints`, `stepCost`, `fallDice`, `isLava`, `burns`, `canStep`, `reachable`, `tailFor`, `landingFacings`, `defaultFacing`, `tailAfter`, `landedTail`, `walkedTail`, `level`, `preview`) and `src/disengage.ts` (the `Disengage` class: `Strikers` is `disengageStrikers`, plus `strikersForStep`, `takeOffStrikers`; `Movement.Footprint` is `footprintAt`). `reachable` returns a `Map` keyed by `hexKey` |
 | `LineOfSight.cs` | `src/lineOfSight.ts` (`Has(s, from, to)` is `hasLineOfSight`, `Between` is `sightBetween`) |
 | `Combat.cs` | `src/combat.ts` (all of it) |
-| `Abilities.cs` | `src/abilities.ts`, PARTIAL: the pure card checks are ported (`ignoresHeightDefense`, `ignoresDisengage`, `hasLeap`, `attacksPerActivation`, `hasAttackLeft`, `mayAttack`, `walksOnEmbers`, `flies`); `attackBonuses`, `defenseBonuses`, `mends`, `bellFor`, `provokes` and `afterWoundingAttack` are stubs marked `TODO(Task 9)` that give nothing |
-| `Shrines.cs` | STUB `src/shrines.ts` (`Bonus` is `shrineBonus`, returns 0; `ClaimIfOnShrine` is `claimIfOnShrine`, does nothing), `TODO(Task 9)` |
+| `Abilities.cs` | `src/abilities.ts` (all of it; the id constants are `ABILITY_IDS` in `unitCard.ts`. The C# `(string Name, int Dice)` tuple is `AbilityDice = { name, dice }`; `Mends` returns `{ healer, patient }` pairs; `DragDownDestination` is `dragDownDestination`, `AfterWoundingAttack` is `afterWoundingAttack`) |
+| `Shrines.cs` | `src/shrines.ts` (`Holder` is `shrineHolder`, `Held` is `shrinesHeld`, `Bonus` is `shrineBonus`, `ClaimIfOnShrine` is `claimIfOnShrine`) |
 | `Carrying.cs` | STUB `src/carrying.ts` (`Problem` is `carryProblem`, refuses any non-empty carried list with `'not ported yet'`; `SetDown` is `setDown`, does nothing), `TODO(Task 10)` |
 | `SpecialAttacks.cs` | STUB `src/specialAttacks.ts` (`specialAttacksOf`, `mayUseSpecial`, `specialTargets` give no options; `Ward` is `ward`, never turns wounds aside), `TODO(Task 10)` |
 
@@ -66,7 +66,7 @@ Every `foreach`/LINQ over `Orders`, `Feints`, `RevealedCount`, `Units` and `Coff
 - `StartNextTurn`, `EndRound`, `EndGame`: lookups by key only. The round-limit winner uses `OrderByDescending(Life)` over
   `TeamsStanding` (player order, via `Players`); stable, so equal teams keep that order and only the first two are compared.
 - `ApplyWounds`: `TeamsStanding` is derived from `Players`, not from a dictionary.
-- Nothing in Task 7 enumerates `Units` or `Coffers`. (`Coffers.OpenAt`, Task 8, only looks up and removes by key.)
+- Nothing in Task 7 enumerates `Units` or `Coffers`. (`Coffers.OpenAt`, ported in Task 9, only looks up and removes by key.)
 - `legalCommandsForTurn`: figures sorted by id; destinations sorted by (q, r) as C# does.
 
 ## Movement search order (Task 8)
@@ -93,6 +93,23 @@ Nothing in Movement, LineOfSight, Combat or the move/turn/attack handlers enumer
 **C# bug kept:** a `MoveFigure` for a large figure with an out-of-range `Facing` (say 6) throws in C#
 (`Hex.Directions[6]` in `ReachableLarge`, before the facing is validated) instead of being refused. The TS port throws
 too (a `TypeError`), rather than returning an error. A one-hex figure's bad facing is refused normally in both.
+
+## Abilities, shrines and coffers (Task 9)
+
+Every enumeration in `Abilities.cs`, `Shrines.cs` and `Coffers.cs` was checked for order:
+
+- **Figures only, never a hash-ordered dictionary.** `DefenseBonuses` (Shield Wall: `Any`), `HoldsFast` (`All`), `Held`
+  (`Sum`) and `Holder` (`FigureAt`) don't depend on order. `Mends`, `BellFor` and `DragDownDestination` sort on a total key
+  (healer id; wounds descending then id; distance then id; distance then q then r), so input order can't change the
+  result. The TS still reads figures through `sortedById`, as everywhere else.
+- **Footprint order.** `ClaimIfOnShrine` and `OpenIfOnCoffer` walk the figure's footprint, head then tail, so a large
+  figure's `ShrineClaimed` / `CofferOpened` events come head first. `footprint` keeps that order.
+- **`Coffers` and shrine holdings are never enumerated.** `OpenAt` looks up and removes one hex by key; which team holds a
+  shrine is worked out from the figures, not from a dictionary. So no `Hex`- or `PlayerId`-keyed hash order reaches a result
+  or an event, and nothing needed reproducing.
+- **Module cycle.** As in C#, `abilities.ts` and `coffers.ts` call back into `gameRules.ts` (`burnIfOnLava`,
+  `applyWounds`), which imports them. Only functions cross the cycle, and only at call time, so ES module order is safe.
+- `Facings.SeesHex` now calls `seesAllRound` (Watchful), as C# calls `Abilities.SeesAllRound`.
 
 ## Setup and state notes
 

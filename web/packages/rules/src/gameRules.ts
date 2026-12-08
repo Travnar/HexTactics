@@ -177,7 +177,6 @@ function endGame(s: GameState, winner: TeamId | null, events: GameEvent[]): Game
 function doEnd(s: GameState, e: EndActivation, events: GameEvent[]): Outcome {
   const err = checkActive(s, e.player);
   if (err !== null) return [s, err];
-  // TODO(Task 9): `mends` is a stub returning no pairs until Abilities.cs is ported.
   for (const { healer, patient } of mends(s)) {
     const p = s.figures.get(patient.id)!;
     const healed = Math.min(MEND_HEAL, p.wounds);

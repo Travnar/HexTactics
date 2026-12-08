@@ -1,13 +1,14 @@
 // Ported from tests/Tactics.Rules.Tests/UniqueAndTypesTests.cs
-// Deferred: ATypedBell_RingsOnlyForItsKin (needs Abilities.BellFor and Combat.DefenseModifiers) -> Task 9.
 import { describe, expect, it } from 'vitest';
+import { bellFor } from '../src/abilities';
+import { defenseModifiers } from '../src/combat';
 import { assignOrders } from '../src/commands';
 import { loadCards } from '../src/cardLoader';
 import { validateDraft } from '../src/draft';
 import { createGame, unitId } from '../src/gameSetup';
 import { livingFigures } from '../src/gameState';
-import type { Army } from '../src/unitCard';
-import { P, cards, flat, slots } from './helpers/testGames';
+import { ABILITY_IDS, type Army, get } from '../src/unitCard';
+import { P, cards, flat, place, slots, twoPlayer } from './helpers/testGames';
 import { doCmd } from './helpers/driver';
 
 const BUDGET = 1000, ZONE = 30;
@@ -51,5 +52,19 @@ describe('UniqueAndTypesTests', () => {
 
     // each copy takes its own order markers
     doCmd(s, assignOrders(P(0), ['0:gaol_sentinels', '0:gaol_sentinels#2', '0:warden_halveth']));
+  });
+
+  it('ATypedBell_RingsOnlyForItsKin', () => {
+    // Orra gets Ilke's Ember Hymn (Ashborn only). Her teammates: Halveth (Human) and a Sentinel (Human); Kesh is the foe.
+    let s = twoPlayer(1n, flat(14, 10));
+    const hymn = get(cards().get('ilke_ashmother')!, ABILITY_IDS.GaolBell)!;
+    s = { ...s, cards: new Map(s.cards).set('chainspeaker_orra', { ...s.cards.get('chainspeaker_orra')!, abilities: [hymn] }) };
+    s = place(place(place(s, 2, 3, 5), 1, 4, 5), 6, 5, 5);
+    expect(bellFor(s, s.figures.get(1)!)).toBeNull();
+
+    // Make Halveth Ashborn: now the hymn reaches him.
+    s = { ...s, cards: new Map(s.cards).set('warden_halveth', { ...s.cards.get('warden_halveth')!, kin: 'Ashborn' }) };
+    expect(bellFor(s, s.figures.get(1)!)!.id).toBe(2);
+    expect(defenseModifiers(s, s.figures.get(6)!, s.figures.get(1)!).some((m) => m.abilityName === 'Ember Hymn')).toBe(true);
   });
 });
