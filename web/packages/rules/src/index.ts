@@ -34,3 +34,5 @@ export * from './movement';
 export * from './disengage';
 export * from './lineOfSight';
 export * from './combat';
+export * from './carrying';
+export * from './specialAttacks';

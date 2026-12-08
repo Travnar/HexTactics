@@ -1,15 +1,17 @@
 // Ported from tests/Tactics.Rules.Tests/FacingCombatTests.cs
-// Deferred to Task 10: FromBehind_DoesNotApplyToAreaAttacksOrOmenStrikes and SpecialAttacks_AimOnlyInFront (special attacks
-// and powers; the OrraWith helper comes with them).
 import { describe, expect, it } from 'vitest';
 import { attackDice, attackModifiers, canAttack } from '../src/combat';
-import { attackFigure, moveFigure } from '../src/commands';
+import { attackFigure, moveFigure, useSpecialAttack } from '../src/commands';
 import { BEHIND_BONUS_DICE } from '../src/constants';
 import type { GameEvent } from '../src/events';
 import { type GameState, figureDistanceToHex } from '../src/gameState';
-import { DIRECTIONS, fromOffsetOddR, hex, hexAdd } from '../src/hex';
+import { DIRECTIONS, fromOffsetOddR, hex, hexAdd, hexEq } from '../src/hex';
+import { seesHex } from '../src/facings';
 import { preview } from '../src/movement';
+import { specialTargets } from '../src/specialAttacks';
+import { ABILITY_IDS as A, type CardAbility, cardAbility, settingsOf } from '../src/unitCard';
 import { allOrders, doCmd, endUntilActive, reject, three } from './helpers/driver';
+import { exchangePower, powerReady } from './helpers/specials';
 import { P, face, flat, only, place, twoPlayer } from './helpers/testGames';
 
 // 1 Halveth (melee), 2 Orra (range 5), 3-5 Sentinels | 6 Kesh (melee), 7 Vell, 8-10 Skirmishers
@@ -24,6 +26,18 @@ function active(): GameState {
   for (const [id, c, r] of spots) s = place(s, id, c, r);
   return face(s, 1, 0);
 }
+
+/** Orra acting at (4,5) facing east, with `special` as her only ability. */
+function orraWith(special: CardAbility): GameState {
+  let s = twoPlayer(1n, flat(14, 10));
+  [s] = allOrders(s, three('chainspeaker_orra'), three('kesh_brokenchain'));
+  [s] = endUntilActive(s, P(0));
+  s = { ...s, cards: new Map(s.cards).set('chainspeaker_orra', { ...s.cards.get('chainspeaker_orra')!, abilities: [special] }) };
+  return face(place(s, 2, 4, 5), 2, 0);
+}
+
+const Burst = cardAbility(A.AreaAttack, 'Firepot', settingsOf(['shape', 'burst'], ['range', 5], ['radius', 1], ['dice', 2]));
+const Omen = cardAbility(A.OmenStrike, 'Hex of Rust', settingsOf(['range', 5], ['needed', 11], ['wounds', 2]));
 
 const fig = (s: GameState, id: number) => s.figures.get(id)!;
 
@@ -68,12 +82,41 @@ describe('FacingCombatTests', () => {
     expect(attackDice(s, fig(s, 1), fig(s, 6))).toBe(fromBehind - 1);
   });
 
+  it('FromBehind_DoesNotApplyToAreaAttacksOrOmenStrikes', () => {
+    let s = face(place(orraWith(Burst), 6, 6, 5), 6, 0); // Kesh looks east, away from Orra
+    let events: GameEvent[];
+    [s, events] = doCmd(s, useSpecialAttack(P(0), 2, A.AreaAttack, H(6, 5)));
+    const resolved = events.filter((e) => e.type === 'SpecialAttackResolved');
+    expect(resolved).toHaveLength(1);
+    expect(resolved[0]!.attackFaces).toHaveLength(2);
+
+    s = face(place(orraWith(Omen), 6, 6, 5), 6, 0);
+    [s, events] = doCmd(s, useSpecialAttack(P(0), 2, A.OmenStrike, H(6, 5)));
+    const omens = events.filter((e) => e.type === 'OmenRolled');
+    expect(omens).toHaveLength(1);
+    expect(omens[0]!.needed).toBe(11);
+  });
+
   it('TheDefender_DoesNotTurn', () => {
     let s = face(place(active(), 6, 6, 4), 6, 0);
     [s] = doCmd(s, attackFigure(P(0), 1, 6));
     expect(fig(s, 1).facing).toBe(0);
     const kesh = s.figures.get(6);
     if (kesh !== undefined) expect(kesh.facing).toBe(0);
+  });
+
+  it('SpecialAttacks_AimOnlyInFront', () => {
+    let s = orraWith(Burst);
+    const targets = specialTargets(s, fig(s, 2), Burst);
+    expect(targets.some((h) => hexEq(h, H(6, 5)))).toBe(true);
+    expect(targets.some((h) => hexEq(h, H(2, 5)))).toBe(false);
+    for (const h of targets) expect(seesHex(s, fig(s, 2), h)).toBe(true);
+
+    // Halveth at (5,4) with the Sentinels below it at (5,6),(6,6),(7,6).
+    s = face(powerReady(exchangePower), 1, 1);
+    expect(specialTargets(s, fig(s, 1), exchangePower)).toHaveLength(0);
+    s = face(s, 1, 4);
+    expect(specialTargets(s, fig(s, 1), exchangePower).some((h) => hexEq(h, H(5, 6)))).toBe(true);
   });
 
   it('Disengage_OnlyFromEnemiesFacingTheMover', () => {

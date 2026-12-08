@@ -20,7 +20,7 @@ export function legalCommandsForTurn(s: GameState): Command[] {
   const act = s.current;
   if (s.phase !== 'Turns' || act === null) return result;
   const p = activePlayer(s);
-  const figures = livingFiguresOfUnit(s, s.units.get(act.unitId)!).sort((a, b) => a.id - b.id);
+  const figures = [...livingFiguresOfUnit(s, s.units.get(act.unitId)!)].sort((a, b) => a.id - b.id);
   if (act.attacked.size === 0) {
     for (const f of figures.filter((f) => !act.moved.has(f.id))) {
       const plain = reachable(s, f.id, false);

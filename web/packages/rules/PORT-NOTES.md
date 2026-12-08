@@ -25,15 +25,15 @@ Map from the C# rules (`src/Tactics.Rules`) to this package. Rows are filled in 
 | `PlayerView.cs` | `src/playerView.ts` (`For` is `viewFor`, `FaceDown` is `faceDown`, `Hidden` is `HIDDEN`) |
 | `Facings.cs` | `src/facings.ts` (`SeesHex`/`Sees`/`IsBehind` are `seesHex`/`sees`/`isBehind`) |
 | `Coffers.cs` | `src/coffers.ts` (`Deal` is `dealCoffers`, `ShrineOf` is `shrineOf`, `OpenIfOnCoffer` is `openIfOnCoffer`; the private `OpenAt` is `openAt`) |
-| `GameRules.cs` | `src/gameRules.ts` (`Apply` is `apply`; orders, Feint, initiative, turn flow, `DoMove`, `DoTurn`, `DoAttack`, `StrikeMover`, `EndActivation`, round end, victory; `ApplyWounds`, `CheckActive`, `CheckOwnFigure` and `BurnIfOnLava` are `applyWounds`, `checkActive`, `checkOwnFigure` and `burnIfOnLava`. `UseSpecialAttack` (Task 10) answers `'not ported yet'`) |
+| `GameRules.cs` | `src/gameRules.ts` (`Apply` is `apply`; orders, Feint, initiative, turn flow, `DoMove`, `DoTurn`, `DoAttack`, `StrikeMover`, `EndActivation`, round end, victory; `ApplyWounds`, `CheckActive`, `CheckOwnFigure` and `BurnIfOnLava` are `applyWounds`, `checkActive`, `checkOwnFigure` and `burnIfOnLava`. `UseSpecialAttack` goes to `doSpecialAttack` in `specialAttacks.ts`) |
 | `LegalCommands.cs` | `src/legalCommands.ts` (`ForTurn` is `legalCommandsForTurn`) |
 | `Movement.cs` | `src/movement.ts` (`Movement` and `MovePreview`: `movePoints`, `stepCost`, `fallDice`, `isLava`, `burns`, `canStep`, `reachable`, `tailFor`, `landingFacings`, `defaultFacing`, `tailAfter`, `landedTail`, `walkedTail`, `level`, `preview`) and `src/disengage.ts` (the `Disengage` class: `Strikers` is `disengageStrikers`, plus `strikersForStep`, `takeOffStrikers`; `Movement.Footprint` is `footprintAt`). `reachable` returns a `Map` keyed by `hexKey` |
 | `LineOfSight.cs` | `src/lineOfSight.ts` (`Has(s, from, to)` is `hasLineOfSight`, `Between` is `sightBetween`) |
 | `Combat.cs` | `src/combat.ts` (all of it) |
 | `Abilities.cs` | `src/abilities.ts` (all of it; the id constants are `ABILITY_IDS` in `unitCard.ts`. The C# `(string Name, int Dice)` tuple is `AbilityDice = { name, dice }`; `Mends` returns `{ healer, patient }` pairs; `DragDownDestination` is `dragDownDestination`, `AfterWoundingAttack` is `afterWoundingAttack`) |
 | `Shrines.cs` | `src/shrines.ts` (`Holder` is `shrineHolder`, `Held` is `shrinesHeld`, `Bonus` is `shrineBonus`, `ClaimIfOnShrine` is `claimIfOnShrine`) |
-| `Carrying.cs` | STUB `src/carrying.ts` (`Problem` is `carryProblem`, refuses any non-empty carried list with `'not ported yet'`; `SetDown` is `setDown`, does nothing), `TODO(Task 10)` |
-| `SpecialAttacks.cs` | STUB `src/specialAttacks.ts` (`specialAttacksOf`, `mayUseSpecial`, `specialTargets` give no options; `Ward` is `ward`, never turns wounds aside), `TODO(Task 10)` |
+| `Carrying.cs` | `src/carrying.ts` (all of it: `Cards` is `carryCards`, `MaxFigures` is `carryMaxFigures`, `Eligible` is `carryEligible`, `SetDownHexes` is `setDownHexes` (`lifted` is a `ReadonlySet<number>`), `Problem` is `carryProblem`, `SetDown` is `setDown`) |
+| `SpecialAttacks.cs` | `src/specialAttacks.ts` (all of it except `IsSpecial`/`IsPower`, which are `isSpecial`/`isPower` in `unitCard.ts`: `Of` is `specialAttacksOf`, `MayUse` is `mayUseSpecial`, `Targets` is `specialTargets`, `Area` is `specialArea`, `RaiseFrom` is `raiseFrom`, `Victims` is `specialVictims`, `Do` is `doSpecialAttack`, `Ward` is `ward`, `OmenChance` is `omenChance`) |
 
 ## Iteration order of state dictionaries
 
@@ -111,6 +111,46 @@ Every enumeration in `Abilities.cs`, `Shrines.cs` and `Coffers.cs` was checked f
   `applyWounds`), which imports them. Only functions cross the cycle, and only at call time, so ES module order is safe.
 - `Facings.SeesHex` now calls `seesAllRound` (Watchful), as C# calls `Abilities.SeesAllRound`.
 
+## Flying, carrying, special attacks and powers (Task 10)
+
+- **Order.** No `Hex`- or `PlayerId`-keyed dictionary order reaches a result or an event here, so nothing needed
+  reproducing:
+  - `Targets` reads `Board.Tiles` (hash-ordered by `Hex`) for bursts and Blink, but every list is then sorted by (q, r),
+    a total key, and the tiles are distinct hexes. `Area` sorts a burst the same way; a line is built step by step.
+  - `Targets` for omen strikes and Exchange, `Eligible` and `Victims` read figures by ascending id (`sortedById`).
+  - `RaiseFrom` reads `Units` (hash-ordered by string id) but sorts by (fallen descending, id ordinal), a total key. The
+    TS compares the ids with `<`, which is UTF-16 code-unit order, as `StringComparer.Ordinal` is.
+  - `SetDownHexes` walks the destination's neighbors in `Hex.Directions` order and then sorts by (q, r).
+- **Event order** follows C# exactly: an area attack rolls the attack dice, then each victim's defense in id order, emits
+  `SpecialAttackResolved`, then wards and wounds each hit in turn, stopping once the game is over. Carried figures are all
+  set down (each `FigureCarried`) before any of them opens a coffer or claims a shrine.
+- **Module cycle.** `specialAttacks.ts` imports `checkOwnFigure`, `applyWounds` and `burnIfOnLava` from `gameRules.ts`,
+  which imports it back (as C#). Only functions cross the cycle, at call time.
+- **C# behaviour kept (latent, no real card hits it):** Blink and Exchange move only a figure's head, so a large figure
+  with either power would leave its tail behind (Exchange never picks a large *partner*, but nothing stops a large
+  *user*). Both TS and C# do this. No card in `cards.json` is large and has Blink or Exchange (the large cards are
+  `ruinmaw` and `old_tether`).
+- **Replay records.** The replay writer (`tools/Replays/ReplayJson.cs`) tags every nested record with its C# type name, so
+  each `SpecialAttackResolved.hits` entry carries `"type": "SpecialHit"`. The TS `SpecialHit` is a plain record without
+  a `type` (see `events.ts`); the replay comparison must drop that tag (Task 11).
+- **Tests.**
+  - `CarryTests.Ready` and `PowerTests.Ready`/`Power`/`Exchange`/`Blink`/`Raise` are `carryReady`, `powerReady`, `power`,
+    `exchangePower`, `blinkPower` and `raisePower` in `test/helpers/specials.ts`, shared with the facing tests.
+    `FacingCombatTests.OrraWith` is `orraWith` in `facingCombat.test.ts`.
+  - `[web] no command is unported` (in `specialAttack.test.ts`) sends one illegal command of every type and checks that
+    none answers `'not ported yet'`.
+  - `web/scripts/count-ported-tests.mjs` compares the C# cases (each `[Fact]` and `[InlineData]` row, by class) with the
+    vitest cases (each `it` and each `it.each` row, by top-level `describe`), leaving out `[web] ` tests and the files
+    `numbers.test.ts`, `replay.test.ts` and `gameInfo.test.ts`. `HexTests.GameInfo_HasWorkingTitle` had only been ported
+    as the Task 1 smoke test in `gameInfo.test.ts`, under another name; it is now in `hex.test.ts` under its C# name,
+    and `gameInfo.test.ts` is left out of the count as a duplicate. The totals are 457 and 457.
+
+### Parity fixes
+
+None were needed. With Task 10 in place, the throwaway replay check (not committed; Task 11 commits `replay.test.ts`)
+matches all 48 match files end to end: every command accepted, every step's events equal (12254 steps), and the final
+state (round, phase, winner, draw, RNG state and every figure) equal in all 48.
+
 ## Setup and state notes
 
 - `createGame` takes `seed: bigint`; `rules` defaults to `DEFAULT_MATCH_RULES`. `PlayerId` is a plain number, so
@@ -173,7 +213,7 @@ ability fired; only the events above prove that.
   (no removals). `findCards` filters in that order and sorts with a comparator that ends in `name` (OrdinalIgnoreCase)
   then `id` (ordinal). Since ids are unique the sort key is total, so input order cannot change the result (a
   `[web]` test reverses the input to check it). The upper-casing for OrdinalIgnoreCase is `toUpperCase()`, which differs
-  from .NET's per-char invariant upper-casing only for characters like `ß`.
+  from .NET's per-char invariant upper-casing only for characters like `ÃŸ`.
 - **`DraftSession`.** The seat shuffle uses the ported `Rng` exactly as C# (`seed` is a `bigint`). `Options` is sorted by
   card id, ordinal. State is a plain object; refused commands return the same session object.
 - **Not ported here.** `TurnDraftPicker` (AI). `MatchRulesTests` cases `NoRulesGiven_UsesDefault`,

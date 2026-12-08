@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { GAME_TITLE } from '../src/gameInfo';
 import { DIRECTIONS, distance, fromOffsetOddR, hex, hexKey, lineTo, neighbors, toOffsetOddR } from '../src/hex';
 
 describe('HexTests', () => {
@@ -46,6 +47,10 @@ describe('HexTests', () => {
   it('OddR_OddRowsShiftRight', () => {
     expect(fromOffsetOddR(0, 1)).toEqual(hex(0, 1));
     expect(fromOffsetOddR(0, 2)).toEqual(hex(-1, 2));
+  });
+
+  it('GameInfo_HasWorkingTitle', () => {
+    expect(GAME_TITLE).toBe('Champions of Shackle');
   });
 });
 

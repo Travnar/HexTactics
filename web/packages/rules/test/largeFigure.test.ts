@@ -1,7 +1,5 @@
 // Ported from tests/Tactics.Rules.Tests/LargeFigureTests.cs (Game and Ready live in helpers/largeFigure.ts, WithTail in
 // helpers/testGames.ts).
-// Deferred to Task 10: AnAreaAttackCatchesItOnce_EvenWithBothHexesInside, Exchange_NeverSwapsWithIt and
-// Blink_NeverLandsOnItsTail (SpecialAttacks).
 import { describe, expect, it } from 'vitest';
 import { dragDownDestination } from '../src/abilities';
 import { boardWith, tileAt } from '../src/board';
@@ -17,6 +15,8 @@ import { DIRECTIONS, distance, fromOffsetOddR, hexEq, hexFromKey, hexKey, hexSub
 import { sightBetween } from '../src/lineOfSight';
 import { shrinesHeld } from '../src/shrines';
 import { landingFacings, preview, reachable, tailAfter, tailFor } from '../src/movement';
+import { specialTargets, specialVictims } from '../src/specialAttacks';
+import { ABILITY_IDS, cardAbility, settingsOf } from '../src/unitCard';
 import { sortedById } from '../src/util';
 import { P, faceToward, place } from './helpers/testGames';
 import { doCmd } from './helpers/driver';
@@ -180,8 +180,31 @@ describe('LargeFigureTests', () => {
     expect(defenseModifiers(s, s.figures.get(6)!, s.figures.get(1)!).some((m) => m.kind === 'HigherGround')).toBe(true);
   });
 
+  it('AnAreaAttackCatchesItOnce_EvenWithBothHexesInside', () => {
+    const s = ready();
+    const burst = cardAbility(ABILITY_IDS.AreaAttack, 'Burst', settingsOf(['shape', 'burst'], ['dice', 2], ['range', 6], ['radius', 1]));
+    const victims = specialVictims(s, s.figures.get(2)!, burst, H(5, 4));
+    expect(victims.filter((v) => v.id === 1)).toHaveLength(1);
+  });
+
+  // ---------- what can't move it ----------
+
   it('DragDown_NeverPullsIt', () => {
     const s = place(ready(), 2, 9, 4); // Orra has Drag Down
     expect(dragDownDestination(s, s.figures.get(2)!, s.figures.get(1)!)).toBeNull();
+  });
+
+  it('Exchange_NeverSwapsWithIt', () => {
+    const s = place(ready(), 2, 7, 4);
+    const exchange = cardAbility(ABILITY_IDS.Exchange, 'Swap', settingsOf(['range', 4]));
+    const targets = specialTargets(s, s.figures.get(2)!, exchange);
+    expect(targets.some((h) => hexEq(h, H(5, 4)))).toBe(false);
+    expect(targets.some((h) => hexEq(h, H(4, 4)))).toBe(false);
+  });
+
+  it('Blink_NeverLandsOnItsTail', () => {
+    const s = place(ready(), 2, 7, 4);
+    const blink = cardAbility(ABILITY_IDS.Blink, 'Blink', settingsOf(['range', 4]));
+    expect(specialTargets(s, s.figures.get(2)!, blink).some((h) => hexEq(h, H(4, 4)))).toBe(false);
   });
 });

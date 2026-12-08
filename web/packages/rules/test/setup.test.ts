@@ -1,8 +1,8 @@
 // Ported from tests/Tactics.Rules.Tests/SetupTests.cs
-// Deviation: Cards_MatchSpecTable reads the carry ability's "cards" setting inline, since Carrying.Cards is not ported yet.
 import { describe, expect, it } from 'vitest';
 import type { Board, Tile } from '../src/board';
 import { tile } from '../src/board';
+import { carryCards } from '../src/carrying';
 import { MAX_PLAYERS } from '../src/constants';
 import { ArgumentException } from '../src/errors';
 import { toward } from '../src/facings';
@@ -12,7 +12,7 @@ import {
   type GameState, type PlayerSlot,
 } from '../src/gameState';
 import { hex, hexEq, hexKey } from '../src/hex';
-import { ABILITY_IDS, get, has, settingsInt, settingsText } from '../src/unitCard';
+import { ABILITY_IDS, get, has, settingsInt } from '../src/unitCard';
 import { sortedById } from '../src/util';
 import { P, armies, cards, fig, flat, ridge, slots, twoPlayer } from './helpers/testGames';
 
@@ -24,9 +24,7 @@ describe('SetupTests', () => {
     expect(settingsInt(get(c.get('ossery_linkbinder')!, ABILITY_IDS.Exchange)!.settings, 'range', 0)).toBe(4);
     expect(settingsInt(get(c.get('tamsin_slipchain')!, ABILITY_IDS.Blink)!.settings, 'range', 0)).toBe(4);
     expect(has(c.get('vessa_ashwhisper')!, ABILITY_IDS.Raise)).toBe(true);
-    const carryCards = settingsText(get(c.get('brakka_haulbreaker')!, ABILITY_IDS.Carry)!.settings, 'cards', '')
-      .split(',').map((x) => x.trim()).filter((x) => x.length > 0);
-    expect(carryCards).toEqual(['ashmark_skirmishers']);
+    expect(carryCards(get(c.get('brakka_haulbreaker')!, ABILITY_IDS.Carry)!)).toEqual(['ashmark_skirmishers']);
     const kesh = c.get('kesh_brokenchain')!;
     expect([kesh.life, kesh.move, kesh.range, kesh.attack, kesh.defense, kesh.climb]).toEqual([6, 5, 1, 4, 2, 2]);
     expect(has(kesh, 'leap')).toBe(true);

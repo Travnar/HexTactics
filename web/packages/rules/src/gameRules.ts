@@ -1,6 +1,6 @@
 // Ported from src/Tactics.Rules/GameRules.cs: the command dispatch, orders (with the Feint), initiative, the turn flow,
 // moving, turning, attacking, end of activation, end of round, elimination, victory and the round limit.
-// SpecialAttacks.Do is Task 10; UseSpecialAttack answers 'not ported yet' until then.
+// UseSpecialAttack is handled by SpecialAttacks.Do (specialAttacks.ts: doSpecialAttack).
 import { afterWoundingAttack, flies, hasAttackLeft, hasLeap, ignoresDisengage, mayAttack, mends, provokes } from './abilities';
 import { type PlayerId, type TeamId, tileAt } from './board';
 import { carryProblem, setDown } from './carrying';
@@ -18,7 +18,7 @@ import {
 import { type Hex, hexEq, hexKey } from './hex';
 import { burns, defaultFacing, fallDice, landingFacings, reachable, tailFor } from './movement';
 import { claimIfOnShrine } from './shrines';
-import { ward } from './specialAttacks';
+import { doSpecialAttack, ward } from './specialAttacks';
 
 /** A handler's result: the new state and an error, or null when the command succeeded. */
 type Outcome = readonly [GameState, string | null];
@@ -35,9 +35,7 @@ export function apply(s: GameState, c: Command): ApplyResult {
     case 'MoveFigure': outcome = doMove(s, c, events); break;
     case 'TurnFigure': outcome = doTurn(s, c, events); break;
     case 'AttackFigure': outcome = doAttack(s, c, events); break;
-    case 'UseSpecialAttack': // TODO(Task 10): SpecialAttacks.Do
-      outcome = [s, 'not ported yet'];
-      break;
+    case 'UseSpecialAttack': outcome = doSpecialAttack(s, c, events); break;
     default: outcome = [s, 'Unknown command.'];
   }
   const [next, error] = outcome;

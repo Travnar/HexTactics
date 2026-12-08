@@ -86,7 +86,7 @@ export function mends(s: GameState): readonly { readonly healer: Figure; readonl
   const act = s.current;
   if (act === null || !s.units.has(act.unitId)) return result;
   const healed = new Set<number>();
-  const healers = livingFiguresOfUnit(s, s.units.get(act.unitId)!).sort((a, b) => a.id - b.id);
+  const healers = [...livingFiguresOfUnit(s, s.units.get(act.unitId)!)].sort((a, b) => a.id - b.id);
   for (const healer of healers) {
     if (!has(cardOf(s, healer), ABILITY_IDS.Mend) || act.attacked.has(healer.id)) continue;
     const owner = ownerOf(s, healer);

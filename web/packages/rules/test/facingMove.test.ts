@@ -1,19 +1,19 @@
 // Ported from tests/Tactics.Rules.Tests/FacingMoveTests.cs
-// Deferred to Task 10: Carried_FiguresTakeTheCarriersFacing (Carry), Raise_FacesTheRisenFigureAwayFromTheCaster (Raise) and
-// Blink_AndExchange_KeepFacings (Blink, Exchange).
 import { describe, expect, it } from 'vitest';
 import type { Terrain } from '../src/board';
 import { LAVA_WOUNDS } from '../src/constants';
-import { moveFigure } from '../src/commands';
+import { moveFigure, useSpecialAttack } from '../src/commands';
 import type { GameEvent } from '../src/events';
-import { clockwise, directionOf } from '../src/facings';
+import { clockwise, directionOf, toward } from '../src/facings';
 import { createGame } from '../src/gameSetup';
 import { type GameState, figureAt, heightAt } from '../src/gameState';
 import { distance, fromOffsetOddR, hex, hexEq, hexKey, neighbors, type Hex } from '../src/hex';
 import { defaultFacing, landingFacings, preview, reachable, tailFor } from '../src/movement';
 import { rng } from '../src/rng';
+import { ABILITY_IDS } from '../src/unitCard';
 import { allOrders, doCmd, endUntilActive, reject, three } from './helpers/driver';
 import { largeReady } from './helpers/largeFigure';
+import { blinkPower, carryReady, exchangePower, powerReady, raisePower } from './helpers/specials';
 import { P, armies, cards, faceToward, flat, place, slots } from './helpers/testGames';
 
 // 1 Halveth, 2 Orra, 3-5 Sentinels | 6 Kesh, 7 Vell, 8-10 Skirmishers
@@ -154,5 +154,34 @@ describe('FacingMoveTests', () => {
     expect(preview(s, 1, H(8, 4), false)!.endsOnLava).toBe(false);
     [s] = doCmd(s, moveFigure(P(0), 1, H(8, 4), false, null, 1));
     expect(s.figures.get(1)!.wounds).toBe(LAVA_WOUNDS);
+  });
+
+  it('Carried_FiguresTakeTheCarriersFacing', () => {
+    let s = carryReady();
+    [s] = doCmd(s, moveFigure(P(1), 6, H(8, 4), false, [{ figureId: 8, setDown: H(7, 3) }], 2));
+    expect(s.figures.get(6)!.facing).toBe(2);
+    expect(s.figures.get(8)!.facing).toBe(2);
+  });
+
+  it('Raise_FacesTheRisenFigureAwayFromTheCaster', () => {
+    let s = faceToward(powerReady(raisePower), 1, H(4, 4));
+    const figures = new Map(s.figures);
+    figures.delete(4);
+    s = { ...s, figures };
+    [s] = doCmd(s, useSpecialAttack(P(0), 1, ABILITY_IDS.Raise, H(4, 4)));
+    expect(s.figures.get(4)!.facing).toBe(toward(H(5, 4), H(4, 4)));
+    expect(s.figures.get(4)!.facing).toBe(3);
+  });
+
+  it('Blink_AndExchange_KeepFacings', () => {
+    let s = powerReady(blinkPower);
+    s = { ...s, figures: new Map(s.figures).set(1, { ...s.figures.get(1)!, facing: 1 }) };
+    [s] = doCmd(s, useSpecialAttack(P(0), 1, ABILITY_IDS.Blink, H(8, 4)));
+    expect(s.figures.get(1)!.facing).toBe(1);
+
+    s = powerReady(exchangePower);
+    s = { ...s, figures: new Map(s.figures).set(1, { ...s.figures.get(1)!, facing: 5 }).set(4, { ...s.figures.get(4)!, facing: 4 }) };
+    [s] = doCmd(s, useSpecialAttack(P(0), 1, ABILITY_IDS.Exchange, H(6, 6)));
+    expect([s.figures.get(1)!.facing, s.figures.get(4)!.facing]).toEqual([5, 4]);
   });
 });
