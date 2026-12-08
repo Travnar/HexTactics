@@ -57,3 +57,13 @@ dotnet run --project tools/Balance -c Release -- --games 400 --seed 1
 It plays N seeded 1v1 games on Chainridge between armies picked by the computer drafter (`ArmyDrafter`), then 200 games between the two preset armies (100 in each seat order). It prints each card's win rate when included and when not included, the presets' head-to-head win rates, and the draw rate. A draw counts as half a win. The output is plain text and the same for the same seed and data. 400 games plus the preset games take about 1.5 minutes in Release on a 12-thread machine (games run in parallel).
 
 The targets are every card between 45% and 55% when included and the presets between 40% and 60% against each other. The calibration history is in `docs/balance/2026-12-04-calibration.md`.
+
+## Web version
+
+A TypeScript port of the rules lives in `web/` (work in progress). It needs Node 22 or newer.
+
+```
+cd web
+npm install
+npm test
+```
