@@ -15,11 +15,13 @@
     "@shackle/ai": "*",
     "@shackle/protocol": "*",
     "@shackle/rules": "*",
-    "preact": "^11.3.0"
+    "preact": "^11.3.0",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@babel/core": "^7.28.0",
     "@preact/preset-vite": "^2.10.6",
+    "@types/three": "^0.187.0",
     "vite": "^8.4.2"
   }
 }

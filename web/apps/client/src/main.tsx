@@ -52,4 +52,10 @@ function App() {
   );
 }
 
-render(<App />, document.getElementById('app')!);
+const root = document.getElementById('app')!;
+if (new URLSearchParams(window.location.search).get('dev') === 'board') {
+  // Dev page: the table and terrain (src/dev/boardPreview.tsx), loaded on its own so the main page stays light.
+  void import('./dev/boardPreview').then(({ BoardPreview }) => render(<BoardPreview />, root));
+} else {
+  render(<App />, root);
+}
