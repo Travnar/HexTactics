@@ -1,5 +1,5 @@
 // Ported from src/Tactics.Rules/Abilities.cs. The ability id constants live in unitCard.ts as ABILITY_IDS.
-// Unit abilities: a card lists any number of them; every rule here asks `has(card, id)`. All are passive or automatic
+// Unit abilities: a card lists any number of them; every rule here asks `cardHas(card, id)`. All are passive or automatic
 // except Leap, a flag on MoveFigure.
 import { tileAt } from './board';
 import { openIfOnCoffer } from './coffers';

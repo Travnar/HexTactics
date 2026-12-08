@@ -1,5 +1,5 @@
 // Balance simulator: plays seeded 1v1 AI-vs-AI games on Chainridge and reports per-card and preset win rates.
-// A port of tools/Balance/Program.cs; the report is byte-identical to the C# tool's for the same --games and --seed.
+// A port of tools/Balance/Program.cs; the report matches the C# tool's line for line for the same --games and --seed (C# writes CRLF on Windows, this script LF).
 // Usage: npm run balance -- --games N --seed S
 // Output is plain text and deterministic for a given seed and data set.
 import { readFileSync } from 'node:fs';

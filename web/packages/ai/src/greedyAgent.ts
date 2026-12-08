@@ -1,5 +1,5 @@
 // Ported from src/Tactics.Ai/GreedyAgent.cs.
-import { type Command, type GameState, type PlayerId, type Rng, activePlayer, rng } from '@shackle/rules';
+import { type Command, type GameState, type PlayerId, type Rng, activePlayer, isEliminated, rng } from '@shackle/rules';
 import { type Agent, InvalidOperationException } from './agent';
 import { nextActivationCommand } from './activationPlanner';
 import { planOrders } from './orderPlanner';
@@ -13,7 +13,7 @@ export class GreedyAgent implements Agent {
   }
 
   decide(view: GameState, me: PlayerId): Command {
-    if (view.phase === 'AssignOrders') {
+    if (view.phase === 'AssignOrders' && !isEliminated(view, me)) {
       const [orders, next] = planOrders(view, me, this.rng);
       this.rng = next;
       return orders;

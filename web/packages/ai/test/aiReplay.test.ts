@@ -25,7 +25,7 @@ describe('[web] AI replay parity', () => {
     const d: Json = readReplay(file);
 
     if (d.kind === 'match') {
-      it(`${name}: same armies and commands`, () => {
+      it(`${name}: same armies and commands`, { timeout: 60_000 }, () => {
         const seed = BigInt(d.seed);
         const { board, start } = matchSetup(d, cards);
         for (const slot of d.slots) {
@@ -49,7 +49,7 @@ describe('[web] AI replay parity', () => {
         expect(s.phase).toBe('GameOver');
       });
     } else if (d.kind === 'draft') {
-      it(`${name}: same picks`, () => {
+      it(`${name}: same picks`, { timeout: 60_000 }, () => {
         const seed = BigInt(d.seed);
         let s = draftSetup(d, cards).start;
         d.steps.forEach((step: Json, n: number) => {

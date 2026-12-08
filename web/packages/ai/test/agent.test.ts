@@ -522,4 +522,11 @@ describe('AgentTests', () => {
     expect(activePlayer(s)).toBe(P(0));
     expect(() => new GreedyAgent(1n).decide(viewFor(s, P(1)), P(1))).toThrow('Agent asked to act when it has nothing to do.');
   });
+
+  it('[web] throws the clear error when an eliminated player is asked for orders', () => {
+    const s = twoPlayer(1n);
+    expect(s.phase).toBe('AssignOrders');
+    const dead: GameState = { ...s, figures: new Map([...s.figures].filter(([, f]) => s.units.get(f.unitId)!.owner !== P(1))) };
+    expect(() => new GreedyAgent(1n).decide(viewFor(dead, P(1)), P(1))).toThrow('Agent asked to act when it has nothing to do.');
+  });
 });

@@ -7,7 +7,7 @@ Map from the C# rules (`src/Tactics.Rules`) to this package. Every C# file in `s
 | `GameInfo.cs` | `src/gameInfo.ts` |
 | `Constants.cs` | `src/constants.ts` (the constants become `UPPER_SNAKE_CASE`, e.g. `MAX_ROUNDS`) |
 | `Rng.cs` | `src/rng.ts` (SplitMix64 on `BigInt` with a 64-bit mask; `Rng` is `{ state: bigint }`; `NextInt` is `nextInt`, the private `NextULong` is `nextU64`) |
-| `Dice.cs` | `src/dice.ts` (`Roll` is `roll`, `RollD20` is `rollD20`; both return `[result, nextRng]`) |
+| `Dice.cs` | `src/dice.ts` (`Roll` is `rollDice`, `RollD20` is `rollD20`; both return `[result, nextRng]`) |
 | `DiceModifier.cs` | `src/diceModifier.ts` (`DiceModifier` record and its constructor function `diceModifier`) |
 | `Hex.cs` | `src/hex.ts` (`hex`, `hexKey`, `hexEq`, `hexAdd`, `hexSub`, `distance`, `neighbors`, `lineTo`, `DIRECTIONS`, offset conversions) |
 | `Board.cs` | `src/board.ts` (`PlayerId` and `TeamId` are `number` aliases; `Shrine` is declared in `diceModifier.ts` and re-exported) |
@@ -23,7 +23,7 @@ Map from the C# rules (`src/Tactics.Rules`) to this package. Every C# file in `s
 | `MatchRules.cs`, `Draft.cs` (enum) | `src/matchRules.ts` (`Validate` is `validateMatchRules`, `Default` is `DEFAULT_MATCH_RULES`) |
 | `Draft.cs` | `src/draft.ts` (`Cost` is `draftCost`, `Figures` is `draftFigures`, `Validate` is `validateDraft`) |
 | `DraftSession.cs` | `src/draftSession.ts` (`Start`/`Pick`/`Pass`/`Replay` are `startDraft`/`draftPick`/`draftPass`/`replayDraft`; `draftApply` takes the `DraftPick`/`DraftPass` commands of `Tactics.Net` messages) |
-| `GameState.cs` | `src/gameState.ts` (members become free functions taking the state first: `activePlayer(s)`, `figureAt(s, h)`, `cardOf(s, f)`, ...; `Figure.DistanceTo(Hex)`/`DistanceTo(Figure)` are `figureDistanceToHex`/`figureDistance`; `LivingFigures(Unit)` is `livingFiguresOfUnit`; `RemainingLife(TeamId)` is `remainingLifeOfTeam`; `Slot(p)` is `slot(s, p)`) |
+| `GameState.cs` | `src/gameState.ts` (members become free functions taking the state first: `activePlayer(s)`, `figureAt(s, h)`, `cardOf(s, f)`, ...; `Figure.DistanceTo(Hex)`/`DistanceTo(Figure)` are `figureDistanceToHex`/`figureDistance`; `LivingFigures(Unit)` is `livingFiguresOfUnit`; `RemainingLife(TeamId)` is `remainingLifeOfTeam`; `Slot(p)` is `playerSlot(s, p)`) |
 | `Commands.cs` | `src/commands.ts` (plus constructor functions `assignOrders`, `moveFigure`, ... that supply the C# default arguments) |
 | `Events.cs` | `src/events.ts` (`ApplyResult` is here; `SpecialHit` is a plain record, not an event) |
 | `GameSetup.cs` | `src/gameSetup.ts` (`Create` is `createGame`, `UnitId` is `unitId`, `CopyOf` is `copyOf`, `BoardCenter` is `boardCenter`) |
@@ -32,13 +32,13 @@ Map from the C# rules (`src/Tactics.Rules`) to this package. Every C# file in `s
 | `Coffers.cs` | `src/coffers.ts` (`Deal` is `dealCoffers`, `ShrineOf` is `shrineOf`, `OpenIfOnCoffer` is `openIfOnCoffer`; the private `OpenAt` is `openAt`) |
 | `GameRules.cs` | `src/gameRules.ts` (`Apply` is `apply`; orders, Feint, initiative, turn flow, `DoMove`, `DoTurn`, `DoAttack`, `StrikeMover`, `EndActivation`, round end, victory; `ApplyWounds`, `CheckActive`, `CheckOwnFigure` and `BurnIfOnLava` are `applyWounds`, `checkActive`, `checkOwnFigure` and `burnIfOnLava`. `UseSpecialAttack` goes to `doSpecialAttack` in `specialAttacks.ts`) |
 | `LegalCommands.cs` | `src/legalCommands.ts` (`ForTurn` is `legalCommandsForTurn`) |
-| `Movement.cs` | `src/movement.ts` (`Movement` and `MovePreview`: `movePoints`, `stepCost`, `fallDice`, `isLava`, `burns`, `canStep`, `reachable`, `tailFor`, `landingFacings`, `defaultFacing`, `tailAfter`, `landedTail`, `walkedTail`, `level`, `preview`) and `src/disengage.ts` (the `Disengage` class: `Strikers` is `disengageStrikers`, plus `strikersForStep`, `takeOffStrikers`; `Movement.Footprint` is `footprintAt`). `reachable` returns a `Map` keyed by `hexKey` |
+| `Movement.cs` | `src/movement.ts` (`Movement` and `MovePreview`: `movePoints`, `stepCost`, `fallDice`, `isLava`, `burns`, `canStep`, `reachable`, `tailFor`, `landingFacings`, `defaultFacing`, `tailAfter`, `landedTail`, `walkedTail`, `isLevel`, `preview`) and `src/disengage.ts` (the `Disengage` class: `Strikers` is `disengageStrikers`, plus `strikersForStep`, `takeOffStrikers`; `Movement.Footprint` is `footprintAt`). `reachable` returns a `Map` keyed by `hexKey` |
 | `LineOfSight.cs` | `src/lineOfSight.ts` (`Has(s, from, to)` is `hasLineOfSight`, `Between` is `sightBetween`) |
 | `Combat.cs` | `src/combat.ts` (all of it) |
 | `Abilities.cs` | `src/abilities.ts` (all of it; the id constants are `ABILITY_IDS` in `unitCard.ts`. The C# `(string Name, int Dice)` tuple is `AbilityDice = { name, dice }`; `Mends` returns `{ healer, patient }` pairs; `DragDownDestination` is `dragDownDestination`, `AfterWoundingAttack` is `afterWoundingAttack`) |
 | `Shrines.cs` | `src/shrines.ts` (`Holder` is `shrineHolder`, `Held` is `shrinesHeld`, `Bonus` is `shrineBonus`, `ClaimIfOnShrine` is `claimIfOnShrine`) |
 | `Carrying.cs` | `src/carrying.ts` (all of it: `Cards` is `carryCards`, `MaxFigures` is `carryMaxFigures`, `Eligible` is `carryEligible`, `SetDownHexes` is `setDownHexes` (`lifted` is a `ReadonlySet<number>`), `Problem` is `carryProblem`, `SetDown` is `setDown`) |
-| `SpecialAttacks.cs` | `src/specialAttacks.ts` (all of it except `IsSpecial`/`IsPower`, which are `isSpecial`/`isPower` in `unitCard.ts`: `Of` is `specialAttacksOf`, `MayUse` is `mayUseSpecial`, `Targets` is `specialTargets`, `Area` is `specialArea`, `RaiseFrom` is `raiseFrom`, `Victims` is `specialVictims`, `Do` is `doSpecialAttack`, `Ward` is `ward`, `OmenChance` is `omenChance`) |
+| `SpecialAttacks.cs` | `src/specialAttacks.ts` (all of it except `IsSpecial`/`IsPower`, which are `isSpecial`/`isPower` in `unitCard.ts`: `Of` is `specialAttacksOf`, `MayUse` is `mayUseSpecial`, `Targets` is `specialTargets`, `Area` is `specialArea`, `RaiseFrom` is `raiseFrom`, `Victims` is `specialVictims`, `Do` is `doSpecialAttack`, `Ward` is `applyOmenWard`, `OmenChance` is `omenChance`) |
 
 TS-only modules (no C# counterpart):
 

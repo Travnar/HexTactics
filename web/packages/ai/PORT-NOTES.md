@@ -54,8 +54,10 @@ A line-by-line port of `src/Tactics.Ai` (C#, frozen at `main` `472e0ba`). Each T
 - `PowerScore` for Blink calls `WithFigureAt(s, f.Id, target)` with no tail, so a large figure keeps its old tail hex
   while its head is scored at the target. The rules' Blink does the same (`blinkTo` moves only the head), so the score
   matches what the rules would do; it looks like an oversight in both.
-- `OrderPlanner.Plan` indexes `scored[0]` without a check: a player with no living units would throw. The match runner
-  never asks an eliminated player for orders, so it can't happen in play.
+- `OrderPlanner.Plan` indexes `scored[0]` without a check: a player with no living units would throw
+  `ArgumentOutOfRangeException`. The match runner never asks an eliminated player for orders, so it can't happen in
+  play. TS `GreedyAgent.decide` throws the clear "Agent asked to act when it has nothing to do." error instead
+  (`[web] throws the clear error when an eliminated player is asked for orders`); replay parity is unaffected.
 - `MatchRunner.Run` uses LINQ `First` and a dictionary indexer, which throw `InvalidOperationException` and
   `KeyNotFoundException`. The port throws `InvalidOperationException` for both, with a message.
 
