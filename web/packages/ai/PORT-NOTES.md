@@ -58,3 +58,21 @@ A line-by-line port of `src/Tactics.Ai` (C#, frozen at `main` `472e0ba`). Each T
   never asks an eliminated player for orders, so it can't happen in play.
 - `MatchRunner.Run` uses LINQ `First` and a dictionary indexer, which throw `InvalidOperationException` and
   `KeyNotFoundException`. The port throws `InvalidOperationException` for both, with a message.
+
+## Replay parity
+
+`test/aiReplay.test.ts` replays the 54 files in `packages/rules/test/replays` (written by `tools/Replays`, which let the
+C# AI play) with the recorder's seeds, and checks that the TS AI makes every recorded choice:
+
+- **Armies:** every `draft-` slot's army is `chooseArmy(cards, armyPoints, zone size, seed * 16 + slot, style)`:
+  136 drafted armies across the 48 matches (the preset-army matches have none).
+- **Match commands:** one `GreedyAgent(seed * 10 + slot)` per slot, asked for every one of the 12,254 recorded
+  commands in the 48 matches (the acting player is the recorder's: in `AssignOrders` the first living player without
+  orders, else the active player); each must equal the recorded command, which is then applied.
+- **Drafts:** every one of the 51 recorded steps (picks and passes) of the 6 turn drafts is
+  `chooseDraftPick(session, seat, seed * 100 + n)`.
+
+Result: all 48 matches and 6 drafts are identical, with no exceptions and no `it.fails`. The test takes about 70 s
+(about 1.5 s per match, almost all of it the agent's search), and it is excluded from `scripts/count-ported-tests.mjs`.
+The replay header decoding, the canonical comparison and the draft command decoder are shared with the rules replay
+test in `packages/rules/test/helpers/replayFormat.ts`.
