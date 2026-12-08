@@ -11,6 +11,13 @@ Map from the C# rules (`src/Tactics.Rules`) to this package. Rows are filled in 
 | `MapValidator.cs` | `src/mapValidator.ts` (`Problems` is `mapProblems`) |
 | `MapNames.cs` | `src/mapNames.ts` (`Slug` is `slug`; the barrel exports it as the `mapNames` namespace) |
 | `EditableMap.cs` | `src/editableMap.ts` (`New` is `EditableMap.create`) |
+| `UnitCard.cs` | `src/unitCard.ts` (`ABILITY_IDS` is the C# `Abilities` id constants; `isSpecial`/`isPower` are the two `SpecialAttacks` predicates; `AbilitySettings` is `{ values: ReadonlyMap }` with `settingsHas/Int/Text/Of`; `Army` is here) |
+| `AbilityRegistry.cs` | `src/abilityRegistry.ts` (`Check` is `checkAbility`, `Ids` is `knownAbilityIds()`, `SettingsOf` is `settingsFor`) |
+| `CardLoader.cs` | `src/cardLoader.ts` (`CardLoader.FromJson` is `loadCards`, `ArmyLoader.FromJson` is `loadArmies`) |
+| `CardSearch.cs` | `src/cardSearch.ts` (`Find` is `findCards`, takes a `Partial<CardQuery>`) |
+| `MatchRules.cs`, `Draft.cs` (enum) | `src/matchRules.ts` (`Validate` is `validateMatchRules`, `Default` is `DEFAULT_MATCH_RULES`) |
+| `Draft.cs` | `src/draft.ts` (`Cost` is `draftCost`, `Figures` is `draftFigures`, `Validate` is `validateDraft`) |
+| `DraftSession.cs` | `src/draftSession.ts` (`Start`/`Pick`/`Pass`/`Replay` are `startDraft`/`draftPick`/`draftPass`/`replayDraft`; `draftApply` takes the `DraftPick`/`DraftPass` commands of `Tactics.Net` messages) |
 
 ## Replays
 
@@ -46,3 +53,26 @@ ability fired; only the events above prove that.
   against it; any reader accepts either form.
 - **`ArgumentOutOfRangeException`** (`EditableMap.create`, `setZone`) is a `RangeError` without the C# `(Parameter 'x')`
   suffix.
+
+## Card, army and draft differences
+
+- **Card and army JSON errors.** C# lets System.Text.Json throw a raw `JsonException` (not a `FormatException`) for
+  malformed JSON or a wrong-typed property. The TS loaders throw `FormatException` with `Cards are not valid JSON: ...`
+  (or `Armies ...`) and a JS-worded detail. Messages the C# code builds itself (invalid stats, unknown ability, unknown or
+  missing setting, ...) are verbatim. C# `ArgumentException` cases (a duplicate card or army id, a missing id) throw the
+  new `ArgumentException` class with the .NET message text.
+- **Missing values.** As in System.Text.Json, a missing number is 0 and `kind` defaults to Hero. A missing `name`,
+  `faction`, army `name` or `cardIds` is `''` / `[]` where C# would hold `null`.
+- **Setting values.** C# keeps a JSON number's raw text (`2.0` stays `2.0`, which then fails the integer check); JS
+  `JSON.parse` has lost it, so `2.0` becomes `2`. No card does this.
+- **Settings order.** C# keeps settings in an `ImmutableDictionary` (hash order), so with two unknown settings on one
+  ability the C# message could name either. TS uses the JSON order, so it names the first.
+- **Card order and `CardSearch`.** `loadCards` returns a `Map` in file order, as the C# `Dictionary` enumerates
+  (no removals). `findCards` filters in that order and sorts with a comparator that ends in `name` (OrdinalIgnoreCase)
+  then `id` (ordinal). Since ids are unique the sort key is total, so input order cannot change the result (a
+  `[web]` test reverses the input to check it). The upper-casing for OrdinalIgnoreCase is `toUpperCase()`, which differs
+  from .NET's per-char invariant upper-casing only for characters like `ß`.
+- **`DraftSession`.** The seat shuffle uses the ported `Rng` exactly as C# (`seed` is a `bigint`). `Options` is sorted by
+  card id, ordinal. State is a plain object; refused commands return the same session object.
+- **Not ported here.** `TurnDraftPicker` (AI). `MatchRulesTests` cases `NoRulesGiven_UsesDefault`,
+  `RoundLimit_EndsGameAfterSetRounds` and `BadRules_Throw` need `GameSetup` (Task 7).

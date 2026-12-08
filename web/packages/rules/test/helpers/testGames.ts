@@ -1,8 +1,12 @@
 // Test helper (C# counterpart: tests/Tactics.Rules.Tests/TestGames.cs). Later tasks add the game builders here.
 import { type Board, type Terrain, tile } from '../../src/board';
 import { loadBoard } from '../../src/boardLoader';
+import { loadArmies, loadCards } from '../../src/cardLoader';
 import { fromOffsetOddR, hexKey, type Hex } from '../../src/hex';
 import { readData } from './testData';
+
+export const cards = () => loadCards(readData('cards.json'));
+export const armies = () => loadArmies(readData('armies.json'));
 
 export function ridge(): Board {
   return loadBoard(readData('maps', 'ridge.json'));

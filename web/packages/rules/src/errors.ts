@@ -7,3 +7,11 @@ export class FormatException extends Error {
     this.name = 'FormatException';
   }
 }
+
+/** Ported from the C# System.ArgumentException (bad arguments to a rules function, or a duplicate key). */
+export class ArgumentException extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ArgumentException';
+  }
+}
