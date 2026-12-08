@@ -9,6 +9,23 @@ using Tactics.Rules;
 // Usage: dotnet run --project tools/Replays -c Release -- --out web/packages/rules/test/replays [--compact]
 // Output is deterministic: the same data set always gives byte-identical files.
 
+// --print-rng: the first 10 values of new Rng(42).NextInt(6), chained, plus the raw SplitMix64 output for state 0 (checked
+// by the TypeScript numbers test).
+if (args.Contains("--print-rng"))
+{
+    ulong z = 0UL + 0x9E3779B97F4A7C15UL;
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
+    Console.WriteLine($"raw0 0x{z ^ (z >> 31):X16}");
+    var rng = new Rng(42);
+    for (int i = 0; i < 10; i++)
+    {
+        (int v, rng) = rng.NextInt(6);
+        Console.WriteLine(v);
+    }
+    return 0;
+}
+
 string? outDir = null;
 bool compact = false;
 for (int a = 0; a < args.Length; a++)
