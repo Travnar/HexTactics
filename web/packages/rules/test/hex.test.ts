@@ -48,3 +48,19 @@ describe('HexTests', () => {
     expect(fromOffsetOddR(0, 2)).toEqual(hex(-1, 2));
   });
 });
+
+describe('[web] odd-r offset with negative rows', () => {
+  it('[web] OddR_RoundTrips_NegativeRows', () => {
+    for (let row = -4; row <= -1; row++)
+      for (let col = -2; col <= 2; col++) {
+        expect(toOffsetOddR(fromOffsetOddR(col, row))).toEqual([col, row]);
+      }
+  });
+
+  it('[web] OddR_NegativeOddRow_UsesTruncation', () => {
+    // C#: q = col - (row - (row & 1)) / 2 with truncating division. For (0,-1): -1 & 1 = 1, (-1 - 1) / 2 = -1, q = 1.
+    expect(fromOffsetOddR(0, -1)).toEqual(hex(1, -1));
+    // (0,-3): (-3 - 1) / 2 = -2, q = 2
+    expect(fromOffsetOddR(0, -3)).toEqual(hex(2, -3));
+  });
+});
