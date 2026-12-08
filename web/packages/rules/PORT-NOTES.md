@@ -141,9 +141,9 @@ Every enumeration in `Abilities.cs`, `Shrines.cs` and `Coffers.cs` was checked f
     none answers `'not ported yet'`.
   - `web/scripts/count-ported-tests.mjs` compares the C# cases (each `[Fact]` and `[InlineData]` row, by class) with the
     vitest cases (each `it` and each `it.each` row, by top-level `describe`), leaving out `[web] ` tests and the files
-    `numbers.test.ts`, `replay.test.ts` and `gameInfo.test.ts`. `HexTests.GameInfo_HasWorkingTitle` had only been ported
-    as the Task 1 smoke test in `gameInfo.test.ts`, under another name; it is now in `hex.test.ts` under its C# name,
-    and `gameInfo.test.ts` is left out of the count as a duplicate. The totals are 457 and 457.
+    `numbers.test.ts` and `replay.test.ts`. It fails if the totals or any class's counts differ.
+    `HexTests.GameInfo_HasWorkingTitle` had only been ported as the Task 1 smoke test `gameInfo.test.ts`, under another
+    name; it is now in `hex.test.ts` under its C# name, and `gameInfo.test.ts` is deleted. The totals are 457 and 457.
 
 ### Parity fixes
 

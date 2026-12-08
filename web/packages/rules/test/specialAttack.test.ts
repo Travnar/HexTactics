@@ -226,20 +226,22 @@ describe('SpecialAttackTests', () => {
 
 describe('[web] commands', () => {
   it('[web] no command is unported', () => {
-    // One well-formed but illegal command of every type (the Record makes the compiler list them all).
+    // One well-formed but illegal command of every type (the Record makes the compiler list them all), each refused with
+    // an error only its own handler gives, so none can pass by falling through to 'Unknown command.'.
     const s = place(ready(Line3), 2, 4, 5);
-    const commands: Record<Command['type'], Command> = {
-      AssignOrders: assignOrders(P(0), ['0:chainspeaker_orra', '0:chainspeaker_orra', '0:chainspeaker_orra']),
-      MoveFigure: moveFigure(P(1), 2, H(4, 4), false, [{ figureId: 3, setDown: H(4, 3) }]),
-      AttackFigure: attackFigure(P(1), 2, 6),
-      UseSpecialAttack: useSpecialAttack(P(0), 2, A.AreaAttack, H(9, 5)),
-      TurnFigure: turnFigure(P(1), 2, 1),
-      EndActivation: endActivation(P(1)),
+    const commands: Record<Command['type'], readonly [Command, string]> = {
+      AssignOrders: [assignOrders(P(0), ['0:chainspeaker_orra', '0:chainspeaker_orra', '0:chainspeaker_orra']),
+        'Orders can only be assigned at the start of a round.'],
+      MoveFigure: [moveFigure(P(0), 2, H(4, 4), false, [{ figureId: 3, setDown: H(4, 3) }]), "That figure can't carry others."],
+      AttackFigure: [attackFigure(P(0), 2, 99), 'No such target.'],
+      UseSpecialAttack: [useSpecialAttack(P(0), 2, A.AreaAttack, H(9, 5)), "That special attack can't be aimed there."],
+      TurnFigure: [turnFigure(P(0), 2, s.figures.get(2)!.facing), 'It already faces that way.'],
+      EndActivation: [endActivation(P(1)), 'It is not your turn.'],
     };
-    for (const c of Object.values(commands)) {
+    for (const [c, error] of Object.values(commands)) {
       const r = apply(s, c);
       expect(r.ok, c.type).toBe(false);
-      expect(r.error, c.type).not.toBe('not ported yet');
+      expect(r.error, c.type).toBe(error);
     }
   });
 });

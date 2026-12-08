@@ -5,7 +5,8 @@
 // top-level `describe('<C# class>')`. Not counted: tests or describes named with the `[web] ` prefix (tests this port
 // adds), and the files below, which are not ports of C# test classes.
 //
-// Prints both totals and, for each C# file whose counts differ, the per-class comparison. Exits 1 if the totals differ.
+// Prints both totals and, for each C# file whose counts differ, the per-class comparison. Exits 1 if the totals differ or
+// any class differs (so a shortfall in one class can't hide behind extras in another).
 // Usage (from web/): node scripts/count-ported-tests.mjs
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -15,8 +16,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const csDir = join(here, '..', '..', 'tests', 'Tactics.Rules.Tests');
 const tsDir = join(here, '..', 'packages', 'rules', 'test');
 
-/** Files that port no C# test class: number-semantics checks, the replay parity test, and the Task 1 smoke test. */
-const EXCLUDED_TS = new Set(['numbers.test.ts', 'replay.test.ts', 'gameInfo.test.ts']);
+/** Files that port no C# test class: number-semantics checks and the replay parity test. */
+const EXCLUDED_TS = new Set(['numbers.test.ts', 'replay.test.ts']);
 
 // ---------- C# ----------
 
@@ -140,4 +141,8 @@ if (csTotal !== tsTotal) {
   console.log('FAIL: the totals differ.');
   process.exit(1);
 }
-console.log(lines.length > 0 ? 'Totals match, but some classes differ.' : 'OK: every C# test class is ported case for case.');
+if (lines.length > 0) {
+  console.log('FAIL: the totals match, but some classes differ.');
+  process.exit(1);
+}
+console.log('OK: every C# test class is ported case for case.');
