@@ -1,0 +1,189 @@
+{
+  "format": 1,
+  "kind": "draft",
+  "name": "draft-3p-1000503",
+  "seed": "1000503",
+  "rules": {
+    "rounds": 12,
+    "armyPoints": 300,
+    "draftStyle": "OnePerMatch"
+  },
+  "pool": [
+    "ashmark_skirmishers",
+    "bellwarden_maud",
+    "brakka_haulbreaker",
+    "brannoc_unbowed",
+    "chainspeaker_orra",
+    "cinderborn_raiders",
+    "gallows_kite",
+    "gaol_sentinels",
+    "ilke_ashmother",
+    "kesh_brokenchain",
+    "linkward_guard",
+    "master_grell",
+    "old_tether",
+    "ossery_linkbinder",
+    "rampart_hammers",
+    "ruinmaw",
+    "sibyl_vash",
+    "sister_corve",
+    "tamsin_slipchain",
+    "vell_thornwise",
+    "vessa_ashwhisper",
+    "warden_halveth",
+    "wrenna_twin_quarrels"
+  ],
+  "seats": [
+    {
+      "seat": 0,
+      "zoneSize": 12
+    },
+    {
+      "seat": 1,
+      "zoneSize": 12
+    },
+    {
+      "seat": 2,
+      "zoneSize": 12
+    }
+  ],
+  "steps": [
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 0,
+        "cardId": "kesh_brokenchain"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 2,
+        "cardId": "ruinmaw"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 1,
+        "cardId": "ilke_ashmother"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 1,
+        "cardId": "vessa_ashwhisper"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 2,
+        "cardId": "sibyl_vash"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 0,
+        "cardId": "gallows_kite"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 0,
+        "cardId": "cinderborn_raiders"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 1,
+        "cardId": "linkward_guard"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 1,
+        "cardId": "chainspeaker_orra"
+      }
+    }
+  ],
+  "final": {
+    "order": [
+      0,
+      2,
+      1
+    ],
+    "picks": {
+      "0": [
+        "kesh_brokenchain",
+        "gallows_kite",
+        "cinderborn_raiders"
+      ],
+      "1": [
+        "ilke_ashmother",
+        "vessa_ashwhisper",
+        "linkward_guard",
+        "chainspeaker_orra"
+      ],
+      "2": [
+        "ruinmaw",
+        "sibyl_vash"
+      ]
+    },
+    "log": [
+      {
+        "seat": 0,
+        "cardId": "kesh_brokenchain"
+      },
+      {
+        "seat": 2,
+        "cardId": "ruinmaw"
+      },
+      {
+        "seat": 1,
+        "cardId": "ilke_ashmother"
+      },
+      {
+        "seat": 1,
+        "cardId": "vessa_ashwhisper"
+      },
+      {
+        "seat": 2,
+        "cardId": "sibyl_vash"
+      },
+      {
+        "seat": 0,
+        "cardId": "gallows_kite"
+      },
+      {
+        "seat": 0,
+        "cardId": "cinderborn_raiders"
+      },
+      {
+        "seat": 2,
+        "cardId": null
+      },
+      {
+        "seat": 1,
+        "cardId": "linkward_guard"
+      },
+      {
+        "seat": 1,
+        "cardId": "chainspeaker_orra"
+      },
+      {
+        "seat": 0,
+        "cardId": null
+      },
+      {
+        "seat": 1,
+        "cardId": null
+      }
+    ]
+  }
+}

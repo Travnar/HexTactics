@@ -1,0 +1,8077 @@
+{
+  "format": 1,
+  "kind": "match",
+  "name": "ridge-3p-oneperarmy-013",
+  "seed": "1000013",
+  "map": "ridge",
+  "rules": {
+    "rounds": 12,
+    "armyPoints": 300,
+    "draftStyle": "OnePerArmy"
+  },
+  "slots": [
+    {
+      "id": 0,
+      "team": 0,
+      "armyId": "draft-0",
+      "startZone": 1
+    },
+    {
+      "id": 1,
+      "team": 1,
+      "armyId": "draft-1",
+      "startZone": 2
+    },
+    {
+      "id": 2,
+      "team": 2,
+      "armyId": "draft-2",
+      "startZone": 0
+    }
+  ],
+  "armies": {
+    "draft-0": [
+      "master_grell",
+      "warden_halveth",
+      "wrenna_twin_quarrels"
+    ],
+    "draft-1": [
+      "bellwarden_maud",
+      "linkward_guard",
+      "tamsin_slipchain",
+      "vell_thornwise"
+    ],
+    "draft-2": [
+      "chainspeaker_orra",
+      "cinderborn_raiders",
+      "gaol_sentinels",
+      "master_grell"
+    ]
+  },
+  "steps": [
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 0,
+        "unitIds": [
+          "0:master_grell",
+          "0:wrenna_twin_quarrels",
+          "0:warden_halveth"
+        ],
+        "feint": "0:wrenna_twin_quarrels"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 1,
+        "unitIds": [
+          "1:linkward_guard",
+          "1:linkward_guard",
+          "1:vell_thornwise"
+        ],
+        "feint": "1:bellwarden_maud"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 1
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 2,
+        "unitIds": [
+          "2:cinderborn_raiders",
+          "2:chainspeaker_orra",
+          "2:master_grell"
+        ],
+        "feint": "2:gaol_sentinels"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 2
+        },
+        {
+          "type": "InitiativeRolled",
+          "rolls": {
+            "0": 18,
+            "1": 18,
+            "2": 7
+          },
+          "turnOrder": [
+            1,
+            0,
+            2
+          ]
+        },
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 0,
+          "unitId": "1:linkward_guard"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 7,
+        "destination": {
+          "q": 3,
+          "r": 1
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 3
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 7,
+          "path": [
+            {
+              "q": 5,
+              "r": 1
+            },
+            {
+              "q": 4,
+              "r": 1
+            },
+            {
+              "q": 3,
+              "r": 1
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 7,
+          "facing": 3,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 6,
+        "destination": {
+          "q": 3,
+          "r": 0
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 3
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 6,
+          "path": [
+            {
+              "q": 5,
+              "r": 0
+            },
+            {
+              "q": 4,
+              "r": 0
+            },
+            {
+              "q": 3,
+              "r": 0
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 6,
+          "facing": 3,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 5,
+        "destination": {
+          "q": 2,
+          "r": 1
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 3
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 5,
+          "path": [
+            {
+              "q": 4,
+              "r": 1
+            },
+            {
+              "q": 3,
+              "r": 1
+            },
+            {
+              "q": 2,
+              "r": 1
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 5,
+          "facing": 3,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 0,
+          "unitId": "0:master_grell"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 1,
+        "destination": {
+          "q": 11,
+          "r": 2
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 2
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 1,
+          "path": [
+            {
+              "q": 12,
+              "r": 3
+            },
+            {
+              "q": 11,
+              "r": 3
+            },
+            {
+              "q": 11,
+              "r": 2
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 1,
+          "facing": 2,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "UseSpecialAttack",
+        "player": 0,
+        "figureId": 1,
+        "abilityId": "area_attack",
+        "target": {
+          "q": 7,
+          "r": 1
+        }
+      },
+      "events": [
+        {
+          "type": "SpecialAttackResolved",
+          "attackerId": 1,
+          "abilityId": "area_attack",
+          "abilityName": "Firepot",
+          "target": {
+            "q": 7,
+            "r": 1
+          },
+          "area": [
+            {
+              "q": 6,
+              "r": 1
+            },
+            {
+              "q": 6,
+              "r": 2
+            },
+            {
+              "q": 7,
+              "r": 0
+            },
+            {
+              "q": 7,
+              "r": 1
+            },
+            {
+              "q": 7,
+              "r": 2
+            },
+            {
+              "q": 8,
+              "r": 0
+            },
+            {
+              "q": 8,
+              "r": 1
+            }
+          ],
+          "attackFaces": [
+            "Shield",
+            "Blank"
+          ],
+          "hits": [
+            {
+              "type": "SpecialHit",
+              "targetId": 8,
+              "defenseFaces": [
+                "Shield",
+                "Shield",
+                "Shield"
+              ],
+              "wounds": 0
+            },
+            {
+              "type": "SpecialHit",
+              "targetId": 9,
+              "defenseFaces": [
+                "Shield",
+                "Crest",
+                "Crest"
+              ],
+              "wounds": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 2,
+          "orderIndex": 0,
+          "unitId": "2:cinderborn_raiders"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 2,
+        "figureId": 11,
+        "destination": {
+          "q": 2,
+          "r": 2
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 1
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 11,
+          "path": [
+            {
+              "q": 1,
+              "r": 2
+            },
+            {
+              "q": 2,
+              "r": 2
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 11,
+          "facing": 1,
+          "tail": null
+        },
+        {
+          "type": "CofferOpened",
+          "figureId": 11,
+          "at": {
+            "q": 2,
+            "r": 2
+          },
+          "face": "Wind"
+        },
+        {
+          "type": "ShrineClaimed",
+          "figureId": 11,
+          "at": {
+            "q": 2,
+            "r": 2
+          },
+          "shrine": "Wind"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 2,
+        "figureId": 12,
+        "destination": {
+          "q": 1,
+          "r": 2
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 12,
+          "path": [
+            {
+              "q": -1,
+              "r": 3
+            },
+            {
+              "q": 0,
+              "r": 2
+            },
+            {
+              "q": 1,
+              "r": 2
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 12,
+          "facing": 0,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 2,
+        "figureId": 13,
+        "destination": {
+          "q": 2,
+          "r": 0
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 13,
+          "path": [
+            {
+              "q": -1,
+              "r": 3
+            },
+            {
+              "q": 0,
+              "r": 2
+            },
+            {
+              "q": 1,
+              "r": 1
+            },
+            {
+              "q": 2,
+              "r": 0
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 13,
+          "facing": 0,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 2,
+        "attackerId": 11,
+        "targetId": 5
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 11,
+          "targetId": 5,
+          "attackFaces": [
+            "Shield",
+            "Shield",
+            "Crest",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Blade",
+            "Blank"
+          ],
+          "wounds": 2
+        },
+        {
+          "type": "OmenRolled",
+          "figureId": 5,
+          "abilityId": "omen_ward",
+          "abilityName": "Turn the Blow",
+          "roll": 6,
+          "needed": 15,
+          "success": false
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 5,
+          "wounds": 1,
+          "remainingLife": 0
+        },
+        {
+          "type": "FigureDestroyed",
+          "figureId": 5
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 2,
+        "attackerId": 13,
+        "targetId": 6
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 13,
+          "targetId": 6,
+          "attackFaces": [
+            "Blade",
+            "Blank"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Blade",
+            "Blade",
+            "Blank"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "OmenRolled",
+          "figureId": 6,
+          "abilityId": "omen_ward",
+          "abilityName": "Turn the Blow",
+          "roll": 16,
+          "needed": 15,
+          "success": true
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 2
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 1,
+          "unitId": "1:linkward_guard"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 6,
+        "targetId": 13
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 6,
+          "targetId": 13,
+          "attackFaces": [
+            "Shield",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Blank",
+            "Blade"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 7,
+        "targetId": 11
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 7,
+          "targetId": 11,
+          "attackFaces": [
+            "Blank",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Blade",
+            "Blank"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 1,
+          "unitId": "0:wrenna_twin_quarrels"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 3,
+        "destination": {
+          "q": 12,
+          "r": 1
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 2
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 3,
+          "path": [
+            {
+              "q": 12,
+              "r": 3
+            },
+            {
+              "q": 12,
+              "r": 2
+            },
+            {
+              "q": 12,
+              "r": 1
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 3,
+          "facing": 2,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 3,
+        "targetId": 9
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 3,
+          "targetId": 9,
+          "attackFaces": [
+            "Blade",
+            "Shield",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Blade",
+            "Blade"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 9,
+          "wounds": 1,
+          "remainingLife": 3
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 2,
+          "orderIndex": 1,
+          "unitId": "2:chainspeaker_orra"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 2,
+        "figureId": 10,
+        "destination": {
+          "q": -1,
+          "r": 7
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 5
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 10,
+          "path": [
+            {
+              "q": -1,
+              "r": 4
+            },
+            {
+              "q": -1,
+              "r": 5
+            },
+            {
+              "q": -1,
+              "r": 6
+            },
+            {
+              "q": -1,
+              "r": 7
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 10,
+          "facing": 5,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 2
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 2,
+          "unitId": "1:vell_thornwise"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 9,
+        "destination": {
+          "q": 12,
+          "r": 0
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 9,
+          "path": [
+            {
+              "q": 8,
+              "r": 0
+            },
+            {
+              "q": 9,
+              "r": 0
+            },
+            {
+              "q": 10,
+              "r": 0
+            },
+            {
+              "q": 11,
+              "r": 0
+            },
+            {
+              "q": 12,
+              "r": 0
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 9,
+          "facing": 0,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 9,
+        "targetId": 3
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 9,
+          "targetId": 3,
+          "attackFaces": [
+            "Crest",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Blank",
+            "Crest"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 3,
+          "wounds": 1,
+          "remainingLife": 3
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 2,
+          "unitId": "0:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 2,
+        "destination": {
+          "q": 12,
+          "r": 2
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 3
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 2,
+          "path": [
+            {
+              "q": 13,
+              "r": 3
+            },
+            {
+              "q": 13,
+              "r": 2
+            },
+            {
+              "q": 12,
+              "r": 2
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 2,
+          "facing": 3,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 2,
+          "orderIndex": 2,
+          "unitId": "2:master_grell"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 2,
+        "figureId": 17,
+        "destination": {
+          "q": 1,
+          "r": 7
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 17,
+          "path": [
+            {
+              "q": -2,
+              "r": 7
+            },
+            {
+              "q": -1,
+              "r": 7
+            },
+            {
+              "q": 0,
+              "r": 7
+            },
+            {
+              "q": 1,
+              "r": 7
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 17,
+          "facing": 0,
+          "tail": null
+        },
+        {
+          "type": "CofferOpened",
+          "figureId": 17,
+          "at": {
+            "q": 1,
+            "r": 7
+          },
+          "face": "Salve"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 2
+      },
+      "events": [
+        {
+          "type": "RoundEnded",
+          "round": 1
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 0,
+        "unitIds": [
+          "0:master_grell",
+          "0:wrenna_twin_quarrels",
+          "0:warden_halveth"
+        ],
+        "feint": "0:wrenna_twin_quarrels"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 1,
+        "unitIds": [
+          "1:linkward_guard",
+          "1:tamsin_slipchain",
+          "1:bellwarden_maud"
+        ],
+        "feint": "1:vell_thornwise"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 1
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 2,
+        "unitIds": [
+          "2:cinderborn_raiders",
+          "2:cinderborn_raiders",
+          "2:gaol_sentinels"
+        ],
+        "feint": "2:master_grell"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 2
+        },
+        {
+          "type": "InitiativeRolled",
+          "rolls": {
+            "0": 6,
+            "1": 11,
+            "2": 20
+          },
+          "turnOrder": [
+            2,
+            1,
+            0
+          ]
+        },
+        {
+          "type": "TurnStarted",
+          "player": 2,
+          "orderIndex": 0,
+          "unitId": "2:cinderborn_raiders"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 2,
+        "figureId": 12,
+        "destination": {
+          "q": 2,
+          "r": 1
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 1
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 12,
+          "path": [
+            {
+              "q": 2,
+              "r": 1
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 12,
+          "facing": 1,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 2,
+        "attackerId": 11,
+        "targetId": 7
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 11,
+          "targetId": 7,
+          "attackFaces": [
+            "Shield",
+            "Blade",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Shield",
+            "Shield",
+            "Crest"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 2,
+        "attackerId": 12,
+        "targetId": 6
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 12,
+          "targetId": 6,
+          "attackFaces": [
+            "Shield",
+            "Crest"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Shield",
+            "Blank",
+            "Crest"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 2,
+        "attackerId": 13,
+        "targetId": 6
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 13,
+          "targetId": 6,
+          "attackFaces": [
+            "Shield",
+            "Blank"
+          ],
+          "defenseFaces": [
+            "Crest",
+            "Shield",
+            "Blank",
+            "Shield"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 2
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 0,
+          "unitId": "1:linkward_guard"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 6,
+        "targetId": 12
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 6,
+          "targetId": 12,
+          "attackFaces": [
+            "Shield",
+            "Crest"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Blade"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 7,
+        "targetId": 12
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 7,
+          "targetId": 12,
+          "attackFaces": [
+            "Shield",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Blade"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 0,
+          "unitId": "0:master_grell"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 1,
+        "destination": {
+          "q": 13,
+          "r": 0
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 2
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 1,
+          "path": [
+            {
+              "q": 12,
+              "r": 1
+            },
+            {
+              "q": 13,
+              "r": 0
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 1,
+          "facing": 2,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 1,
+        "targetId": 9
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 1,
+          "targetId": 9,
+          "attackFaces": [
+            "Blade",
+            "Blank"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Blade",
+            "Blade"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 2,
+          "orderIndex": 1,
+          "unitId": "2:cinderborn_raiders"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 2,
+        "attackerId": 11,
+        "targetId": 7
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 11,
+          "targetId": 7,
+          "attackFaces": [
+            "Blade",
+            "Crest",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Crest",
+            "Blade",
+            "Blade"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "OmenRolled",
+          "figureId": 7,
+          "abilityId": "omen_ward",
+          "abilityName": "Turn the Blow",
+          "roll": 14,
+          "needed": 15,
+          "success": false
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 7,
+          "wounds": 1,
+          "remainingLife": 0
+        },
+        {
+          "type": "FigureDestroyed",
+          "figureId": 7
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 2,
+        "attackerId": 12,
+        "targetId": 6
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 12,
+          "targetId": 6,
+          "attackFaces": [
+            "Crest",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Shield",
+            "Shield",
+            "Crest"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 2,
+        "attackerId": 13,
+        "targetId": 6
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 13,
+          "targetId": 6,
+          "attackFaces": [
+            "Shield",
+            "Blank"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Shield",
+            "Shield",
+            "Shield"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 2
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 1,
+          "unitId": "1:tamsin_slipchain"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 8,
+        "destination": {
+          "q": 3,
+          "r": 1
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 4
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 8,
+          "path": [
+            {
+              "q": 6,
+              "r": 0
+            },
+            {
+              "q": 5,
+              "r": 0
+            },
+            {
+              "q": 4,
+              "r": 0
+            },
+            {
+              "q": 3,
+              "r": 1
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 8,
+          "facing": 4,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "UseSpecialAttack",
+        "player": 1,
+        "figureId": 8,
+        "abilityId": "blink",
+        "target": {
+          "q": 3,
+          "r": 2
+        }
+      },
+      "events": [
+        {
+          "type": "FigureBlinked",
+          "figureId": 8,
+          "from": {
+            "q": 3,
+            "r": 1
+          },
+          "to": {
+            "q": 3,
+            "r": 2
+          }
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 1,
+          "unitId": "0:wrenna_twin_quarrels"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 3,
+        "targetId": 9
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 3,
+          "targetId": 9,
+          "attackFaces": [
+            "Blank",
+            "Crest"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Blank",
+            "Blade"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 2,
+          "orderIndex": 2,
+          "unitId": "2:gaol_sentinels"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 2,
+        "figureId": 14,
+        "destination": {
+          "q": 2,
+          "r": 3
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 1
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 14,
+          "path": [
+            {
+              "q": -1,
+              "r": 4
+            },
+            {
+              "q": 0,
+              "r": 3
+            },
+            {
+              "q": 1,
+              "r": 3
+            },
+            {
+              "q": 2,
+              "r": 3
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 14,
+          "facing": 1,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 2,
+        "figureId": 15,
+        "destination": {
+          "q": 2,
+          "r": 4
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 1
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 15,
+          "path": [
+            {
+              "q": 0,
+              "r": 4
+            },
+            {
+              "q": 1,
+              "r": 4
+            },
+            {
+              "q": 2,
+              "r": 4
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 15,
+          "facing": 1,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 2,
+        "figureId": 16,
+        "destination": {
+          "q": 1,
+          "r": 2
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 1
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 16,
+          "path": [
+            {
+              "q": -2,
+              "r": 5
+            },
+            {
+              "q": -1,
+              "r": 4
+            },
+            {
+              "q": 0,
+              "r": 3
+            },
+            {
+              "q": 1,
+              "r": 2
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 16,
+          "facing": 1,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 2
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 2,
+          "unitId": "1:bellwarden_maud"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 4,
+        "destination": {
+          "q": 3,
+          "r": 1
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 4
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 4,
+          "path": [
+            {
+              "q": 4,
+              "r": 0
+            },
+            {
+              "q": 3,
+              "r": 1
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 4,
+          "facing": 4,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 4,
+        "targetId": 12
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 4,
+          "targetId": 12,
+          "attackFaces": [
+            "Blank",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Blade"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 12,
+          "wounds": 1,
+          "remainingLife": 0
+        },
+        {
+          "type": "FigureDestroyed",
+          "figureId": 12
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 2,
+          "unitId": "0:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 2,
+        "destination": {
+          "q": 11,
+          "r": 0
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 2,
+          "path": [
+            {
+              "q": 11,
+              "r": 2
+            },
+            {
+              "q": 11,
+              "r": 1
+            },
+            {
+              "q": 11,
+              "r": 0
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 2,
+          "facing": 0,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 2,
+        "targetId": 9
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 2,
+          "targetId": 9,
+          "attackFaces": [
+            "Shield",
+            "Shield",
+            "Shield",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Shield",
+            "Crest",
+            "Blade"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "RoundEnded",
+          "round": 2
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 0,
+        "unitIds": [
+          "0:warden_halveth",
+          "0:wrenna_twin_quarrels",
+          "0:master_grell"
+        ],
+        "feint": "0:master_grell"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 1,
+        "unitIds": [
+          "1:tamsin_slipchain",
+          "1:bellwarden_maud",
+          "1:vell_thornwise"
+        ],
+        "feint": "1:linkward_guard"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 1
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 2,
+        "unitIds": [
+          "2:gaol_sentinels",
+          "2:cinderborn_raiders",
+          "2:chainspeaker_orra"
+        ],
+        "feint": "2:master_grell"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 2
+        },
+        {
+          "type": "InitiativeRolled",
+          "rolls": {
+            "0": 9,
+            "1": 4,
+            "2": 7
+          },
+          "turnOrder": [
+            0,
+            2,
+            1
+          ]
+        },
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 0,
+          "unitId": "0:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 2,
+        "targetId": 9
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 2,
+          "targetId": 9,
+          "attackFaces": [
+            "Blank",
+            "Blank",
+            "Blank",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Crest",
+            "Shield",
+            "Shield",
+            "Shield"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 2,
+          "orderIndex": 0,
+          "unitId": "2:gaol_sentinels"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 2,
+        "figureId": 16,
+        "destination": {
+          "q": 2,
+          "r": 1
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 1
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 16,
+          "path": [
+            {
+              "q": 2,
+              "r": 1
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 16,
+          "facing": 1,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 2,
+        "figureId": 15,
+        "destination": {
+          "q": 5,
+          "r": 5
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 1
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 15,
+          "path": [
+            {
+              "q": 2,
+              "r": 5
+            },
+            {
+              "q": 3,
+              "r": 5
+            },
+            {
+              "q": 4,
+              "r": 5
+            },
+            {
+              "q": 5,
+              "r": 5
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 15,
+          "facing": 1,
+          "tail": null
+        },
+        {
+          "type": "ShrineClaimed",
+          "figureId": 15,
+          "at": {
+            "q": 5,
+            "r": 5
+          },
+          "shrine": "Iron"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 2,
+        "attackerId": 16,
+        "targetId": 4
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 16,
+          "targetId": 4,
+          "attackFaces": [
+            "Crest",
+            "Blank"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Crest",
+            "Crest"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 2
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 0,
+          "unitId": "1:tamsin_slipchain"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 8,
+        "targetId": 11
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 8,
+          "targetId": 11,
+          "attackFaces": [
+            "Blade",
+            "Crest",
+            "Shield",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Blade",
+            "Shield"
+          ],
+          "wounds": 2
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 11,
+          "wounds": 1,
+          "remainingLife": 0
+        },
+        {
+          "type": "FigureDestroyed",
+          "figureId": 11
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 1,
+          "unitId": "0:wrenna_twin_quarrels"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 3,
+        "targetId": 9
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 3,
+          "targetId": 9,
+          "attackFaces": [
+            "Blade",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Blank",
+            "Blade"
+          ],
+          "wounds": 2
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 9,
+          "wounds": 2,
+          "remainingLife": 1
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 2,
+          "orderIndex": 1,
+          "unitId": "2:cinderborn_raiders"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 2,
+        "figureId": 13,
+        "destination": {
+          "q": 2,
+          "r": 2
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 13,
+          "path": [
+            {
+              "q": 2,
+              "r": 1
+            }
+          ]
+        },
+        {
+          "type": "DisengageStruck",
+          "strikerId": 6,
+          "moverId": 13,
+          "faces": [
+            "Shield"
+          ],
+          "wounds": 0
+        },
+        {
+          "type": "FigureMoved",
+          "figureId": 13,
+          "path": [
+            {
+              "q": 2,
+              "r": 2
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 13,
+          "facing": 0,
+          "tail": null
+        },
+        {
+          "type": "ShrineClaimed",
+          "figureId": 13,
+          "at": {
+            "q": 2,
+            "r": 2
+          },
+          "shrine": "Wind"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 2,
+        "attackerId": 13,
+        "targetId": 4
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 13,
+          "targetId": 4,
+          "attackFaces": [
+            "Blade",
+            "Blank",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Shield",
+            "Shield"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 2
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 1,
+          "unitId": "1:bellwarden_maud"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 4,
+        "targetId": 13
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 4,
+          "targetId": 13,
+          "attackFaces": [
+            "Shield",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Blank",
+            "Blank",
+            "Shield",
+            "Blade"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 2,
+          "unitId": "0:master_grell"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 1,
+        "targetId": 9
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 1,
+          "targetId": 9,
+          "attackFaces": [
+            "Blade",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Shield",
+            "Blade"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 2,
+          "orderIndex": 2,
+          "unitId": "2:chainspeaker_orra"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 2,
+        "figureId": 10,
+        "destination": {
+          "q": 2,
+          "r": 4
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 1
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 10,
+          "path": [
+            {
+              "q": 0,
+              "r": 6
+            },
+            {
+              "q": 1,
+              "r": 5
+            },
+            {
+              "q": 2,
+              "r": 4
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 10,
+          "facing": 1,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 2,
+        "attackerId": 10,
+        "targetId": 8
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 10,
+          "targetId": 8,
+          "attackFaces": [
+            "Shield",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Blank",
+            "Crest",
+            "Crest"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 2
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 2,
+          "unitId": "1:vell_thornwise"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 9,
+        "destination": {
+          "q": 12,
+          "r": 2
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 1
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 9,
+          "path": [
+            {
+              "q": 11,
+              "r": 1
+            },
+            {
+              "q": 11,
+              "r": 2
+            },
+            {
+              "q": 12,
+              "r": 2
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 9,
+          "facing": 1,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 9,
+        "targetId": 3
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 9,
+          "targetId": 3,
+          "attackFaces": [
+            "Blade",
+            "Shield",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Blank",
+            "Crest"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "RoundEnded",
+          "round": 3
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 0,
+        "unitIds": [
+          "0:warden_halveth",
+          "0:wrenna_twin_quarrels",
+          "0:master_grell"
+        ],
+        "feint": "0:master_grell"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 1,
+        "unitIds": [
+          "1:tamsin_slipchain",
+          "1:bellwarden_maud",
+          "1:vell_thornwise"
+        ],
+        "feint": "1:linkward_guard"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 1
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 2,
+        "unitIds": [
+          "2:gaol_sentinels",
+          "2:gaol_sentinels",
+          "2:cinderborn_raiders"
+        ],
+        "feint": "2:chainspeaker_orra"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 2
+        },
+        {
+          "type": "InitiativeRolled",
+          "rolls": {
+            "0": 18,
+            "1": 8,
+            "2": 13
+          },
+          "turnOrder": [
+            0,
+            2,
+            1
+          ]
+        },
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 0,
+          "unitId": "0:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 2,
+        "destination": {
+          "q": 13,
+          "r": 1
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 3
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 2,
+          "path": [
+            {
+              "q": 11,
+              "r": 1
+            },
+            {
+              "q": 12,
+              "r": 1
+            },
+            {
+              "q": 13,
+              "r": 1
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 2,
+          "facing": 3,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 2,
+        "targetId": 9
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 2,
+          "targetId": 9,
+          "attackFaces": [
+            "Shield",
+            "Shield",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Blade",
+            "Crest"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 2,
+          "orderIndex": 0,
+          "unitId": "2:gaol_sentinels"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 2,
+        "attackerId": 16,
+        "targetId": 4
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 16,
+          "targetId": 4,
+          "attackFaces": [
+            "Crest",
+            "Crest"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Shield",
+            "Shield"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 2
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 0,
+          "unitId": "1:tamsin_slipchain"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 8,
+        "targetId": 13
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 8,
+          "targetId": 13,
+          "attackFaces": [
+            "Blade",
+            "Blade",
+            "Blade",
+            "Blank"
+          ],
+          "defenseFaces": [
+            "Crest",
+            "Crest",
+            "Blade"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 13,
+          "wounds": 1,
+          "remainingLife": 0
+        },
+        {
+          "type": "FigureDestroyed",
+          "figureId": 13
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 1,
+          "unitId": "0:wrenna_twin_quarrels"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 3,
+        "destination": {
+          "q": 12,
+          "r": 3
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 1
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 3,
+          "path": [
+            {
+              "q": 11,
+              "r": 2
+            },
+            {
+              "q": 11,
+              "r": 3
+            },
+            {
+              "q": 12,
+              "r": 3
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 3,
+          "facing": 1,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 3,
+        "targetId": 9
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 3,
+          "targetId": 9,
+          "attackFaces": [
+            "Blade",
+            "Crest",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Blade",
+            "Shield"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 9,
+          "wounds": 1,
+          "remainingLife": 0
+        },
+        {
+          "type": "FigureDestroyed",
+          "figureId": 9
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 2,
+          "orderIndex": 1,
+          "unitId": "2:gaol_sentinels"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 2,
+        "figureId": 14,
+        "destination": {
+          "q": 2,
+          "r": 2
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 14,
+          "path": [
+            {
+              "q": 2,
+              "r": 2
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 14,
+          "facing": 0,
+          "tail": null
+        },
+        {
+          "type": "ShrineClaimed",
+          "figureId": 14,
+          "at": {
+            "q": 2,
+            "r": 2
+          },
+          "shrine": "Wind"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 2,
+        "attackerId": 14,
+        "targetId": 4
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 14,
+          "targetId": 4,
+          "attackFaces": [
+            "Blade",
+            "Blade",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Shield",
+            "Blade"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 4,
+          "wounds": 1,
+          "remainingLife": 3
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 2,
+        "attackerId": 16,
+        "targetId": 4
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 16,
+          "targetId": 4,
+          "attackFaces": [
+            "Crest",
+            "Blank"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Blade",
+            "Blade"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 2
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 1,
+          "unitId": "1:bellwarden_maud"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 4,
+        "targetId": 16
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 4,
+          "targetId": 16,
+          "attackFaces": [
+            "Blade",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Blade",
+            "Shield",
+            "Blade",
+            "Shield"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 2,
+          "unitId": "0:master_grell"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 1,
+        "destination": {
+          "q": 9,
+          "r": 4
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 4
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 1,
+          "path": [
+            {
+              "q": 12,
+              "r": 1
+            },
+            {
+              "q": 11,
+              "r": 2
+            },
+            {
+              "q": 10,
+              "r": 3
+            },
+            {
+              "q": 9,
+              "r": 4
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 1,
+          "facing": 4,
+          "tail": null
+        },
+        {
+          "type": "CofferOpened",
+          "figureId": 1,
+          "at": {
+            "q": 9,
+            "r": 4
+          },
+          "face": "Snare"
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 1,
+          "wounds": 1,
+          "remainingLife": 3
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "UseSpecialAttack",
+        "player": 0,
+        "figureId": 1,
+        "abilityId": "area_attack",
+        "target": {
+          "q": 4,
+          "r": 6
+        }
+      },
+      "events": [
+        {
+          "type": "SpecialAttackResolved",
+          "attackerId": 1,
+          "abilityId": "area_attack",
+          "abilityName": "Firepot",
+          "target": {
+            "q": 4,
+            "r": 6
+          },
+          "area": [
+            {
+              "q": 3,
+              "r": 6
+            },
+            {
+              "q": 3,
+              "r": 7
+            },
+            {
+              "q": 4,
+              "r": 5
+            },
+            {
+              "q": 4,
+              "r": 6
+            },
+            {
+              "q": 4,
+              "r": 7
+            },
+            {
+              "q": 5,
+              "r": 5
+            },
+            {
+              "q": 5,
+              "r": 6
+            }
+          ],
+          "attackFaces": [
+            "Blade",
+            "Crest"
+          ],
+          "hits": [
+            {
+              "type": "SpecialHit",
+              "targetId": 15,
+              "defenseFaces": [
+                "Blank",
+                "Blade",
+                "Blade",
+                "Crest",
+                "Shield"
+              ],
+              "wounds": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnSkipped",
+          "player": 2,
+          "orderIndex": 2,
+          "unitId": "2:cinderborn_raiders"
+        },
+        {
+          "type": "TurnSkipped",
+          "player": 1,
+          "orderIndex": 2,
+          "unitId": "1:vell_thornwise"
+        },
+        {
+          "type": "RoundEnded",
+          "round": 4
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 0,
+        "unitIds": [
+          "0:master_grell",
+          "0:master_grell",
+          "0:wrenna_twin_quarrels"
+        ],
+        "feint": "0:warden_halveth"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 1,
+        "unitIds": [
+          "1:tamsin_slipchain",
+          "1:tamsin_slipchain",
+          "1:bellwarden_maud"
+        ],
+        "feint": "1:linkward_guard"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 1
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 2,
+        "unitIds": [
+          "2:gaol_sentinels",
+          "2:gaol_sentinels",
+          "2:chainspeaker_orra"
+        ],
+        "feint": "2:master_grell"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 2
+        },
+        {
+          "type": "InitiativeRolled",
+          "rolls": {
+            "0": 13,
+            "1": 19,
+            "2": 17
+          },
+          "turnOrder": [
+            1,
+            2,
+            0
+          ]
+        },
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 0,
+          "unitId": "1:tamsin_slipchain"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 8,
+        "targetId": 14
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 8,
+          "targetId": 14,
+          "attackFaces": [
+            "Blade",
+            "Shield",
+            "Blade",
+            "Crest"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Blade",
+            "Shield",
+            "Blade",
+            "Shield"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 2,
+          "orderIndex": 0,
+          "unitId": "2:gaol_sentinels"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 2,
+        "attackerId": 14,
+        "targetId": 4
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 14,
+          "targetId": 4,
+          "attackFaces": [
+            "Blade",
+            "Shield",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Blade",
+            "Shield"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 4,
+          "wounds": 1,
+          "remainingLife": 2
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 2,
+        "attackerId": 16,
+        "targetId": 4
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 16,
+          "targetId": 4,
+          "attackFaces": [
+            "Blank",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Shield",
+            "Blade"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 2
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 0,
+          "unitId": "0:master_grell"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 1,
+        "destination": {
+          "q": 7,
+          "r": 5
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 4
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 1,
+          "path": [
+            {
+              "q": 8,
+              "r": 4
+            },
+            {
+              "q": 7,
+              "r": 5
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 1,
+          "facing": 4,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "UseSpecialAttack",
+        "player": 0,
+        "figureId": 1,
+        "abilityId": "area_attack",
+        "target": {
+          "q": 4,
+          "r": 6
+        }
+      },
+      "events": [
+        {
+          "type": "SpecialAttackResolved",
+          "attackerId": 1,
+          "abilityId": "area_attack",
+          "abilityName": "Firepot",
+          "target": {
+            "q": 4,
+            "r": 6
+          },
+          "area": [
+            {
+              "q": 3,
+              "r": 6
+            },
+            {
+              "q": 3,
+              "r": 7
+            },
+            {
+              "q": 4,
+              "r": 5
+            },
+            {
+              "q": 4,
+              "r": 6
+            },
+            {
+              "q": 4,
+              "r": 7
+            },
+            {
+              "q": 5,
+              "r": 5
+            },
+            {
+              "q": 5,
+              "r": 6
+            }
+          ],
+          "attackFaces": [
+            "Shield",
+            "Blank"
+          ],
+          "hits": [
+            {
+              "type": "SpecialHit",
+              "targetId": 15,
+              "defenseFaces": [
+                "Shield",
+                "Shield",
+                "Blank",
+                "Shield"
+              ],
+              "wounds": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 1,
+          "unitId": "1:tamsin_slipchain"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 8,
+        "targetId": 14
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 8,
+          "targetId": 14,
+          "attackFaces": [
+            "Shield",
+            "Crest",
+            "Shield",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Crest",
+            "Blank",
+            "Blank",
+            "Blank",
+            "Blade"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 14,
+          "wounds": 1,
+          "remainingLife": 0
+        },
+        {
+          "type": "FigureDestroyed",
+          "figureId": 14
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 2,
+          "orderIndex": 1,
+          "unitId": "2:gaol_sentinels"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 2,
+        "figureId": 16,
+        "destination": {
+          "q": 2,
+          "r": 2
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "DisengageStruck",
+          "strikerId": 6,
+          "moverId": 16,
+          "faces": [
+            "Blade"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 16,
+          "wounds": 1,
+          "remainingLife": 0
+        },
+        {
+          "type": "FigureDestroyed",
+          "figureId": 16
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 2,
+        "figureId": 15,
+        "destination": {
+          "q": 7,
+          "r": 4
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 4
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 15,
+          "path": [
+            {
+              "q": 6,
+              "r": 5
+            },
+            {
+              "q": 7,
+              "r": 4
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 15,
+          "facing": 4,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 2,
+        "attackerId": 15,
+        "targetId": 1
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 15,
+          "targetId": 1,
+          "attackFaces": [
+            "Blade",
+            "Blade",
+            "Shield",
+            "Crest"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Shield",
+            "Crest"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 1,
+          "wounds": 1,
+          "remainingLife": 2
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 2
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 1,
+          "unitId": "0:master_grell"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 1,
+        "destination": {
+          "q": 8,
+          "r": 4
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 2
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 1,
+          "path": [
+            {
+              "q": 8,
+              "r": 4
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 1,
+          "facing": 2,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 1,
+        "targetId": 15
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 1,
+          "targetId": 15,
+          "attackFaces": [
+            "Shield",
+            "Crest",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Crest",
+            "Shield",
+            "Crest",
+            "Shield"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 2,
+          "unitId": "1:bellwarden_maud"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 4,
+        "destination": {
+          "q": 2,
+          "r": 2
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 4
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 4,
+          "path": [
+            {
+              "q": 2,
+              "r": 2
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 4,
+          "facing": 4,
+          "tail": null
+        },
+        {
+          "type": "ShrineClaimed",
+          "figureId": 4,
+          "at": {
+            "q": 2,
+            "r": 2
+          },
+          "shrine": "Wind"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 2,
+          "orderIndex": 2,
+          "unitId": "2:chainspeaker_orra"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 2,
+        "attackerId": 10,
+        "targetId": 4
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 10,
+          "targetId": 4,
+          "attackFaces": [
+            "Crest",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Crest",
+            "Shield"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 2
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 2,
+          "unitId": "0:wrenna_twin_quarrels"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 3,
+        "destination": {
+          "q": 12,
+          "r": 0
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 3
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 3,
+          "path": [
+            {
+              "q": 12,
+              "r": 2
+            },
+            {
+              "q": 12,
+              "r": 1
+            },
+            {
+              "q": 12,
+              "r": 0
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 3,
+          "facing": 3,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 3,
+        "targetId": 15
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 3,
+          "targetId": 15,
+          "attackFaces": [
+            "Crest",
+            "Shield",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Blank",
+            "Blade",
+            "Blank"
+          ],
+          "wounds": 2
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 15,
+          "wounds": 1,
+          "remainingLife": 0
+        },
+        {
+          "type": "FigureDestroyed",
+          "figureId": 15
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "RoundEnded",
+          "round": 5
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 0,
+        "unitIds": [
+          "0:master_grell",
+          "0:master_grell",
+          "0:wrenna_twin_quarrels"
+        ],
+        "feint": "0:warden_halveth"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 1,
+        "unitIds": [
+          "1:tamsin_slipchain",
+          "1:tamsin_slipchain",
+          "1:bellwarden_maud"
+        ],
+        "feint": "1:linkward_guard"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 1
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 2,
+        "unitIds": [
+          "2:master_grell",
+          "2:chainspeaker_orra",
+          "2:master_grell"
+        ],
+        "feint": "2:master_grell"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 2
+        },
+        {
+          "type": "InitiativeRolled",
+          "rolls": {
+            "0": 15,
+            "1": 13,
+            "2": 3
+          },
+          "turnOrder": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 0,
+          "unitId": "0:master_grell"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 1,
+        "destination": {
+          "q": 5,
+          "r": 5
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 3
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 1,
+          "path": [
+            {
+              "q": 7,
+              "r": 5
+            },
+            {
+              "q": 6,
+              "r": 5
+            },
+            {
+              "q": 5,
+              "r": 5
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 1,
+          "facing": 3,
+          "tail": null
+        },
+        {
+          "type": "ShrineClaimed",
+          "figureId": 1,
+          "at": {
+            "q": 5,
+            "r": 5
+          },
+          "shrine": "Iron"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "UseSpecialAttack",
+        "player": 0,
+        "figureId": 1,
+        "abilityId": "area_attack",
+        "target": {
+          "q": 3,
+          "r": 3
+        }
+      },
+      "events": [
+        {
+          "type": "SpecialAttackResolved",
+          "attackerId": 1,
+          "abilityId": "area_attack",
+          "abilityName": "Firepot",
+          "target": {
+            "q": 3,
+            "r": 3
+          },
+          "area": [
+            {
+              "q": 2,
+              "r": 3
+            },
+            {
+              "q": 2,
+              "r": 4
+            },
+            {
+              "q": 3,
+              "r": 2
+            },
+            {
+              "q": 3,
+              "r": 3
+            },
+            {
+              "q": 3,
+              "r": 4
+            },
+            {
+              "q": 4,
+              "r": 2
+            },
+            {
+              "q": 4,
+              "r": 3
+            }
+          ],
+          "attackFaces": [
+            "Blade",
+            "Shield"
+          ],
+          "hits": [
+            {
+              "type": "SpecialHit",
+              "targetId": 8,
+              "defenseFaces": [
+                "Blade",
+                "Shield",
+                "Shield",
+                "Shield"
+              ],
+              "wounds": 0
+            },
+            {
+              "type": "SpecialHit",
+              "targetId": 10,
+              "defenseFaces": [
+                "Blade",
+                "Blade",
+                "Shield"
+              ],
+              "wounds": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 0,
+          "unitId": "1:tamsin_slipchain"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 8,
+        "destination": {
+          "q": 3,
+          "r": 3
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 5
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 8,
+          "path": [
+            {
+              "q": 3,
+              "r": 3
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 8,
+          "facing": 5,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 8,
+        "targetId": 10
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 8,
+          "targetId": 10,
+          "attackFaces": [
+            "Crest",
+            "Blade",
+            "Blade",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Crest"
+          ],
+          "wounds": 3
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 10,
+          "wounds": 3,
+          "remainingLife": 1
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 2,
+          "orderIndex": 0,
+          "unitId": "2:master_grell"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 2,
+        "figureId": 17,
+        "destination": {
+          "q": 4,
+          "r": 6
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 1
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 17,
+          "path": [
+            {
+              "q": 2,
+              "r": 6
+            },
+            {
+              "q": 3,
+              "r": 6
+            },
+            {
+              "q": 4,
+              "r": 6
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 17,
+          "facing": 1,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 2,
+        "attackerId": 17,
+        "targetId": 1
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 17,
+          "targetId": 1,
+          "attackFaces": [
+            "Blade",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Shield",
+            "Crest",
+            "Crest"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 2
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 1,
+          "unitId": "0:master_grell"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "UseSpecialAttack",
+        "player": 0,
+        "figureId": 1,
+        "abilityId": "area_attack",
+        "target": {
+          "q": 2,
+          "r": 4
+        }
+      },
+      "events": [
+        {
+          "type": "SpecialAttackResolved",
+          "attackerId": 1,
+          "abilityId": "area_attack",
+          "abilityName": "Firepot",
+          "target": {
+            "q": 2,
+            "r": 4
+          },
+          "area": [
+            {
+              "q": 1,
+              "r": 4
+            },
+            {
+              "q": 1,
+              "r": 5
+            },
+            {
+              "q": 2,
+              "r": 3
+            },
+            {
+              "q": 2,
+              "r": 4
+            },
+            {
+              "q": 2,
+              "r": 5
+            },
+            {
+              "q": 3,
+              "r": 3
+            },
+            {
+              "q": 3,
+              "r": 4
+            }
+          ],
+          "attackFaces": [
+            "Blade",
+            "Crest"
+          ],
+          "hits": [
+            {
+              "type": "SpecialHit",
+              "targetId": 8,
+              "defenseFaces": [
+                "Shield",
+                "Blade",
+                "Shield",
+                "Blank"
+              ],
+              "wounds": 0
+            },
+            {
+              "type": "SpecialHit",
+              "targetId": 10,
+              "defenseFaces": [
+                "Shield",
+                "Shield",
+                "Blade"
+              ],
+              "wounds": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 1,
+          "unitId": "1:tamsin_slipchain"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 8,
+        "targetId": 10
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 8,
+          "targetId": 10,
+          "attackFaces": [
+            "Crest",
+            "Blade",
+            "Shield",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Blade"
+          ],
+          "wounds": 2
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 10,
+          "wounds": 1,
+          "remainingLife": 0
+        },
+        {
+          "type": "FigureDestroyed",
+          "figureId": 10
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnSkipped",
+          "player": 2,
+          "orderIndex": 1,
+          "unitId": "2:chainspeaker_orra"
+        },
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 2,
+          "unitId": "0:wrenna_twin_quarrels"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 3,
+        "destination": {
+          "q": 10,
+          "r": 4
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 4
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 3,
+          "path": [
+            {
+              "q": 12,
+              "r": 1
+            },
+            {
+              "q": 11,
+              "r": 2
+            },
+            {
+              "q": 11,
+              "r": 3
+            },
+            {
+              "q": 10,
+              "r": 4
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 3,
+          "facing": 4,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 2,
+          "unitId": "1:bellwarden_maud"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 2,
+          "orderIndex": 2,
+          "unitId": "2:master_grell"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 2,
+        "figureId": 17,
+        "destination": {
+          "q": 5,
+          "r": 6
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 1
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 17,
+          "path": [
+            {
+              "q": 5,
+              "r": 6
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 17,
+          "facing": 1,
+          "tail": null
+        },
+        {
+          "type": "ShrineClaimed",
+          "figureId": 17,
+          "at": {
+            "q": 5,
+            "r": 6
+          },
+          "shrine": "Iron"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 2,
+        "attackerId": 17,
+        "targetId": 1
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 17,
+          "targetId": 1,
+          "attackFaces": [
+            "Blade",
+            "Shield",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Shield",
+            "Shield",
+            "Shield"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 2
+      },
+      "events": [
+        {
+          "type": "RoundEnded",
+          "round": 6
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 0,
+        "unitIds": [
+          "0:master_grell",
+          "0:master_grell",
+          "0:wrenna_twin_quarrels"
+        ],
+        "feint": "0:warden_halveth"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 1,
+        "unitIds": [
+          "1:tamsin_slipchain",
+          "1:tamsin_slipchain",
+          "1:linkward_guard"
+        ],
+        "feint": "1:bellwarden_maud"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 1
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 2,
+        "unitIds": [
+          "2:master_grell",
+          "2:master_grell",
+          "2:master_grell"
+        ],
+        "feint": "2:master_grell"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 2
+        },
+        {
+          "type": "InitiativeRolled",
+          "rolls": {
+            "0": 14,
+            "1": 12,
+            "2": 12
+          },
+          "turnOrder": [
+            0,
+            2,
+            1
+          ]
+        },
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 0,
+          "unitId": "0:master_grell"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "TurnFigure",
+        "player": 0,
+        "figureId": 1,
+        "facing": 4
+      },
+      "events": [
+        {
+          "type": "FigureTurned",
+          "figureId": 1,
+          "facing": 4,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 1,
+        "targetId": 17
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 1,
+          "targetId": 17,
+          "attackFaces": [
+            "Blade",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Crest",
+            "Crest",
+            "Shield",
+            "Blade"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 2,
+          "orderIndex": 0,
+          "unitId": "2:master_grell"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "UseSpecialAttack",
+        "player": 2,
+        "figureId": 17,
+        "abilityId": "area_attack",
+        "target": {
+          "q": 9,
+          "r": 4
+        }
+      },
+      "events": [
+        {
+          "type": "SpecialAttackResolved",
+          "attackerId": 17,
+          "abilityId": "area_attack",
+          "abilityName": "Firepot",
+          "target": {
+            "q": 9,
+            "r": 4
+          },
+          "area": [
+            {
+              "q": 8,
+              "r": 4
+            },
+            {
+              "q": 8,
+              "r": 5
+            },
+            {
+              "q": 9,
+              "r": 3
+            },
+            {
+              "q": 9,
+              "r": 4
+            },
+            {
+              "q": 9,
+              "r": 5
+            },
+            {
+              "q": 10,
+              "r": 3
+            },
+            {
+              "q": 10,
+              "r": 4
+            }
+          ],
+          "attackFaces": [
+            "Blank",
+            "Blade"
+          ],
+          "hits": [
+            {
+              "type": "SpecialHit",
+              "targetId": 3,
+              "defenseFaces": [
+                "Blank",
+                "Blank",
+                "Blade"
+              ],
+              "wounds": 1
+            }
+          ]
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 3,
+          "wounds": 1,
+          "remainingLife": 2
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 2
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 0,
+          "unitId": "1:tamsin_slipchain"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 8,
+        "destination": {
+          "q": 5,
+          "r": 4
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 8,
+          "path": [
+            {
+              "q": 4,
+              "r": 3
+            },
+            {
+              "q": 4,
+              "r": 4
+            },
+            {
+              "q": 5,
+              "r": 4
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 8,
+          "facing": 0,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 8,
+        "targetId": 1
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 8,
+          "targetId": 1,
+          "attackFaces": [
+            "Crest",
+            "Crest",
+            "Blade",
+            "Crest",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Blade",
+            "Blade",
+            "Shield"
+          ],
+          "wounds": 2
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 1,
+          "wounds": 2,
+          "remainingLife": 0
+        },
+        {
+          "type": "FigureDestroyed",
+          "figureId": 1
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnSkipped",
+          "player": 0,
+          "orderIndex": 1,
+          "unitId": "0:master_grell"
+        },
+        {
+          "type": "TurnStarted",
+          "player": 2,
+          "orderIndex": 1,
+          "unitId": "2:master_grell"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 2,
+        "figureId": 17,
+        "destination": {
+          "q": 5,
+          "r": 5
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 1
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 17,
+          "path": [
+            {
+              "q": 5,
+              "r": 5
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 17,
+          "facing": 1,
+          "tail": null
+        },
+        {
+          "type": "ShrineClaimed",
+          "figureId": 17,
+          "at": {
+            "q": 5,
+            "r": 5
+          },
+          "shrine": "Iron"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "UseSpecialAttack",
+        "player": 2,
+        "figureId": 17,
+        "abilityId": "area_attack",
+        "target": {
+          "q": 9,
+          "r": 4
+        }
+      },
+      "events": [
+        {
+          "type": "SpecialAttackResolved",
+          "attackerId": 17,
+          "abilityId": "area_attack",
+          "abilityName": "Firepot",
+          "target": {
+            "q": 9,
+            "r": 4
+          },
+          "area": [
+            {
+              "q": 8,
+              "r": 4
+            },
+            {
+              "q": 8,
+              "r": 5
+            },
+            {
+              "q": 9,
+              "r": 3
+            },
+            {
+              "q": 9,
+              "r": 4
+            },
+            {
+              "q": 9,
+              "r": 5
+            },
+            {
+              "q": 10,
+              "r": 3
+            },
+            {
+              "q": 10,
+              "r": 4
+            }
+          ],
+          "attackFaces": [
+            "Shield",
+            "Blank"
+          ],
+          "hits": [
+            {
+              "type": "SpecialHit",
+              "targetId": 3,
+              "defenseFaces": [
+                "Shield",
+                "Crest"
+              ],
+              "wounds": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 2
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 1,
+          "unitId": "1:tamsin_slipchain"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 8,
+        "destination": {
+          "q": 5,
+          "r": 6
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 1
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 8,
+          "path": [
+            {
+              "q": 4,
+              "r": 5
+            },
+            {
+              "q": 4,
+              "r": 6
+            },
+            {
+              "q": 5,
+              "r": 6
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 8,
+          "facing": 1,
+          "tail": null
+        },
+        {
+          "type": "ShrineClaimed",
+          "figureId": 8,
+          "at": {
+            "q": 5,
+            "r": 6
+          },
+          "shrine": "Iron"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 8,
+        "targetId": 17
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 8,
+          "targetId": 17,
+          "attackFaces": [
+            "Shield",
+            "Blank",
+            "Blade",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Shield",
+            "Blank",
+            "Shield"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 2,
+          "unitId": "0:wrenna_twin_quarrels"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 3,
+        "destination": {
+          "q": 7,
+          "r": 5
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 4
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 3,
+          "path": [
+            {
+              "q": 9,
+              "r": 4
+            },
+            {
+              "q": 8,
+              "r": 4
+            },
+            {
+              "q": 7,
+              "r": 5
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 3,
+          "facing": 4,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 3,
+        "targetId": 8
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 3,
+          "targetId": 8,
+          "attackFaces": [
+            "Crest",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Blank",
+            "Shield",
+            "Blade"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 3,
+        "targetId": 17
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 3,
+          "targetId": 17,
+          "attackFaces": [
+            "Blade",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Crest",
+            "Blade",
+            "Blade",
+            "Crest"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 2,
+          "orderIndex": 2,
+          "unitId": "2:master_grell"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "TurnFigure",
+        "player": 2,
+        "figureId": 17,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureTurned",
+          "figureId": 17,
+          "facing": 0,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "UseSpecialAttack",
+        "player": 2,
+        "figureId": 17,
+        "abilityId": "area_attack",
+        "target": {
+          "q": 6,
+          "r": 5
+        }
+      },
+      "events": [
+        {
+          "type": "SpecialAttackResolved",
+          "attackerId": 17,
+          "abilityId": "area_attack",
+          "abilityName": "Firepot",
+          "target": {
+            "q": 6,
+            "r": 5
+          },
+          "area": [
+            {
+              "q": 5,
+              "r": 5
+            },
+            {
+              "q": 5,
+              "r": 6
+            },
+            {
+              "q": 6,
+              "r": 4
+            },
+            {
+              "q": 6,
+              "r": 5
+            },
+            {
+              "q": 6,
+              "r": 6
+            },
+            {
+              "q": 7,
+              "r": 4
+            },
+            {
+              "q": 7,
+              "r": 5
+            }
+          ],
+          "attackFaces": [
+            "Blade",
+            "Crest"
+          ],
+          "hits": [
+            {
+              "type": "SpecialHit",
+              "targetId": 3,
+              "defenseFaces": [
+                "Crest",
+                "Blank"
+              ],
+              "wounds": 1
+            },
+            {
+              "type": "SpecialHit",
+              "targetId": 8,
+              "defenseFaces": [
+                "Shield",
+                "Shield",
+                "Shield"
+              ],
+              "wounds": 0
+            }
+          ]
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 3,
+          "wounds": 1,
+          "remainingLife": 1
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 2
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 2,
+          "unitId": "1:linkward_guard"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 6,
+        "destination": {
+          "q": 1,
+          "r": 5
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 5
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 6,
+          "path": [
+            {
+              "q": 2,
+              "r": 1
+            },
+            {
+              "q": 1,
+              "r": 2
+            },
+            {
+              "q": 1,
+              "r": 3
+            },
+            {
+              "q": 1,
+              "r": 4
+            },
+            {
+              "q": 1,
+              "r": 5
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 6,
+          "facing": 5,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "RoundEnded",
+          "round": 7
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 0,
+        "unitIds": [
+          "0:wrenna_twin_quarrels",
+          "0:wrenna_twin_quarrels",
+          "0:warden_halveth"
+        ],
+        "feint": "0:wrenna_twin_quarrels"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 1,
+        "unitIds": [
+          "1:tamsin_slipchain",
+          "1:tamsin_slipchain",
+          "1:linkward_guard"
+        ],
+        "feint": "1:bellwarden_maud"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 1
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 2,
+        "unitIds": [
+          "2:master_grell",
+          "2:master_grell",
+          "2:master_grell"
+        ],
+        "feint": "2:master_grell"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 2
+        },
+        {
+          "type": "InitiativeRolled",
+          "rolls": {
+            "0": 1,
+            "1": 1,
+            "2": 17
+          },
+          "turnOrder": [
+            2,
+            0,
+            1
+          ]
+        },
+        {
+          "type": "TurnStarted",
+          "player": 2,
+          "orderIndex": 0,
+          "unitId": "2:master_grell"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "UseSpecialAttack",
+        "player": 2,
+        "figureId": 17,
+        "abilityId": "area_attack",
+        "target": {
+          "q": 6,
+          "r": 5
+        }
+      },
+      "events": [
+        {
+          "type": "SpecialAttackResolved",
+          "attackerId": 17,
+          "abilityId": "area_attack",
+          "abilityName": "Firepot",
+          "target": {
+            "q": 6,
+            "r": 5
+          },
+          "area": [
+            {
+              "q": 5,
+              "r": 5
+            },
+            {
+              "q": 5,
+              "r": 6
+            },
+            {
+              "q": 6,
+              "r": 4
+            },
+            {
+              "q": 6,
+              "r": 5
+            },
+            {
+              "q": 6,
+              "r": 6
+            },
+            {
+              "q": 7,
+              "r": 4
+            },
+            {
+              "q": 7,
+              "r": 5
+            }
+          ],
+          "attackFaces": [
+            "Blade",
+            "Shield"
+          ],
+          "hits": [
+            {
+              "type": "SpecialHit",
+              "targetId": 3,
+              "defenseFaces": [
+                "Blade",
+                "Shield"
+              ],
+              "wounds": 0
+            },
+            {
+              "type": "SpecialHit",
+              "targetId": 8,
+              "defenseFaces": [
+                "Shield",
+                "Blade",
+                "Crest"
+              ],
+              "wounds": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 2
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 0,
+          "unitId": "0:wrenna_twin_quarrels"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 3,
+        "destination": {
+          "q": 6,
+          "r": 4
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 3
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 3,
+          "path": [
+            {
+              "q": 7,
+              "r": 4
+            },
+            {
+              "q": 6,
+              "r": 4
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 3,
+          "facing": 3,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 3,
+        "targetId": 8
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 3,
+          "targetId": 8,
+          "attackFaces": [
+            "Blade",
+            "Crest",
+            "Blank"
+          ],
+          "defenseFaces": [
+            "Crest",
+            "Blade",
+            "Blade"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 8,
+          "wounds": 1,
+          "remainingLife": 3
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 3,
+        "targetId": 6
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 3,
+          "targetId": 6,
+          "attackFaces": [
+            "Crest",
+            "Blade",
+            "Crest"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Shield",
+            "Blade",
+            "Shield"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 0,
+          "unitId": "1:tamsin_slipchain"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 8,
+        "destination": {
+          "q": 5,
+          "r": 4
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 8,
+          "path": [
+            {
+              "q": 4,
+              "r": 6
+            },
+            {
+              "q": 4,
+              "r": 5
+            },
+            {
+              "q": 4,
+              "r": 4
+            },
+            {
+              "q": 5,
+              "r": 4
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 8,
+          "facing": 0,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 8,
+        "targetId": 3
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 8,
+          "targetId": 3,
+          "attackFaces": [
+            "Shield",
+            "Shield",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Blank",
+            "Blade"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 2,
+          "orderIndex": 1,
+          "unitId": "2:master_grell"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "TurnFigure",
+        "player": 2,
+        "figureId": 17,
+        "facing": 2
+      },
+      "events": [
+        {
+          "type": "FigureTurned",
+          "figureId": 17,
+          "facing": 2,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "UseSpecialAttack",
+        "player": 2,
+        "figureId": 17,
+        "abilityId": "area_attack",
+        "target": {
+          "q": 5,
+          "r": 4
+        }
+      },
+      "events": [
+        {
+          "type": "SpecialAttackResolved",
+          "attackerId": 17,
+          "abilityId": "area_attack",
+          "abilityName": "Firepot",
+          "target": {
+            "q": 5,
+            "r": 4
+          },
+          "area": [
+            {
+              "q": 4,
+              "r": 4
+            },
+            {
+              "q": 4,
+              "r": 5
+            },
+            {
+              "q": 5,
+              "r": 3
+            },
+            {
+              "q": 5,
+              "r": 4
+            },
+            {
+              "q": 5,
+              "r": 5
+            },
+            {
+              "q": 6,
+              "r": 3
+            },
+            {
+              "q": 6,
+              "r": 4
+            }
+          ],
+          "attackFaces": [
+            "Blade",
+            "Blade"
+          ],
+          "hits": [
+            {
+              "type": "SpecialHit",
+              "targetId": 3,
+              "defenseFaces": [
+                "Blade",
+                "Shield",
+                "Blade"
+              ],
+              "wounds": 1
+            },
+            {
+              "type": "SpecialHit",
+              "targetId": 8,
+              "defenseFaces": [
+                "Blade",
+                "Shield",
+                "Shield"
+              ],
+              "wounds": 0
+            }
+          ]
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 3,
+          "wounds": 1,
+          "remainingLife": 0
+        },
+        {
+          "type": "FigureDestroyed",
+          "figureId": 3
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 2
+      },
+      "events": [
+        {
+          "type": "TurnSkipped",
+          "player": 0,
+          "orderIndex": 1,
+          "unitId": "0:wrenna_twin_quarrels"
+        },
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 1,
+          "unitId": "1:tamsin_slipchain"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 8,
+        "destination": {
+          "q": 5,
+          "r": 6
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 1
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 8,
+          "path": [
+            {
+              "q": 4,
+              "r": 5
+            },
+            {
+              "q": 4,
+              "r": 6
+            },
+            {
+              "q": 5,
+              "r": 6
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 8,
+          "facing": 1,
+          "tail": null
+        },
+        {
+          "type": "ShrineClaimed",
+          "figureId": 8,
+          "at": {
+            "q": 5,
+            "r": 6
+          },
+          "shrine": "Iron"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 8,
+        "targetId": 17
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 8,
+          "targetId": 17,
+          "attackFaces": [
+            "Blade",
+            "Blade",
+            "Shield",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Shield",
+            "Shield",
+            "Shield"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 2,
+          "orderIndex": 2,
+          "unitId": "2:master_grell"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "TurnFigure",
+        "player": 2,
+        "figureId": 17,
+        "facing": 4
+      },
+      "events": [
+        {
+          "type": "FigureTurned",
+          "figureId": 17,
+          "facing": 4,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 2,
+        "attackerId": 17,
+        "targetId": 8
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 17,
+          "targetId": 8,
+          "attackFaces": [
+            "Blank",
+            "Crest"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Blade",
+            "Blade"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 8,
+          "wounds": 1,
+          "remainingLife": 2
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 2
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 2,
+          "unitId": "0:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 2,
+        "destination": {
+          "q": 10,
+          "r": 4
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 4
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 2,
+          "path": [
+            {
+              "q": 12,
+              "r": 2
+            },
+            {
+              "q": 11,
+              "r": 3
+            },
+            {
+              "q": 10,
+              "r": 4
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 2,
+          "facing": 4,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 2,
+          "unitId": "1:linkward_guard"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 6,
+        "destination": {
+          "q": 4,
+          "r": 5
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 6,
+          "path": [
+            {
+              "q": 2,
+              "r": 5
+            },
+            {
+              "q": 3,
+              "r": 5
+            },
+            {
+              "q": 4,
+              "r": 5
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 6,
+          "facing": 0,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 6,
+        "targetId": 17
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 6,
+          "targetId": 17,
+          "attackFaces": [
+            "Blade",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Shield",
+            "Blank",
+            "Crest"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "RoundEnded",
+          "round": 8
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 0,
+        "unitIds": [
+          "0:warden_halveth",
+          "0:warden_halveth",
+          "0:warden_halveth"
+        ],
+        "feint": "0:warden_halveth"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 1,
+        "unitIds": [
+          "1:tamsin_slipchain",
+          "1:tamsin_slipchain",
+          "1:linkward_guard"
+        ],
+        "feint": "1:bellwarden_maud"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 1
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 2,
+        "unitIds": [
+          "2:master_grell",
+          "2:master_grell",
+          "2:master_grell"
+        ],
+        "feint": "2:master_grell"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 2
+        },
+        {
+          "type": "InitiativeRolled",
+          "rolls": {
+            "0": 5,
+            "1": 9,
+            "2": 12
+          },
+          "turnOrder": [
+            2,
+            1,
+            0
+          ]
+        },
+        {
+          "type": "TurnStarted",
+          "player": 2,
+          "orderIndex": 0,
+          "unitId": "2:master_grell"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "TurnFigure",
+        "player": 2,
+        "figureId": 17,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureTurned",
+          "figureId": 17,
+          "facing": 0,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 2,
+        "attackerId": 17,
+        "targetId": 8
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 17,
+          "targetId": 8,
+          "attackFaces": [
+            "Blade",
+            "Crest"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Crest",
+            "Blade"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 8,
+          "wounds": 1,
+          "remainingLife": 1
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 2
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 0,
+          "unitId": "1:tamsin_slipchain"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 8,
+        "destination": {
+          "q": 5,
+          "r": 4
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 8,
+          "path": [
+            {
+              "q": 4,
+              "r": 6
+            },
+            {
+              "q": 4,
+              "r": 5
+            },
+            {
+              "q": 4,
+              "r": 4
+            },
+            {
+              "q": 5,
+              "r": 4
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 8,
+          "facing": 0,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 8,
+        "targetId": 17
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 8,
+          "targetId": 17,
+          "attackFaces": [
+            "Shield",
+            "Blade",
+            "Blade",
+            "Crest",
+            "Crest"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Blank",
+            "Crest",
+            "Blank"
+          ],
+          "wounds": 2
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 17,
+          "wounds": 2,
+          "remainingLife": 2
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 0,
+          "unitId": "0:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 2,
+        "destination": {
+          "q": 7,
+          "r": 5
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 4
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 2,
+          "path": [
+            {
+              "q": 9,
+              "r": 4
+            },
+            {
+              "q": 8,
+              "r": 4
+            },
+            {
+              "q": 7,
+              "r": 5
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 2,
+          "facing": 4,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 2,
+          "orderIndex": 1,
+          "unitId": "2:master_grell"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "TurnFigure",
+        "player": 2,
+        "figureId": 17,
+        "facing": 1
+      },
+      "events": [
+        {
+          "type": "FigureTurned",
+          "figureId": 17,
+          "facing": 1,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "UseSpecialAttack",
+        "player": 2,
+        "figureId": 17,
+        "abilityId": "area_attack",
+        "target": {
+          "q": 5,
+          "r": 4
+        }
+      },
+      "events": [
+        {
+          "type": "SpecialAttackResolved",
+          "attackerId": 17,
+          "abilityId": "area_attack",
+          "abilityName": "Firepot",
+          "target": {
+            "q": 5,
+            "r": 4
+          },
+          "area": [
+            {
+              "q": 4,
+              "r": 4
+            },
+            {
+              "q": 4,
+              "r": 5
+            },
+            {
+              "q": 5,
+              "r": 3
+            },
+            {
+              "q": 5,
+              "r": 4
+            },
+            {
+              "q": 5,
+              "r": 5
+            },
+            {
+              "q": 6,
+              "r": 3
+            },
+            {
+              "q": 6,
+              "r": 4
+            }
+          ],
+          "attackFaces": [
+            "Blank",
+            "Blade"
+          ],
+          "hits": [
+            {
+              "type": "SpecialHit",
+              "targetId": 6,
+              "defenseFaces": [
+                "Crest",
+                "Crest",
+                "Blade"
+              ],
+              "wounds": 0
+            },
+            {
+              "type": "SpecialHit",
+              "targetId": 8,
+              "defenseFaces": [
+                "Shield",
+                "Crest",
+                "Shield"
+              ],
+              "wounds": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 2
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 1,
+          "unitId": "1:tamsin_slipchain"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 8,
+        "destination": {
+          "q": 5,
+          "r": 6
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 1
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 8,
+          "path": [
+            {
+              "q": 4,
+              "r": 5
+            },
+            {
+              "q": 4,
+              "r": 6
+            },
+            {
+              "q": 5,
+              "r": 6
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 8,
+          "facing": 1,
+          "tail": null
+        },
+        {
+          "type": "ShrineClaimed",
+          "figureId": 8,
+          "at": {
+            "q": 5,
+            "r": 6
+          },
+          "shrine": "Iron"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 8,
+        "targetId": 17
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 8,
+          "targetId": 17,
+          "attackFaces": [
+            "Blank",
+            "Blade",
+            "Shield",
+            "Blank"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Crest",
+            "Shield",
+            "Shield"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 1,
+          "unitId": "0:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 2,
+        "destination": {
+          "q": 6,
+          "r": 4
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 3
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 2,
+          "path": [
+            {
+              "q": 7,
+              "r": 4
+            },
+            {
+              "q": 6,
+              "r": 4
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 2,
+          "facing": 3,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 2,
+        "targetId": 17
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 2,
+          "targetId": 17,
+          "attackFaces": [
+            "Blank",
+            "Crest",
+            "Blank",
+            "Blank"
+          ],
+          "defenseFaces": [
+            "Crest",
+            "Shield",
+            "Blade",
+            "Shield"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 2,
+          "orderIndex": 2,
+          "unitId": "2:master_grell"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "TurnFigure",
+        "player": 2,
+        "figureId": 17,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureTurned",
+          "figureId": 17,
+          "facing": 0,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "UseSpecialAttack",
+        "player": 2,
+        "figureId": 17,
+        "abilityId": "area_attack",
+        "target": {
+          "q": 6,
+          "r": 5
+        }
+      },
+      "events": [
+        {
+          "type": "SpecialAttackResolved",
+          "attackerId": 17,
+          "abilityId": "area_attack",
+          "abilityName": "Firepot",
+          "target": {
+            "q": 6,
+            "r": 5
+          },
+          "area": [
+            {
+              "q": 5,
+              "r": 5
+            },
+            {
+              "q": 5,
+              "r": 6
+            },
+            {
+              "q": 6,
+              "r": 4
+            },
+            {
+              "q": 6,
+              "r": 5
+            },
+            {
+              "q": 6,
+              "r": 6
+            },
+            {
+              "q": 7,
+              "r": 4
+            },
+            {
+              "q": 7,
+              "r": 5
+            }
+          ],
+          "attackFaces": [
+            "Shield",
+            "Shield"
+          ],
+          "hits": [
+            {
+              "type": "SpecialHit",
+              "targetId": 2,
+              "defenseFaces": [
+                "Blade",
+                "Blade",
+                "Blank",
+                "Blade",
+                "Blade",
+                "Blade"
+              ],
+              "wounds": 0
+            },
+            {
+              "type": "SpecialHit",
+              "targetId": 8,
+              "defenseFaces": [
+                "Shield",
+                "Shield",
+                "Shield"
+              ],
+              "wounds": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 2
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 2,
+          "unitId": "1:linkward_guard"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 6,
+        "destination": {
+          "q": 5,
+          "r": 4
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 6,
+          "path": [
+            {
+              "q": 4,
+              "r": 4
+            },
+            {
+              "q": 5,
+              "r": 4
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 6,
+          "facing": 0,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 6,
+        "targetId": 17
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 6,
+          "targetId": 17,
+          "attackFaces": [
+            "Blank",
+            "Crest",
+            "Blade",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Shield",
+            "Blade",
+            "Shield"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 2,
+          "unitId": "0:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 2,
+        "targetId": 17
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 2,
+          "targetId": 17,
+          "attackFaces": [
+            "Crest",
+            "Crest",
+            "Blade",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Blade",
+            "Blank",
+            "Crest"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 17,
+          "wounds": 1,
+          "remainingLife": 1
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "RoundEnded",
+          "round": 9
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 0,
+        "unitIds": [
+          "0:warden_halveth",
+          "0:warden_halveth",
+          "0:warden_halveth"
+        ],
+        "feint": "0:warden_halveth"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 1,
+        "unitIds": [
+          "1:tamsin_slipchain",
+          "1:linkward_guard",
+          "1:bellwarden_maud"
+        ],
+        "feint": "1:bellwarden_maud"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 1
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 2,
+        "unitIds": [
+          "2:master_grell",
+          "2:master_grell",
+          "2:master_grell"
+        ],
+        "feint": "2:master_grell"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 2
+        },
+        {
+          "type": "InitiativeRolled",
+          "rolls": {
+            "0": 12,
+            "1": 12,
+            "2": 8
+          },
+          "turnOrder": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 0,
+          "unitId": "0:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 2,
+        "targetId": 17
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 2,
+          "targetId": 17,
+          "attackFaces": [
+            "Shield",
+            "Blank",
+            "Shield",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Blade",
+            "Crest",
+            "Blade"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 0,
+          "unitId": "1:tamsin_slipchain"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 8,
+        "targetId": 17
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 8,
+          "targetId": 17,
+          "attackFaces": [
+            "Blade",
+            "Shield",
+            "Crest"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Crest",
+            "Shield",
+            "Blade"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 2,
+          "orderIndex": 0,
+          "unitId": "2:master_grell"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "UseSpecialAttack",
+        "player": 2,
+        "figureId": 17,
+        "abilityId": "area_attack",
+        "target": {
+          "q": 6,
+          "r": 5
+        }
+      },
+      "events": [
+        {
+          "type": "SpecialAttackResolved",
+          "attackerId": 17,
+          "abilityId": "area_attack",
+          "abilityName": "Firepot",
+          "target": {
+            "q": 6,
+            "r": 5
+          },
+          "area": [
+            {
+              "q": 5,
+              "r": 5
+            },
+            {
+              "q": 5,
+              "r": 6
+            },
+            {
+              "q": 6,
+              "r": 4
+            },
+            {
+              "q": 6,
+              "r": 5
+            },
+            {
+              "q": 6,
+              "r": 6
+            },
+            {
+              "q": 7,
+              "r": 4
+            },
+            {
+              "q": 7,
+              "r": 5
+            }
+          ],
+          "attackFaces": [
+            "Crest",
+            "Crest"
+          ],
+          "hits": [
+            {
+              "type": "SpecialHit",
+              "targetId": 2,
+              "defenseFaces": [
+                "Blade",
+                "Shield",
+                "Blade",
+                "Blade",
+                "Blade"
+              ],
+              "wounds": 1
+            },
+            {
+              "type": "SpecialHit",
+              "targetId": 8,
+              "defenseFaces": [
+                "Shield",
+                "Blade",
+                "Blade"
+              ],
+              "wounds": 1
+            }
+          ]
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 2,
+          "wounds": 1,
+          "remainingLife": 4
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 8,
+          "wounds": 1,
+          "remainingLife": 0
+        },
+        {
+          "type": "FigureDestroyed",
+          "figureId": 8
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 2
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 1,
+          "unitId": "0:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 2,
+        "targetId": 17
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 2,
+          "targetId": 17,
+          "attackFaces": [
+            "Shield",
+            "Shield",
+            "Crest",
+            "Crest"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Shield",
+            "Shield",
+            "Blade"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 1,
+          "unitId": "1:linkward_guard"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 6,
+        "targetId": 17
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 6,
+          "targetId": 17,
+          "attackFaces": [
+            "Crest",
+            "Crest",
+            "Shield",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Blank",
+            "Blade",
+            "Blade"
+          ],
+          "wounds": 2
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 17,
+          "wounds": 1,
+          "remainingLife": 0
+        },
+        {
+          "type": "FigureDestroyed",
+          "figureId": 17
+        },
+        {
+          "type": "PlayerEliminated",
+          "player": 2
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnSkipped",
+          "player": 2,
+          "orderIndex": 1,
+          "unitId": "2:master_grell"
+        },
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 2,
+          "unitId": "0:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 2,
+        "destination": {
+          "q": 5,
+          "r": 5
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 1
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 2,
+          "path": [
+            {
+              "q": 5,
+              "r": 5
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 2,
+          "facing": 1,
+          "tail": null
+        },
+        {
+          "type": "ShrineClaimed",
+          "figureId": 2,
+          "at": {
+            "q": 5,
+            "r": 5
+          },
+          "shrine": "Iron"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 2,
+        "targetId": 6
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 2,
+          "targetId": 6,
+          "attackFaces": [
+            "Blade",
+            "Crest",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Crest",
+            "Blade",
+            "Blank",
+            "Blade"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "OmenRolled",
+          "figureId": 6,
+          "abilityId": "omen_ward",
+          "abilityName": "Turn the Blow",
+          "roll": 15,
+          "needed": 15,
+          "success": true
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 2,
+          "unitId": "1:bellwarden_maud"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnSkipped",
+          "player": 2,
+          "orderIndex": 2,
+          "unitId": "2:master_grell"
+        },
+        {
+          "type": "RoundEnded",
+          "round": 10
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 0,
+        "unitIds": [
+          "0:warden_halveth",
+          "0:warden_halveth",
+          "0:warden_halveth"
+        ],
+        "feint": "0:warden_halveth"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 1,
+        "unitIds": [
+          "1:linkward_guard",
+          "1:linkward_guard",
+          "1:bellwarden_maud"
+        ],
+        "feint": "1:bellwarden_maud"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 1
+        },
+        {
+          "type": "InitiativeRolled",
+          "rolls": {
+            "0": 6,
+            "1": 8
+          },
+          "turnOrder": [
+            1,
+            0
+          ]
+        },
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 0,
+          "unitId": "1:linkward_guard"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 6,
+        "destination": {
+          "q": 5,
+          "r": 6
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 1
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 6,
+          "path": [
+            {
+              "q": 4,
+              "r": 5
+            },
+            {
+              "q": 4,
+              "r": 6
+            },
+            {
+              "q": 5,
+              "r": 6
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 6,
+          "facing": 1,
+          "tail": null
+        },
+        {
+          "type": "ShrineClaimed",
+          "figureId": 6,
+          "at": {
+            "q": 5,
+            "r": 6
+          },
+          "shrine": "Iron"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 6,
+        "targetId": 2
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 6,
+          "targetId": 2,
+          "attackFaces": [
+            "Shield",
+            "Shield",
+            "Blank"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Blade",
+            "Blank",
+            "Shield",
+            "Blade"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 0,
+          "unitId": "0:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "TurnFigure",
+        "player": 0,
+        "figureId": 2,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureTurned",
+          "figureId": 2,
+          "facing": 0,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 2,
+        "targetId": 6
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 2,
+          "targetId": 6,
+          "attackFaces": [
+            "Shield",
+            "Shield",
+            "Crest"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Shield",
+            "Blade",
+            "Shield"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 1,
+          "unitId": "1:linkward_guard"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 6,
+        "targetId": 2
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 6,
+          "targetId": 2,
+          "attackFaces": [
+            "Shield",
+            "Blank"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Blade",
+            "Shield",
+            "Blade",
+            "Blank"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 1,
+          "unitId": "0:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 2,
+        "targetId": 6
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 2,
+          "targetId": 6,
+          "attackFaces": [
+            "Crest",
+            "Blank",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Crest",
+            "Shield",
+            "Shield"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 2,
+          "unitId": "1:bellwarden_maud"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 2,
+          "unitId": "0:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 2,
+        "targetId": 6
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 2,
+          "targetId": 6,
+          "attackFaces": [
+            "Shield",
+            "Blade",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Blade",
+            "Crest",
+            "Shield"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "RoundEnded",
+          "round": 11
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 0,
+        "unitIds": [
+          "0:warden_halveth",
+          "0:warden_halveth",
+          "0:warden_halveth"
+        ],
+        "feint": "0:warden_halveth"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 1,
+        "unitIds": [
+          "1:linkward_guard",
+          "1:linkward_guard",
+          "1:bellwarden_maud"
+        ],
+        "feint": "1:bellwarden_maud"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 1
+        },
+        {
+          "type": "InitiativeRolled",
+          "rolls": {
+            "0": 12,
+            "1": 15
+          },
+          "turnOrder": [
+            1,
+            0
+          ]
+        },
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 0,
+          "unitId": "1:linkward_guard"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 6,
+        "targetId": 2
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 6,
+          "targetId": 2,
+          "attackFaces": [
+            "Blank",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Crest",
+            "Shield",
+            "Blade",
+            "Blade",
+            "Blank"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 0,
+          "unitId": "0:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 2,
+        "targetId": 6
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 2,
+          "targetId": 6,
+          "attackFaces": [
+            "Crest",
+            "Crest",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Blade",
+            "Blade",
+            "Shield"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "OmenRolled",
+          "figureId": 6,
+          "abilityId": "omen_ward",
+          "abilityName": "Turn the Blow",
+          "roll": 14,
+          "needed": 15,
+          "success": false
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 6,
+          "wounds": 1,
+          "remainingLife": 0
+        },
+        {
+          "type": "FigureDestroyed",
+          "figureId": 6
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnSkipped",
+          "player": 1,
+          "orderIndex": 1,
+          "unitId": "1:linkward_guard"
+        },
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 1,
+          "unitId": "0:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 2,
+          "unitId": "1:bellwarden_maud"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 2,
+          "unitId": "0:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "RoundEnded",
+          "round": 12
+        },
+        {
+          "type": "GameEnded",
+          "winningTeam": 0,
+          "isDraw": false
+        }
+      ]
+    }
+  ],
+  "final": {
+    "round": 13,
+    "phase": "GameOver",
+    "winningTeam": 0,
+    "isDraw": false,
+    "rng": "2312205935663621585",
+    "figures": [
+      {
+        "id": 2,
+        "unitId": "0:warden_halveth",
+        "hex": {
+          "q": 5,
+          "r": 5
+        },
+        "tail": null,
+        "wounds": 1,
+        "facing": 0
+      },
+      {
+        "id": 4,
+        "unitId": "1:bellwarden_maud",
+        "hex": {
+          "q": 2,
+          "r": 2
+        },
+        "tail": null,
+        "wounds": 2,
+        "facing": 4
+      }
+    ]
+  }
+}

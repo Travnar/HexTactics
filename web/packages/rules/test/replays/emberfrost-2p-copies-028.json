@@ -1,0 +1,4514 @@
+{
+  "format": 1,
+  "kind": "match",
+  "name": "emberfrost-2p-copies-028",
+  "seed": "1000028",
+  "map": "emberfrost",
+  "rules": {
+    "rounds": 12,
+    "armyPoints": 300,
+    "draftStyle": "Copies"
+  },
+  "slots": [
+    {
+      "id": 0,
+      "team": 0,
+      "armyId": "unfettered",
+      "startZone": 0
+    },
+    {
+      "id": 1,
+      "team": 1,
+      "armyId": "ironbound",
+      "startZone": 1
+    }
+  ],
+  "armies": {
+    "ironbound": [
+      "warden_halveth",
+      "chainspeaker_orra",
+      "gaol_sentinels"
+    ],
+    "unfettered": [
+      "kesh_brokenchain",
+      "vell_thornwise",
+      "ashmark_skirmishers"
+    ]
+  },
+  "steps": [
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 0,
+        "unitIds": [
+          "0:kesh_brokenchain",
+          "0:ashmark_skirmishers",
+          "0:vell_thornwise"
+        ],
+        "feint": "0:ashmark_skirmishers"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 1,
+        "unitIds": [
+          "1:warden_halveth",
+          "1:chainspeaker_orra",
+          "1:gaol_sentinels"
+        ],
+        "feint": "1:gaol_sentinels"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 1
+        },
+        {
+          "type": "InitiativeRolled",
+          "rolls": {
+            "0": 13,
+            "1": 10
+          },
+          "turnOrder": [
+            0,
+            1
+          ]
+        },
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 0,
+          "unitId": "0:kesh_brokenchain"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 1,
+        "destination": {
+          "q": 5,
+          "r": 0
+        },
+        "useLeap": true,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 1,
+          "path": [
+            {
+              "q": 1,
+              "r": 0
+            },
+            {
+              "q": 2,
+              "r": 0
+            },
+            {
+              "q": 3,
+              "r": 0
+            },
+            {
+              "q": 4,
+              "r": 0
+            },
+            {
+              "q": 5,
+              "r": 0
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 1,
+          "facing": 0,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 0,
+          "unitId": "1:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 6,
+        "destination": {
+          "q": 7,
+          "r": 13
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 3
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 6,
+          "path": [
+            {
+              "q": 9,
+              "r": 13
+            },
+            {
+              "q": 8,
+              "r": 13
+            },
+            {
+              "q": 7,
+              "r": 13
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 6,
+          "facing": 3,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 1,
+          "unitId": "0:ashmark_skirmishers"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 4,
+        "destination": {
+          "q": 6,
+          "r": 0
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 4,
+          "path": [
+            {
+              "q": 4,
+              "r": 0
+            },
+            {
+              "q": 5,
+              "r": 0
+            },
+            {
+              "q": 6,
+              "r": 0
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 4,
+          "facing": 0,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 3,
+        "destination": {
+          "q": 5,
+          "r": 1
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 3,
+          "path": [
+            {
+              "q": 2,
+              "r": 1
+            },
+            {
+              "q": 3,
+              "r": 1
+            },
+            {
+              "q": 4,
+              "r": 1
+            },
+            {
+              "q": 5,
+              "r": 1
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 3,
+          "facing": 0,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 5,
+        "destination": {
+          "q": 0,
+          "r": 5
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 5
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 5,
+          "path": [
+            {
+              "q": 0,
+              "r": 2
+            },
+            {
+              "q": 0,
+              "r": 3
+            },
+            {
+              "q": 0,
+              "r": 4
+            },
+            {
+              "q": 0,
+              "r": 5
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 5,
+          "facing": 5,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 1,
+          "unitId": "1:chainspeaker_orra"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 7,
+        "destination": {
+          "q": 10,
+          "r": 10
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 3
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 7,
+          "path": [
+            {
+              "q": 11,
+              "r": 11
+            },
+            {
+              "q": 11,
+              "r": 10
+            },
+            {
+              "q": 10,
+              "r": 10
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 7,
+          "facing": 3,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 2,
+          "unitId": "0:vell_thornwise"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 2,
+        "destination": {
+          "q": 1,
+          "r": 5
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 5
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 2,
+          "path": [
+            {
+              "q": 1,
+              "r": 1
+            },
+            {
+              "q": 1,
+              "r": 2
+            },
+            {
+              "q": 1,
+              "r": 3
+            },
+            {
+              "q": 1,
+              "r": 4
+            },
+            {
+              "q": 1,
+              "r": 5
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 2,
+          "facing": 5,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 2,
+          "unitId": "1:gaol_sentinels"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 9,
+        "destination": {
+          "q": 10,
+          "r": 12
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 3
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 9,
+          "path": [
+            {
+              "q": 12,
+              "r": 12
+            },
+            {
+              "q": 11,
+              "r": 12
+            },
+            {
+              "q": 10,
+              "r": 12
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 9,
+          "facing": 3,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 8,
+        "destination": {
+          "q": 8,
+          "r": 13
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 3
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 8,
+          "path": [
+            {
+              "q": 11,
+              "r": 12
+            },
+            {
+              "q": 10,
+              "r": 12
+            },
+            {
+              "q": 9,
+              "r": 13
+            },
+            {
+              "q": 8,
+              "r": 13
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 8,
+          "facing": 3,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 10,
+        "destination": {
+          "q": 7,
+          "r": 12
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 2
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 10,
+          "path": [
+            {
+              "q": 8,
+              "r": 13
+            },
+            {
+              "q": 7,
+              "r": 13
+            },
+            {
+              "q": 7,
+              "r": 12
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 10,
+          "facing": 2,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "RoundEnded",
+          "round": 1
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 0,
+        "unitIds": [
+          "0:ashmark_skirmishers",
+          "0:vell_thornwise",
+          "0:kesh_brokenchain"
+        ],
+        "feint": "0:kesh_brokenchain"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 1,
+        "unitIds": [
+          "1:gaol_sentinels",
+          "1:chainspeaker_orra",
+          "1:warden_halveth"
+        ],
+        "feint": "1:warden_halveth"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 1
+        },
+        {
+          "type": "InitiativeRolled",
+          "rolls": {
+            "0": 3,
+            "1": 7
+          },
+          "turnOrder": [
+            1,
+            0
+          ]
+        },
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 0,
+          "unitId": "1:gaol_sentinels"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 10,
+        "destination": {
+          "q": 4,
+          "r": 12
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 3
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 10,
+          "path": [
+            {
+              "q": 6,
+              "r": 12
+            },
+            {
+              "q": 5,
+              "r": 12
+            },
+            {
+              "q": 4,
+              "r": 12
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 10,
+          "facing": 3,
+          "tail": null
+        },
+        {
+          "type": "ShrineClaimed",
+          "figureId": 10,
+          "at": {
+            "q": 4,
+            "r": 12
+          },
+          "shrine": "Wind"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 8,
+        "destination": {
+          "q": 6,
+          "r": 14
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 4
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 8,
+          "path": [
+            {
+              "q": 7,
+              "r": 13
+            },
+            {
+              "q": 6,
+              "r": 14
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 8,
+          "facing": 4,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 9,
+        "destination": {
+          "q": 7,
+          "r": 12
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 2
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 9,
+          "path": [
+            {
+              "q": 9,
+              "r": 13
+            },
+            {
+              "q": 8,
+              "r": 13
+            },
+            {
+              "q": 7,
+              "r": 13
+            },
+            {
+              "q": 7,
+              "r": 12
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 9,
+          "facing": 2,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 0,
+          "unitId": "0:ashmark_skirmishers"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 3,
+        "destination": {
+          "q": 8,
+          "r": 2
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 3,
+          "path": [
+            {
+              "q": 5,
+              "r": 2
+            },
+            {
+              "q": 6,
+              "r": 2
+            },
+            {
+              "q": 7,
+              "r": 2
+            },
+            {
+              "q": 8,
+              "r": 2
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 3,
+          "facing": 0,
+          "tail": null
+        },
+        {
+          "type": "ShrineClaimed",
+          "figureId": 3,
+          "at": {
+            "q": 8,
+            "r": 2
+          },
+          "shrine": "Wind"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 5,
+        "destination": {
+          "q": 4,
+          "r": 5
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 5,
+          "path": [
+            {
+              "q": 1,
+              "r": 5
+            },
+            {
+              "q": 2,
+              "r": 5
+            },
+            {
+              "q": 3,
+              "r": 5
+            },
+            {
+              "q": 4,
+              "r": 5
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 5,
+          "facing": 0,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 1,
+          "unitId": "1:chainspeaker_orra"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 7,
+        "destination": {
+          "q": 12,
+          "r": 8
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 1
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 7,
+          "path": [
+            {
+              "q": 11,
+              "r": 9
+            },
+            {
+              "q": 12,
+              "r": 8
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 7,
+          "facing": 1,
+          "tail": null
+        },
+        {
+          "type": "CofferOpened",
+          "figureId": 7,
+          "at": {
+            "q": 12,
+            "r": 8
+          },
+          "face": "Snare"
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 7,
+          "wounds": 1,
+          "remainingLife": 3
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 1,
+          "unitId": "0:vell_thornwise"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 2,
+        "destination": {
+          "q": 2,
+          "r": 9
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 2,
+          "path": [
+            {
+              "q": 1,
+              "r": 6
+            },
+            {
+              "q": 1,
+              "r": 7
+            },
+            {
+              "q": 1,
+              "r": 8
+            },
+            {
+              "q": 1,
+              "r": 9
+            },
+            {
+              "q": 2,
+              "r": 9
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 2,
+          "facing": 0,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 2,
+          "unitId": "1:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 6,
+        "destination": {
+          "q": 5,
+          "r": 14
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 3
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 6,
+          "path": [
+            {
+              "q": 6,
+              "r": 14
+            },
+            {
+              "q": 5,
+              "r": 14
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 6,
+          "facing": 3,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 2,
+          "unitId": "0:kesh_brokenchain"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 1,
+        "destination": {
+          "q": 7,
+          "r": 4
+        },
+        "useLeap": true,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 1,
+          "path": [
+            {
+              "q": 5,
+              "r": 1
+            },
+            {
+              "q": 5,
+              "r": 2
+            },
+            {
+              "q": 6,
+              "r": 2
+            },
+            {
+              "q": 6,
+              "r": 3
+            },
+            {
+              "q": 6,
+              "r": 4
+            },
+            {
+              "q": 7,
+              "r": 4
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 1,
+          "facing": 0,
+          "tail": null
+        },
+        {
+          "type": "CofferOpened",
+          "figureId": 1,
+          "at": {
+            "q": 7,
+            "r": 4
+          },
+          "face": "Iron"
+        },
+        {
+          "type": "ShrineClaimed",
+          "figureId": 1,
+          "at": {
+            "q": 7,
+            "r": 4
+          },
+          "shrine": "Iron"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "RoundEnded",
+          "round": 2
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 0,
+        "unitIds": [
+          "0:vell_thornwise",
+          "0:vell_thornwise",
+          "0:kesh_brokenchain"
+        ],
+        "feint": "0:ashmark_skirmishers"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 1,
+        "unitIds": [
+          "1:gaol_sentinels",
+          "1:gaol_sentinels",
+          "1:chainspeaker_orra"
+        ],
+        "feint": "1:warden_halveth"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 1
+        },
+        {
+          "type": "InitiativeRolled",
+          "rolls": {
+            "0": 5,
+            "1": 12
+          },
+          "turnOrder": [
+            1,
+            0
+          ]
+        },
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 0,
+          "unitId": "1:gaol_sentinels"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 9,
+        "destination": {
+          "q": 4,
+          "r": 11
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 2
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 9,
+          "path": [
+            {
+              "q": 6,
+              "r": 12
+            },
+            {
+              "q": 5,
+              "r": 12
+            },
+            {
+              "q": 4,
+              "r": 12
+            },
+            {
+              "q": 4,
+              "r": 11
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 9,
+          "facing": 2,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 0,
+          "unitId": "0:vell_thornwise"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 2,
+        "destination": {
+          "q": 6,
+          "r": 7
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 2,
+          "path": [
+            {
+              "q": 3,
+              "r": 9
+            },
+            {
+              "q": 4,
+              "r": 9
+            },
+            {
+              "q": 5,
+              "r": 8
+            },
+            {
+              "q": 6,
+              "r": 7
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 2,
+          "facing": 0,
+          "tail": null
+        },
+        {
+          "type": "ShrineClaimed",
+          "figureId": 2,
+          "at": {
+            "q": 6,
+            "r": 7
+          },
+          "shrine": "Ember"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 1,
+          "unitId": "1:gaol_sentinels"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 9,
+        "destination": {
+          "q": 5,
+          "r": 9
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 1
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 9,
+          "path": [
+            {
+              "q": 4,
+              "r": 10
+            },
+            {
+              "q": 5,
+              "r": 9
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 9,
+          "facing": 1,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "TurnFigure",
+        "player": 1,
+        "figureId": 8,
+        "facing": 1
+      },
+      "events": [
+        {
+          "type": "FigureTurned",
+          "figureId": 8,
+          "facing": 1,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 1,
+          "unitId": "0:vell_thornwise"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 2,
+        "destination": {
+          "q": 4,
+          "r": 9
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 2,
+          "path": [
+            {
+              "q": 5,
+              "r": 8
+            },
+            {
+              "q": 4,
+              "r": 9
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 2,
+          "facing": 0,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 2,
+        "targetId": 9
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 2,
+          "targetId": 9,
+          "attackFaces": [
+            "Shield",
+            "Blade",
+            "Blade",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Blade",
+            "Blank"
+          ],
+          "wounds": 3
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 9,
+          "wounds": 1,
+          "remainingLife": 0
+        },
+        {
+          "type": "FigureDestroyed",
+          "figureId": 9
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 2,
+          "unitId": "1:chainspeaker_orra"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 2,
+          "unitId": "0:kesh_brokenchain"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 1,
+        "destination": {
+          "q": 6,
+          "r": 7
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 5
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 1,
+          "path": [
+            {
+              "q": 7,
+              "r": 5
+            },
+            {
+              "q": 6,
+              "r": 6
+            },
+            {
+              "q": 6,
+              "r": 7
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 1,
+          "facing": 5,
+          "tail": null
+        },
+        {
+          "type": "ShrineClaimed",
+          "figureId": 1,
+          "at": {
+            "q": 6,
+            "r": 7
+          },
+          "shrine": "Ember"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "RoundEnded",
+          "round": 3
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 0,
+        "unitIds": [
+          "0:kesh_brokenchain",
+          "0:vell_thornwise",
+          "0:ashmark_skirmishers"
+        ],
+        "feint": "0:vell_thornwise"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 1,
+        "unitIds": [
+          "1:gaol_sentinels",
+          "1:gaol_sentinels",
+          "1:warden_halveth"
+        ],
+        "feint": "1:chainspeaker_orra"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 1
+        },
+        {
+          "type": "InitiativeRolled",
+          "rolls": {
+            "0": 19,
+            "1": 17
+          },
+          "turnOrder": [
+            0,
+            1
+          ]
+        },
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 0,
+          "unitId": "0:kesh_brokenchain"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 0,
+          "unitId": "1:gaol_sentinels"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 10,
+        "destination": {
+          "q": 4,
+          "r": 10
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 2
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 10,
+          "path": [
+            {
+              "q": 4,
+              "r": 11
+            },
+            {
+              "q": 4,
+              "r": 10
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 10,
+          "facing": 2,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 8,
+        "destination": {
+          "q": 4,
+          "r": 12
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 2
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 8,
+          "path": [
+            {
+              "q": 5,
+              "r": 14
+            },
+            {
+              "q": 4,
+              "r": 14
+            },
+            {
+              "q": 4,
+              "r": 13
+            },
+            {
+              "q": 4,
+              "r": 12
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 8,
+          "facing": 2,
+          "tail": null
+        },
+        {
+          "type": "ShrineClaimed",
+          "figureId": 8,
+          "at": {
+            "q": 4,
+            "r": 12
+          },
+          "shrine": "Wind"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 10,
+        "targetId": 2
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 10,
+          "targetId": 2,
+          "attackFaces": [
+            "Blade",
+            "Crest"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Blade",
+            "Blade",
+            "Blade"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 2,
+          "wounds": 1,
+          "remainingLife": 3
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 1,
+          "unitId": "0:vell_thornwise"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 2,
+        "targetId": 10
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 2,
+          "targetId": 10,
+          "attackFaces": [
+            "Shield",
+            "Crest",
+            "Shield",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Blade",
+            "Crest"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 1,
+          "unitId": "1:gaol_sentinels"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 10,
+        "destination": {
+          "q": 5,
+          "r": 8
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 2
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 10,
+          "path": [
+            {
+              "q": 5,
+              "r": 9
+            },
+            {
+              "q": 5,
+              "r": 8
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 10,
+          "facing": 2,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 8,
+        "destination": {
+          "q": 4,
+          "r": 10
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 2
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 8,
+          "path": [
+            {
+              "q": 4,
+              "r": 11
+            },
+            {
+              "q": 4,
+              "r": 10
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 8,
+          "facing": 2,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 10,
+        "targetId": 1
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 10,
+          "targetId": 1,
+          "attackFaces": [
+            "Blank",
+            "Crest"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Shield"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 8,
+        "targetId": 2
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 8,
+          "targetId": 2,
+          "attackFaces": [
+            "Shield",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Blank",
+            "Blade",
+            "Blade"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 2,
+          "unitId": "0:ashmark_skirmishers"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 5,
+        "destination": {
+          "q": 5,
+          "r": 6
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 4
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 5,
+          "path": [
+            {
+              "q": 5,
+              "r": 5
+            },
+            {
+              "q": 6,
+              "r": 5
+            },
+            {
+              "q": 5,
+              "r": 6
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 5,
+          "facing": 4,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 3,
+        "destination": {
+          "q": 7,
+          "r": 4
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 5
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 3,
+          "path": [
+            {
+              "q": 7,
+              "r": 3
+            },
+            {
+              "q": 7,
+              "r": 4
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 3,
+          "facing": 5,
+          "tail": null
+        },
+        {
+          "type": "ShrineClaimed",
+          "figureId": 3,
+          "at": {
+            "q": 7,
+            "r": 4
+          },
+          "shrine": "Iron"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 4,
+        "destination": {
+          "q": 8,
+          "r": 2
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 4,
+          "path": [
+            {
+              "q": 7,
+              "r": 0
+            },
+            {
+              "q": 7,
+              "r": 1
+            },
+            {
+              "q": 7,
+              "r": 2
+            },
+            {
+              "q": 8,
+              "r": 2
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 4,
+          "facing": 0,
+          "tail": null
+        },
+        {
+          "type": "ShrineClaimed",
+          "figureId": 4,
+          "at": {
+            "q": 8,
+            "r": 2
+          },
+          "shrine": "Wind"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 5,
+        "targetId": 10
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 5,
+          "targetId": 10,
+          "attackFaces": [
+            "Shield",
+            "Blade",
+            "Shield",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Shield",
+            "Blank"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 2,
+          "unitId": "1:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 6,
+        "destination": {
+          "q": 7,
+          "r": 14
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 6,
+          "path": [
+            {
+              "q": 6,
+              "r": 14
+            },
+            {
+              "q": 7,
+              "r": 14
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 6,
+          "facing": 0,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "RoundEnded",
+          "round": 4
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 0,
+        "unitIds": [
+          "0:ashmark_skirmishers",
+          "0:ashmark_skirmishers",
+          "0:kesh_brokenchain"
+        ],
+        "feint": "0:vell_thornwise"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 1,
+        "unitIds": [
+          "1:gaol_sentinels",
+          "1:gaol_sentinels",
+          "1:chainspeaker_orra"
+        ],
+        "feint": "1:warden_halveth"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 1
+        },
+        {
+          "type": "InitiativeRolled",
+          "rolls": {
+            "0": 11,
+            "1": 20
+          },
+          "turnOrder": [
+            1,
+            0
+          ]
+        },
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 0,
+          "unitId": "1:gaol_sentinels"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 10,
+        "destination": {
+          "q": 5,
+          "r": 7
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "DisengageStruck",
+          "strikerId": 2,
+          "moverId": 10,
+          "faces": [
+            "Crest"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 10,
+          "wounds": 1,
+          "remainingLife": 0
+        },
+        {
+          "type": "FigureDestroyed",
+          "figureId": 10
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 8,
+        "destination": {
+          "q": 5,
+          "r": 8
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 2
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 8,
+          "path": [
+            {
+              "q": 5,
+              "r": 9
+            },
+            {
+              "q": 5,
+              "r": 8
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 8,
+          "facing": 2,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 8,
+        "targetId": 1
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 8,
+          "targetId": 1,
+          "attackFaces": [
+            "Shield",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Blank",
+            "Shield",
+            "Shield"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 0,
+          "unitId": "0:ashmark_skirmishers"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 3,
+        "destination": {
+          "q": 5,
+          "r": 7
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 4
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 3,
+          "path": [
+            {
+              "q": 7,
+              "r": 5
+            },
+            {
+              "q": 6,
+              "r": 6
+            },
+            {
+              "q": 5,
+              "r": 7
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 3,
+          "facing": 4,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 5,
+        "destination": {
+          "q": 7,
+          "r": 8
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 2
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 5,
+          "path": [
+            {
+              "q": 5,
+              "r": 7
+            },
+            {
+              "q": 6,
+              "r": 7
+            },
+            {
+              "q": 6,
+              "r": 8
+            },
+            {
+              "q": 7,
+              "r": 8
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 5,
+          "facing": 2,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 4,
+        "destination": {
+          "q": 7,
+          "r": 4
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 5
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 4,
+          "path": [
+            {
+              "q": 7,
+              "r": 3
+            },
+            {
+              "q": 7,
+              "r": 4
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 4,
+          "facing": 5,
+          "tail": null
+        },
+        {
+          "type": "ShrineClaimed",
+          "figureId": 4,
+          "at": {
+            "q": 7,
+            "r": 4
+          },
+          "shrine": "Iron"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 5,
+        "targetId": 8
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 5,
+          "targetId": 8,
+          "attackFaces": [
+            "Blade",
+            "Shield",
+            "Blade",
+            "Shield",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Blade",
+            "Shield"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 8,
+          "wounds": 1,
+          "remainingLife": 0
+        },
+        {
+          "type": "FigureDestroyed",
+          "figureId": 8
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnSkipped",
+          "player": 1,
+          "orderIndex": 1,
+          "unitId": "1:gaol_sentinels"
+        },
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 1,
+          "unitId": "0:ashmark_skirmishers"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 5,
+        "destination": {
+          "q": 9,
+          "r": 8
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 1
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 5,
+          "path": [
+            {
+              "q": 7,
+              "r": 9
+            },
+            {
+              "q": 8,
+              "r": 9
+            },
+            {
+              "q": 9,
+              "r": 8
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 5,
+          "facing": 1,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 3,
+        "destination": {
+          "q": 8,
+          "r": 9
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 3,
+          "path": [
+            {
+              "q": 5,
+              "r": 8
+            },
+            {
+              "q": 6,
+              "r": 8
+            },
+            {
+              "q": 6,
+              "r": 9
+            },
+            {
+              "q": 7,
+              "r": 9
+            },
+            {
+              "q": 8,
+              "r": 9
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 3,
+          "facing": 0,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 3,
+        "targetId": 7
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 3,
+          "targetId": 7,
+          "attackFaces": [
+            "Shield",
+            "Blank",
+            "Blank",
+            "Shield",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Crest",
+            "Shield"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 5,
+        "targetId": 7
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 5,
+          "targetId": 7,
+          "attackFaces": [
+            "Blade",
+            "Blank",
+            "Shield",
+            "Crest",
+            "Crest",
+            "Crest"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Shield"
+          ],
+          "wounds": 3
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 7,
+          "wounds": 3,
+          "remainingLife": 0
+        },
+        {
+          "type": "FigureDestroyed",
+          "figureId": 7
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnSkipped",
+          "player": 1,
+          "orderIndex": 2,
+          "unitId": "1:chainspeaker_orra"
+        },
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 2,
+          "unitId": "0:kesh_brokenchain"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "RoundEnded",
+          "round": 5
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 0,
+        "unitIds": [
+          "0:ashmark_skirmishers",
+          "0:ashmark_skirmishers",
+          "0:vell_thornwise"
+        ],
+        "feint": "0:kesh_brokenchain"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 1,
+        "unitIds": [
+          "1:warden_halveth",
+          "1:warden_halveth",
+          "1:warden_halveth"
+        ],
+        "feint": "1:warden_halveth"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 1
+        },
+        {
+          "type": "InitiativeRolled",
+          "rolls": {
+            "0": 20,
+            "1": 19
+          },
+          "turnOrder": [
+            0,
+            1
+          ]
+        },
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 0,
+          "unitId": "0:ashmark_skirmishers"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 3,
+        "destination": {
+          "q": 6,
+          "r": 9
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 3
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 3,
+          "path": [
+            {
+              "q": 7,
+              "r": 9
+            },
+            {
+              "q": 6,
+              "r": 9
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 3,
+          "facing": 3,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 0,
+          "unitId": "1:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 6,
+        "destination": {
+          "q": 6,
+          "r": 14
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 3
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 6,
+          "path": [
+            {
+              "q": 6,
+              "r": 14
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 6,
+          "facing": 3,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 1,
+          "unitId": "0:ashmark_skirmishers"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 3,
+        "destination": {
+          "q": 7,
+          "r": 8
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 1
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 3,
+          "path": [
+            {
+              "q": 7,
+              "r": 8
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 3,
+          "facing": 1,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 5,
+        "destination": {
+          "q": 4,
+          "r": 12
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 5,
+          "path": [
+            {
+              "q": 8,
+              "r": 9
+            },
+            {
+              "q": 7,
+              "r": 10
+            },
+            {
+              "q": 6,
+              "r": 11
+            },
+            {
+              "q": 5,
+              "r": 12
+            },
+            {
+              "q": 4,
+              "r": 12
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 5,
+          "facing": 0,
+          "tail": null
+        },
+        {
+          "type": "ShrineClaimed",
+          "figureId": 5,
+          "at": {
+            "q": 4,
+            "r": 12
+          },
+          "shrine": "Wind"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 4,
+        "destination": {
+          "q": 7,
+          "r": 7
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 5
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 4,
+          "path": [
+            {
+              "q": 7,
+              "r": 5
+            },
+            {
+              "q": 7,
+              "r": 6
+            },
+            {
+              "q": 7,
+              "r": 7
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 4,
+          "facing": 5,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 5,
+        "targetId": 6
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 5,
+          "targetId": 6,
+          "attackFaces": [
+            "Crest",
+            "Shield",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Shield",
+            "Blade",
+            "Blade",
+            "Blade"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 6,
+          "wounds": 1,
+          "remainingLife": 4
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 1,
+          "unitId": "1:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 6,
+        "destination": {
+          "q": 3,
+          "r": 13
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 1
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 6,
+          "path": [
+            {
+              "q": 5,
+              "r": 14
+            },
+            {
+              "q": 4,
+              "r": 14
+            },
+            {
+              "q": 4,
+              "r": 13
+            },
+            {
+              "q": 3,
+              "r": 13
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 6,
+          "facing": 1,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 6,
+        "targetId": 5
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 6,
+          "targetId": 5,
+          "attackFaces": [
+            "Shield",
+            "Shield",
+            "Shield",
+            "Blade"
+          ],
+          "defenseFaces": [],
+          "wounds": 1
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 5,
+          "wounds": 1,
+          "remainingLife": 0
+        },
+        {
+          "type": "FigureDestroyed",
+          "figureId": 5
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 2,
+          "unitId": "0:vell_thornwise"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 2,
+        "destination": {
+          "q": 4,
+          "r": 12
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 5
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 2,
+          "path": [
+            {
+              "q": 4,
+              "r": 10
+            },
+            {
+              "q": 4,
+              "r": 11
+            },
+            {
+              "q": 4,
+              "r": 12
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 2,
+          "facing": 5,
+          "tail": null
+        },
+        {
+          "type": "ShrineClaimed",
+          "figureId": 2,
+          "at": {
+            "q": 4,
+            "r": 12
+          },
+          "shrine": "Wind"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 2,
+        "targetId": 6
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 2,
+          "targetId": 6,
+          "attackFaces": [
+            "Shield",
+            "Shield",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Blade",
+            "Shield",
+            "Shield"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 2,
+          "unitId": "1:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 6,
+        "destination": {
+          "q": 4,
+          "r": 11
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 6,
+          "path": [
+            {
+              "q": 3,
+              "r": 12
+            },
+            {
+              "q": 4,
+              "r": 11
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 6,
+          "facing": 0,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 6,
+        "targetId": 2
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 6,
+          "targetId": 2,
+          "attackFaces": [
+            "Crest",
+            "Shield",
+            "Crest",
+            "Shield",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Shield"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 2,
+          "wounds": 1,
+          "remainingLife": 2
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "RoundEnded",
+          "round": 6
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 0,
+        "unitIds": [
+          "0:ashmark_skirmishers",
+          "0:kesh_brokenchain",
+          "0:vell_thornwise"
+        ],
+        "feint": "0:vell_thornwise"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 1,
+        "unitIds": [
+          "1:warden_halveth",
+          "1:warden_halveth",
+          "1:warden_halveth"
+        ],
+        "feint": "1:warden_halveth"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 1
+        },
+        {
+          "type": "InitiativeRolled",
+          "rolls": {
+            "0": 2,
+            "1": 10
+          },
+          "turnOrder": [
+            1,
+            0
+          ]
+        },
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 0,
+          "unitId": "1:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 6,
+        "targetId": 2
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 6,
+          "targetId": 2,
+          "attackFaces": [
+            "Crest",
+            "Shield",
+            "Shield",
+            "Blank",
+            "Crest"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Shield"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 0,
+          "unitId": "0:ashmark_skirmishers"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 3,
+        "destination": {
+          "q": 4,
+          "r": 8
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 3,
+          "path": [
+            {
+              "q": 6,
+              "r": 8
+            },
+            {
+              "q": 5,
+              "r": 8
+            },
+            {
+              "q": 4,
+              "r": 8
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 3,
+          "facing": 0,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 4,
+        "destination": {
+          "q": 4,
+          "r": 10
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 4
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 4,
+          "path": [
+            {
+              "q": 6,
+              "r": 8
+            },
+            {
+              "q": 5,
+              "r": 9
+            },
+            {
+              "q": 4,
+              "r": 10
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 4,
+          "facing": 4,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 4,
+        "targetId": 6
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 4,
+          "targetId": 6,
+          "attackFaces": [
+            "Blade",
+            "Blade",
+            "Shield",
+            "Blade",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Crest",
+            "Blank",
+            "Blank",
+            "Blank"
+          ],
+          "wounds": 2
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 6,
+          "wounds": 2,
+          "remainingLife": 2
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 1,
+          "unitId": "1:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 6,
+        "destination": {
+          "q": 5,
+          "r": 10
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 3
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 6,
+          "path": [
+            {
+              "q": 5,
+              "r": 10
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 6,
+          "facing": 3,
+          "tail": null
+        },
+        {
+          "type": "CofferOpened",
+          "figureId": 6,
+          "at": {
+            "q": 5,
+            "r": 10
+          },
+          "face": "Salve"
+        },
+        {
+          "type": "FigureHealed",
+          "figureId": 6,
+          "healed": 2,
+          "remainingLife": 4
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 6,
+        "targetId": 4
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 6,
+          "targetId": 4,
+          "attackFaces": [
+            "Shield",
+            "Blank",
+            "Shield",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Blank"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 4,
+          "wounds": 1,
+          "remainingLife": 0
+        },
+        {
+          "type": "FigureDestroyed",
+          "figureId": 4
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 1,
+          "unitId": "0:kesh_brokenchain"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 1,
+        "destination": {
+          "q": 6,
+          "r": 9
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 5
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 1,
+          "path": [
+            {
+              "q": 6,
+              "r": 8
+            },
+            {
+              "q": 6,
+              "r": 9
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 1,
+          "facing": 5,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 1,
+        "targetId": 6
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 1,
+          "targetId": 6,
+          "attackFaces": [
+            "Blade",
+            "Blade",
+            "Shield",
+            "Crest",
+            "Shield",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Blank",
+            "Shield",
+            "Shield"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 6,
+          "wounds": 1,
+          "remainingLife": 3
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 2,
+          "unitId": "1:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 6,
+        "destination": {
+          "q": 6,
+          "r": 8
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 4
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 6,
+          "path": [
+            {
+              "q": 5,
+              "r": 9
+            },
+            {
+              "q": 6,
+              "r": 8
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 6,
+          "facing": 4,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 6,
+        "targetId": 1
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 6,
+          "targetId": 1,
+          "attackFaces": [
+            "Blank",
+            "Shield",
+            "Blank",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Blank",
+            "Blade"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 1,
+          "wounds": 1,
+          "remainingLife": 5
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 2,
+          "unitId": "0:vell_thornwise"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 2,
+        "destination": {
+          "q": 4,
+          "r": 9
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 2
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 2,
+          "path": [
+            {
+              "q": 4,
+              "r": 11
+            },
+            {
+              "q": 4,
+              "r": 10
+            },
+            {
+              "q": 4,
+              "r": 9
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 2,
+          "facing": 2,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "RoundEnded",
+          "round": 7
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 0,
+        "unitIds": [
+          "0:kesh_brokenchain",
+          "0:kesh_brokenchain",
+          "0:ashmark_skirmishers"
+        ],
+        "feint": "0:vell_thornwise"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 1,
+        "unitIds": [
+          "1:warden_halveth",
+          "1:warden_halveth",
+          "1:warden_halveth"
+        ],
+        "feint": "1:warden_halveth"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 1
+        },
+        {
+          "type": "InitiativeRolled",
+          "rolls": {
+            "0": 13,
+            "1": 7
+          },
+          "turnOrder": [
+            0,
+            1
+          ]
+        },
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 0,
+          "unitId": "0:kesh_brokenchain"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 1,
+        "destination": {
+          "q": 6,
+          "r": 7
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 1,
+          "path": [
+            {
+              "q": 5,
+              "r": 9
+            },
+            {
+              "q": 5,
+              "r": 8
+            },
+            {
+              "q": 6,
+              "r": 7
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 1,
+          "facing": 0,
+          "tail": null
+        },
+        {
+          "type": "ShrineClaimed",
+          "figureId": 1,
+          "at": {
+            "q": 6,
+            "r": 7
+          },
+          "shrine": "Ember"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 1,
+        "targetId": 6
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 1,
+          "targetId": 6,
+          "attackFaces": [
+            "Blade",
+            "Shield",
+            "Shield",
+            "Blade",
+            "Crest",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Crest",
+            "Blade",
+            "Blade"
+          ],
+          "wounds": 2
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 6,
+          "wounds": 2,
+          "remainingLife": 1
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 0,
+          "unitId": "1:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 6,
+        "destination": {
+          "q": 7,
+          "r": 7
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 3
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 6,
+          "path": [
+            {
+              "q": 7,
+              "r": 7
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 6,
+          "facing": 3,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 6,
+        "targetId": 1
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 6,
+          "targetId": 1,
+          "attackFaces": [
+            "Shield",
+            "Crest",
+            "Crest",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Crest"
+          ],
+          "wounds": 2
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 1,
+          "wounds": 2,
+          "remainingLife": 3
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 1,
+          "unitId": "0:kesh_brokenchain"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 1,
+        "targetId": 6
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 1,
+          "targetId": 6,
+          "attackFaces": [
+            "Blade",
+            "Blade",
+            "Blade",
+            "Shield",
+            "Blade"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Crest",
+            "Shield",
+            "Shield",
+            "Shield",
+            "Blank"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 1,
+          "unitId": "1:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 1,
+        "figureId": 6,
+        "destination": {
+          "q": 5,
+          "r": 7
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 5
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 6,
+          "path": [
+            {
+              "q": 7,
+              "r": 6
+            },
+            {
+              "q": 6,
+              "r": 6
+            },
+            {
+              "q": 5,
+              "r": 7
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 6,
+          "facing": 5,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 6,
+        "targetId": 1
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 6,
+          "targetId": 1,
+          "attackFaces": [
+            "Blank",
+            "Blade",
+            "Blade",
+            "Blade",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Shield",
+            "Crest"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 1,
+          "wounds": 1,
+          "remainingLife": 2
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 2,
+          "unitId": "0:ashmark_skirmishers"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 3,
+        "destination": {
+          "q": 5,
+          "r": 6
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 3,
+          "path": [
+            {
+              "q": 5,
+              "r": 8
+            },
+            {
+              "q": 6,
+              "r": 7
+            },
+            {
+              "q": 6,
+              "r": 6
+            },
+            {
+              "q": 5,
+              "r": 6
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 3,
+          "facing": 0,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 3,
+        "targetId": 6
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 3,
+          "targetId": 6,
+          "attackFaces": [
+            "Shield",
+            "Blade",
+            "Crest",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Blade",
+            "Crest",
+            "Shield",
+            "Crest"
+          ],
+          "wounds": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 0
+      },
+      "events": [
+        {
+          "type": "TurnStarted",
+          "player": 1,
+          "orderIndex": 2,
+          "unitId": "1:warden_halveth"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 1,
+        "attackerId": 6,
+        "targetId": 1
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 6,
+          "targetId": 1,
+          "attackFaces": [
+            "Blade",
+            "Shield",
+            "Shield",
+            "Blank",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Blank",
+            "Blade"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 1,
+          "wounds": 1,
+          "remainingLife": 1
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "EndActivation",
+        "player": 1
+      },
+      "events": [
+        {
+          "type": "RoundEnded",
+          "round": 8
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 0,
+        "unitIds": [
+          "0:kesh_brokenchain",
+          "0:ashmark_skirmishers",
+          "0:vell_thornwise"
+        ],
+        "feint": "0:vell_thornwise"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 0
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AssignOrders",
+        "player": 1,
+        "unitIds": [
+          "1:warden_halveth",
+          "1:warden_halveth",
+          "1:warden_halveth"
+        ],
+        "feint": "1:warden_halveth"
+      },
+      "events": [
+        {
+          "type": "OrdersCommitted",
+          "player": 1
+        },
+        {
+          "type": "InitiativeRolled",
+          "rolls": {
+            "0": 7,
+            "1": 1
+          },
+          "turnOrder": [
+            0,
+            1
+          ]
+        },
+        {
+          "type": "TurnStarted",
+          "player": 0,
+          "orderIndex": 0,
+          "unitId": "0:kesh_brokenchain"
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "MoveFigure",
+        "player": 0,
+        "figureId": 1,
+        "destination": {
+          "q": 4,
+          "r": 8
+        },
+        "useLeap": false,
+        "carried": null,
+        "facing": 0
+      },
+      "events": [
+        {
+          "type": "FigureMoved",
+          "figureId": 1,
+          "path": [
+            {
+              "q": 5,
+              "r": 8
+            },
+            {
+              "q": 4,
+              "r": 8
+            }
+          ]
+        },
+        {
+          "type": "FigureTurned",
+          "figureId": 1,
+          "facing": 0,
+          "tail": null
+        }
+      ]
+    },
+    {
+      "command": {
+        "type": "AttackFigure",
+        "player": 0,
+        "attackerId": 1,
+        "targetId": 6
+      },
+      "events": [
+        {
+          "type": "AttackResolved",
+          "attackerId": 1,
+          "targetId": 6,
+          "attackFaces": [
+            "Blade",
+            "Shield",
+            "Blade",
+            "Shield"
+          ],
+          "defenseFaces": [
+            "Blank",
+            "Blade",
+            "Blank",
+            "Shield"
+          ],
+          "wounds": 1
+        },
+        {
+          "type": "FigureWounded",
+          "figureId": 6,
+          "wounds": 1,
+          "remainingLife": 0
+        },
+        {
+          "type": "FigureDestroyed",
+          "figureId": 6
+        },
+        {
+          "type": "PlayerEliminated",
+          "player": 1
+        },
+        {
+          "type": "GameEnded",
+          "winningTeam": 0,
+          "isDraw": false
+        }
+      ]
+    }
+  ],
+  "final": {
+    "round": 9,
+    "phase": "GameOver",
+    "winningTeam": 0,
+    "isDraw": false,
+    "rng": "1456069854529987352",
+    "figures": [
+      {
+        "id": 1,
+        "unitId": "0:kesh_brokenchain",
+        "hex": {
+          "q": 4,
+          "r": 8
+        },
+        "tail": null,
+        "wounds": 5,
+        "facing": 0
+      },
+      {
+        "id": 2,
+        "unitId": "0:vell_thornwise",
+        "hex": {
+          "q": 4,
+          "r": 9
+        },
+        "tail": null,
+        "wounds": 2,
+        "facing": 2
+      },
+      {
+        "id": 3,
+        "unitId": "0:ashmark_skirmishers",
+        "hex": {
+          "q": 5,
+          "r": 6
+        },
+        "tail": null,
+        "wounds": 0,
+        "facing": 0
+      }
+    ]
+  }
+}

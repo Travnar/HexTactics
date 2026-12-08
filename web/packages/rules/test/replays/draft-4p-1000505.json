@@ -1,0 +1,236 @@
+{
+  "format": 1,
+  "kind": "draft",
+  "name": "draft-4p-1000505",
+  "seed": "1000505",
+  "rules": {
+    "rounds": 12,
+    "armyPoints": 300,
+    "draftStyle": "OnePerMatch"
+  },
+  "pool": [
+    "ashmark_skirmishers",
+    "bellwarden_maud",
+    "brakka_haulbreaker",
+    "brannoc_unbowed",
+    "chainspeaker_orra",
+    "cinderborn_raiders",
+    "gallows_kite",
+    "gaol_sentinels",
+    "ilke_ashmother",
+    "kesh_brokenchain",
+    "linkward_guard",
+    "master_grell",
+    "old_tether",
+    "ossery_linkbinder",
+    "rampart_hammers",
+    "ruinmaw",
+    "sibyl_vash",
+    "sister_corve",
+    "tamsin_slipchain",
+    "vell_thornwise",
+    "vessa_ashwhisper",
+    "warden_halveth",
+    "wrenna_twin_quarrels"
+  ],
+  "seats": [
+    {
+      "seat": 0,
+      "zoneSize": 12
+    },
+    {
+      "seat": 1,
+      "zoneSize": 12
+    },
+    {
+      "seat": 2,
+      "zoneSize": 12
+    },
+    {
+      "seat": 3,
+      "zoneSize": 12
+    }
+  ],
+  "steps": [
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 2,
+        "cardId": "linkward_guard"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 1,
+        "cardId": "warden_halveth"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 0,
+        "cardId": "sibyl_vash"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 3,
+        "cardId": "old_tether"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 3,
+        "cardId": "ruinmaw"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 0,
+        "cardId": "ossery_linkbinder"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 1,
+        "cardId": "brannoc_unbowed"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 2,
+        "cardId": "vessa_ashwhisper"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 2,
+        "cardId": "kesh_brokenchain"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 1,
+        "cardId": "ashmark_skirmishers"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 0,
+        "cardId": "sister_corve"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 0,
+        "cardId": "cinderborn_raiders"
+      }
+    }
+  ],
+  "final": {
+    "order": [
+      2,
+      1,
+      0,
+      3
+    ],
+    "picks": {
+      "0": [
+        "sibyl_vash",
+        "ossery_linkbinder",
+        "sister_corve",
+        "cinderborn_raiders"
+      ],
+      "1": [
+        "warden_halveth",
+        "brannoc_unbowed",
+        "ashmark_skirmishers"
+      ],
+      "2": [
+        "linkward_guard",
+        "vessa_ashwhisper",
+        "kesh_brokenchain"
+      ],
+      "3": [
+        "old_tether",
+        "ruinmaw"
+      ]
+    },
+    "log": [
+      {
+        "seat": 2,
+        "cardId": "linkward_guard"
+      },
+      {
+        "seat": 1,
+        "cardId": "warden_halveth"
+      },
+      {
+        "seat": 0,
+        "cardId": "sibyl_vash"
+      },
+      {
+        "seat": 3,
+        "cardId": "old_tether"
+      },
+      {
+        "seat": 3,
+        "cardId": "ruinmaw"
+      },
+      {
+        "seat": 0,
+        "cardId": "ossery_linkbinder"
+      },
+      {
+        "seat": 1,
+        "cardId": "brannoc_unbowed"
+      },
+      {
+        "seat": 2,
+        "cardId": "vessa_ashwhisper"
+      },
+      {
+        "seat": 2,
+        "cardId": "kesh_brokenchain"
+      },
+      {
+        "seat": 1,
+        "cardId": "ashmark_skirmishers"
+      },
+      {
+        "seat": 0,
+        "cardId": "sister_corve"
+      },
+      {
+        "seat": 3,
+        "cardId": null
+      },
+      {
+        "seat": 0,
+        "cardId": "cinderborn_raiders"
+      },
+      {
+        "seat": 1,
+        "cardId": null
+      },
+      {
+        "seat": 2,
+        "cardId": null
+      },
+      {
+        "seat": 0,
+        "cardId": null
+      }
+    ]
+  }
+}

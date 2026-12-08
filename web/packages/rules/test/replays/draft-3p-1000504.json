@@ -1,0 +1,177 @@
+{
+  "format": 1,
+  "kind": "draft",
+  "name": "draft-3p-1000504",
+  "seed": "1000504",
+  "rules": {
+    "rounds": 12,
+    "armyPoints": 300,
+    "draftStyle": "OnePerMatch"
+  },
+  "pool": [
+    "ashmark_skirmishers",
+    "bellwarden_maud",
+    "brakka_haulbreaker",
+    "brannoc_unbowed",
+    "chainspeaker_orra",
+    "cinderborn_raiders",
+    "gallows_kite",
+    "gaol_sentinels",
+    "ilke_ashmother",
+    "kesh_brokenchain",
+    "linkward_guard",
+    "master_grell",
+    "old_tether",
+    "ossery_linkbinder",
+    "rampart_hammers",
+    "ruinmaw",
+    "sibyl_vash",
+    "sister_corve",
+    "tamsin_slipchain",
+    "vell_thornwise",
+    "vessa_ashwhisper",
+    "warden_halveth",
+    "wrenna_twin_quarrels"
+  ],
+  "seats": [
+    {
+      "seat": 0,
+      "zoneSize": 12
+    },
+    {
+      "seat": 1,
+      "zoneSize": 12
+    },
+    {
+      "seat": 2,
+      "zoneSize": 12
+    }
+  ],
+  "steps": [
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 1,
+        "cardId": "sibyl_vash"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 0,
+        "cardId": "bellwarden_maud"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 2,
+        "cardId": "kesh_brokenchain"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 2,
+        "cardId": "brannoc_unbowed"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 0,
+        "cardId": "vell_thornwise"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 1,
+        "cardId": "ruinmaw"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 0,
+        "cardId": "wrenna_twin_quarrels"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 0,
+        "cardId": "ossery_linkbinder"
+      }
+    }
+  ],
+  "final": {
+    "order": [
+      1,
+      0,
+      2
+    ],
+    "picks": {
+      "0": [
+        "bellwarden_maud",
+        "vell_thornwise",
+        "wrenna_twin_quarrels",
+        "ossery_linkbinder"
+      ],
+      "1": [
+        "sibyl_vash",
+        "ruinmaw"
+      ],
+      "2": [
+        "kesh_brokenchain",
+        "brannoc_unbowed"
+      ]
+    },
+    "log": [
+      {
+        "seat": 1,
+        "cardId": "sibyl_vash"
+      },
+      {
+        "seat": 0,
+        "cardId": "bellwarden_maud"
+      },
+      {
+        "seat": 2,
+        "cardId": "kesh_brokenchain"
+      },
+      {
+        "seat": 2,
+        "cardId": "brannoc_unbowed"
+      },
+      {
+        "seat": 0,
+        "cardId": "vell_thornwise"
+      },
+      {
+        "seat": 1,
+        "cardId": "ruinmaw"
+      },
+      {
+        "seat": 1,
+        "cardId": null
+      },
+      {
+        "seat": 0,
+        "cardId": "wrenna_twin_quarrels"
+      },
+      {
+        "seat": 2,
+        "cardId": null
+      },
+      {
+        "seat": 0,
+        "cardId": "ossery_linkbinder"
+      },
+      {
+        "seat": 0,
+        "cardId": null
+      }
+    ]
+  }
+}

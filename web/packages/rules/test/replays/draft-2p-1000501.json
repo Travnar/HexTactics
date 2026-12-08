@@ -1,0 +1,142 @@
+{
+  "format": 1,
+  "kind": "draft",
+  "name": "draft-2p-1000501",
+  "seed": "1000501",
+  "rules": {
+    "rounds": 12,
+    "armyPoints": 300,
+    "draftStyle": "OnePerMatch"
+  },
+  "pool": [
+    "ashmark_skirmishers",
+    "bellwarden_maud",
+    "brakka_haulbreaker",
+    "brannoc_unbowed",
+    "chainspeaker_orra",
+    "cinderborn_raiders",
+    "gallows_kite",
+    "gaol_sentinels",
+    "ilke_ashmother",
+    "kesh_brokenchain",
+    "linkward_guard",
+    "master_grell",
+    "old_tether",
+    "ossery_linkbinder",
+    "rampart_hammers",
+    "ruinmaw",
+    "sibyl_vash",
+    "sister_corve",
+    "tamsin_slipchain",
+    "vell_thornwise",
+    "vessa_ashwhisper",
+    "warden_halveth",
+    "wrenna_twin_quarrels"
+  ],
+  "seats": [
+    {
+      "seat": 0,
+      "zoneSize": 12
+    },
+    {
+      "seat": 1,
+      "zoneSize": 12
+    }
+  ],
+  "steps": [
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 1,
+        "cardId": "kesh_brokenchain"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 0,
+        "cardId": "vessa_ashwhisper"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 0,
+        "cardId": "ashmark_skirmishers"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 1,
+        "cardId": "old_tether"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 0,
+        "cardId": "warden_halveth"
+      }
+    },
+    {
+      "command": {
+        "type": "DraftPick",
+        "seat": 0,
+        "cardId": "cinderborn_raiders"
+      }
+    }
+  ],
+  "final": {
+    "order": [
+      1,
+      0
+    ],
+    "picks": {
+      "0": [
+        "vessa_ashwhisper",
+        "ashmark_skirmishers",
+        "warden_halveth",
+        "cinderborn_raiders"
+      ],
+      "1": [
+        "kesh_brokenchain",
+        "old_tether"
+      ]
+    },
+    "log": [
+      {
+        "seat": 1,
+        "cardId": "kesh_brokenchain"
+      },
+      {
+        "seat": 0,
+        "cardId": "vessa_ashwhisper"
+      },
+      {
+        "seat": 0,
+        "cardId": "ashmark_skirmishers"
+      },
+      {
+        "seat": 1,
+        "cardId": "old_tether"
+      },
+      {
+        "seat": 1,
+        "cardId": null
+      },
+      {
+        "seat": 0,
+        "cardId": "warden_halveth"
+      },
+      {
+        "seat": 0,
+        "cardId": "cinderborn_raiders"
+      },
+      {
+        "seat": 0,
+        "cardId": null
+      }
+    ]
+  }
+}
