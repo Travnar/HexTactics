@@ -40,6 +40,12 @@ Map from the C# rules (`src/Tactics.Rules`) to this package. Every C# file in `s
 | `Carrying.cs` | `src/carrying.ts` (all of it: `Cards` is `carryCards`, `MaxFigures` is `carryMaxFigures`, `Eligible` is `carryEligible`, `SetDownHexes` is `setDownHexes` (`lifted` is a `ReadonlySet<number>`), `Problem` is `carryProblem`, `SetDown` is `setDown`) |
 | `SpecialAttacks.cs` | `src/specialAttacks.ts` (all of it except `IsSpecial`/`IsPower`, which are `isSpecial`/`isPower` in `unitCard.ts`: `Of` is `specialAttacksOf`, `MayUse` is `mayUseSpecial`, `Targets` is `specialTargets`, `Area` is `specialArea`, `RaiseFrom` is `raiseFrom`, `Victims` is `specialVictims`, `Do` is `doSpecialAttack`, `Ward` is `ward`, `OmenChance` is `omenChance`) |
 
+TS-only modules (no C# counterpart):
+
+- `src/util.ts`: `roundHalfEven` (C# `Math.Round`), `truncDiv` (C# integer division) and `sortedById` (figures in ascending id).
+- `src/replayJson.ts`: `toReplayJson`, which turns state and events into the JSON shape the replay recorder writes
+  (Maps to objects, BigInt to decimal strings, Sets to sorted arrays), used by `test/replay.test.ts`.
+
 ## Iteration order of state dictionaries
 
 - **Figures: ascending id.** C# `ImmutableDictionary<int, Figure>` enumerates int keys in ascending order, and `FigureAt`
@@ -51,11 +57,11 @@ Map from the C# rules (`src/Tactics.Rules`) to this package. Every C# file in `s
 - **String-keyed dictionaries** (`Units`, `Cards`, `Orders`/`RevealedCount`/`Feints`, keyed by player, and `Coffers`, keyed
   by hex). `ImmutableDictionary` with string (or struct) keys enumerates in hash order, which for strings is randomized per
   process in .NET Core, yet the recorded replays are byte-identical across runs; so wherever C# enumerates one of these and
-  the order matters it must sort (or else C# itself would be non-deterministic). In this task nothing depends on the order:
-  `viewFor` rebuilds `orders`, `feints` and `coffers` entry by entry (so only the keys matter), `createGame` fills `units`
-  in army order, and `dealCoffers` sorts hexes by (r, q) as C# does. TS keeps insertion order for these maps.
-  **Task 7 must check each `foreach` over `Units`, `Orders`, `Feints`, `RevealedCount` and `Coffers` it ports** and either
-  find the C# sort or flag the dependence here.
+  the order matters it must sort (or else C# itself would be non-deterministic). In the first tasks nothing depended on the
+  order: `viewFor` rebuilds `orders`, `feints` and `coffers` entry by entry (so only the keys matter), `createGame` fills
+  `units` in army order, and `dealCoffers` sorts hexes by (r, q) as C# does. TS keeps insertion order for these maps.
+  Task 7 then checked each `foreach` over `Units`, `Orders`, `Feints`, `RevealedCount` and `Coffers` it ported; the
+  results are in the next section.
 
 ### Task 7 decisions on dictionary and group order
 
@@ -243,5 +249,6 @@ ability fired; only the events above prove that.
   from .NET's per-char invariant upper-casing only for characters like `ß`.
 - **`DraftSession`.** The seat shuffle uses the ported `Rng` exactly as C# (`seed` is a `bigint`). `Options` is sorted by
   card id, ordinal. State is a plain object; refused commands return the same session object.
-- **Not ported here.** `TurnDraftPicker` (AI). `MatchRulesTests` cases `NoRulesGiven_UsesDefault`,
-  `RoundLimit_EndsGameAfterSetRounds` and `BadRules_Throw` need `GameSetup` (Task 7).
+- **Not ported.** `TurnDraftPicker` (AI). The `MatchRulesTests` cases `NoRulesGiven_UsesDefault`,
+  `RoundLimit_EndsGameAfterSetRounds` and `BadRules_Throw` needed `GameSetup`, so they were added once it was ported
+  (Task 7); they are in `test/matchRules.test.ts`.
