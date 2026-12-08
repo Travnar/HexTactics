@@ -1,5 +1,5 @@
 // Test helper (C# counterpart: tests/Tactics.Rules.Tests/TestGames.cs).
-import { type Board, type Terrain, tile } from '../../src/board';
+import { type Board, type PlayerId, type Terrain, tile } from '../../src/board';
 import { loadBoard } from '../../src/boardLoader';
 import { loadArmies, loadCards } from '../../src/cardLoader';
 import { createGame } from '../../src/gameSetup';
@@ -7,7 +7,6 @@ import type { Figure, GameState, PlayerSlot } from '../../src/gameState';
 import { directionOf, toward } from '../../src/facings';
 import { fromOffsetOddR, hexKey, type Hex } from '../../src/hex';
 import { tailFor } from '../../src/movement';
-import type { PlayerId } from '../../src/board';
 import { readData } from './testData';
 
 export const cards = () => loadCards(readData('cards.json'));

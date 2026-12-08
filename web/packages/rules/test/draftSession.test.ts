@@ -1,8 +1,6 @@
 // Ported from tests/Tactics.Rules.Tests/DraftSessionTests.cs
 // Deferred: none (TurnDraftPicker, the AI picker, is not used by these tests).
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { loadCards } from '../src/cardLoader';
 import { ArgumentException } from '../src/errors';
 import {
@@ -10,7 +8,6 @@ import {
   picksOf, pointsLeft, replayDraft, startDraft, whyCannotStartDraft, zoneLeft,
 } from '../src/draftSession';
 import type { MatchRules } from '../src/matchRules';
-import { cards as realCards } from './helpers/testGames';
 
 const cardJson = (id: string, kind: string, figures: number, points: number) =>
   `{ "id": "${id}", "name": "${id}", "faction": "Test", "kind": "${kind}", "figureCount": ${figures},

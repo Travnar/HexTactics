@@ -2,7 +2,7 @@
 
 export type ModifierKind = 'Base' | 'HigherGround' | 'Ability' | 'Terrain' | 'Shrine' | 'Behind';
 
-/** The C# `Shrine` enum (declared in Board.cs). Task 5 may re-export it from the board module. */
+/** The C# `Shrine` enum (declared in Board.cs). */
 export type Shrine = 'None' | 'Ember' | 'Iron' | 'Wind';
 
 /** One source of attack or defense dice (negative for a penalty). */

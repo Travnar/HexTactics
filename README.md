@@ -65,5 +65,7 @@ A TypeScript port of the rules lives in `web/` (work in progress). It needs Node
 ```
 cd web
 npm install
-npm test
+npm test          # vitest, then the ported-test count check
+npm run typecheck
+npm run count-tests
 ```

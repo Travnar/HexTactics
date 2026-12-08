@@ -5,7 +5,7 @@ import { dealCoffers } from './coffers';
 import { ArgumentException } from './errors';
 import { toward } from './facings';
 import { type Figure, type PlayerSlot, type GameState, type Unit, figure } from './gameState';
-import { type Hex, DIRECTIONS, hex, hexEq, hexSub } from './hex';
+import { type Hex, DIRECTIONS, hex, hexEq, hexKey, hexSub } from './hex';
 import { DEFAULT_MATCH_RULES, type MatchRules, validateMatchRules } from './matchRules';
 import { rng } from './rng';
 import { type Army, type UnitCard, tryParseInt } from './unitCard';
@@ -70,7 +70,7 @@ export function createGame(
   const figures = new Map<number, Figure>();
   let nextId = 1;
   const center = boardCenter(board);
-  const heightOfHex = (h: Hex): number => board.tiles.get(`${h.q},${h.r}`)!.height;
+  const heightOfHex = (h: Hex): number => board.tiles.get(hexKey(h))!.height;
   for (const slot of players) {
     if (slot.startZone < 0 || slot.startZone >= board.startZones.length)
       throw new ArgumentException(`Board has no start zone ${slot.startZone}.`);
