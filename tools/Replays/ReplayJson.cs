@@ -54,6 +54,8 @@ internal static class ReplayJson
                 w.WriteEndArray();
                 return;
             default:
+                if (v.GetType().IsPrimitive || v is decimal)
+                    throw new InvalidOperationException($"ReplayJson has no case for {v.GetType().Name}; add one rather than writing it as a record.");
                 WriteRecord(w, v);
                 return;
         }

@@ -41,6 +41,8 @@ for (int a = 0; a < args.Length; a++)
 }
 if (outDir is null) { Console.Error.WriteLine("Usage: Replays --out DIR [--compact]"); return 1; }
 Directory.CreateDirectory(outDir);
+// Start from an empty folder so a changed configuration leaves no stale files behind.
+foreach (var old in Directory.GetFiles(outDir, "*.json")) File.Delete(old);
 
 string root = FindRepoRoot();
 string Data(params string[] parts) => File.ReadAllText(Path.Combine(new[] { root, "data" }.Concat(parts).ToArray()));
