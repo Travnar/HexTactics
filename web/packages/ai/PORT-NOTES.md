@@ -15,9 +15,12 @@ A line-by-line port of `src/Tactics.Ai` (C#, frozen at `main` `472e0ba`). Each T
 | `src/Tactics.Ai/GreedyAgent.cs` | `src/greedyAgent.ts` |
 | `src/Tactics.Ai/MatchRunner.cs` | `src/matchRunner.ts` (`Run` is `runMatch`) |
 | .NET 8 `ArraySortHelper<T>` (what `List<T>.Sort` runs) | `src/sort.ts` (`csharpListSort`) |
-| `src/Tactics.Ai/ArmyDrafter.cs`, `TurnDraftPicker.cs` | not yet (Stage 2, Task 3) |
+| `src/Tactics.Ai/ArmyDrafter.cs` | `src/armyDrafter.ts` (`Choose` is `chooseArmy`) |
+| `src/Tactics.Ai/TurnDraftPicker.cs` | `src/turnDraftPicker.ts` (`Choose` is `chooseDraftPick`) |
 | `tests/Tactics.Ai.Tests/AgentTests.cs` | `test/agent.test.ts` |
 | `tests/Tactics.Ai.Tests/FacingPlannerTests.cs` | `test/facingPlanner.test.ts` |
+| `tests/Tactics.Ai.Tests/DrafterTests.cs` | `test/drafter.test.ts` |
+| `tests/Tactics.Ai.Tests/TurnDraftPickerTests.cs` | `test/turnDraftPicker.test.ts` |
 
 ## Ordering and floating point
 
@@ -37,11 +40,10 @@ A line-by-line port of `src/Tactics.Ai` (C#, frozen at `main` `472e0ba`). Each T
 
 ## Test differences
 
-- The four `Smoke_*` tests and `Decision_Under1Second` run a fifth of the C# seed count (at least 4) by default and the
-  full count with `SLOW=1`.
-- `Smoke_DraftedArmies_AllTerminate` and `Smoke_Emberfrost_DraftedArmies_AllTerminate` need `ArmyDrafter`, which comes
-  in Task 3. They are written out in full but skipped (`DRAFTER_PENDING`), loading the drafter with a dynamic import so
-  the file type-checks without it. Task 3: set `DRAFTER_PENDING = false` (or drop it) and import `chooseArmy` directly.
+- The four `Smoke_*` tests and `Decision_Under1Second` run 2 seeds by default (to keep `npm test` quick) and the full
+  C# count with `SLOW=1`.
+- `Drafter_SpendsMostOfBudget`'s brute-force best cost is a pruned depth-first walk over the same subsets instead of all
+  2^n masks; the result is identical.
 - The C# smoke tests write `balance.txt` and `emberfrost.txt` beside the test binary. The port keeps the tallies but
   writes no files.
 - `Decision_Under1Second` times with `performance.now()` (tests only) instead of `Stopwatch`.

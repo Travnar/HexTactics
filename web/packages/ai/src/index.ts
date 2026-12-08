@@ -20,3 +20,5 @@ export {
 } from './activationPlanner';
 export { GreedyAgent } from './greedyAgent';
 export { runMatch } from './matchRunner';
+export { SPEND_PERCENT, TRIES, chooseArmy } from './armyDrafter';
+export { chooseDraftPick } from './turnDraftPicker';

@@ -41,12 +41,12 @@ import {
 } from '@shackle/rules';
 import { allOrders, doCmd, endUntilActive, three } from '../../rules/test/helpers/driver';
 import { P, armies, cards, emberfrost, face, faceToward, flat, only, place, ridge, slots, twoPlayer } from '../../rules/test/helpers/testGames';
-import { type Agent, GreedyAgent, expectedWounds, moreBlocksThanHits, runMatch, woundDistribution } from '../src/index';
+import { type Agent, GreedyAgent, chooseArmy, expectedWounds, moreBlocksThanHits, runMatch, woundDistribution } from '../src/index';
 
 const H = fromOffsetOddR;
 const SLOW = Boolean(process.env.SLOW);
-/** The seed count for a slow C# loop: all of it with SLOW=1, else a fifth of it (at least 4). */
-const seeds = (csCount: number): number => (SLOW ? csCount : Math.max(4, Math.trunc(csCount / 5)));
+/** The seed count for a slow C# loop: all of it with SLOW=1, else 2 (the default run stays quick). */
+const seeds = (csCount: number): number => (SLOW ? csCount : 2);
 /** Generous per-test timeout for the whole-match tests (ms). */
 const MATCH_TIMEOUT = SLOW ? 3_600_000 : 600_000;
 
@@ -154,18 +154,6 @@ function eightZoneBoard(): Board {
     return list;
   });
   return { name: 'Eight', tiles: f.tiles, startZones: zones };
-}
-
-/**
- * The army drafter (C# `ArmyDrafter.Choose`) arrives with Task 3. Until then the two drafted-army smoke tests are skipped;
- * the import is dynamic so this file type-checks without the module.
- */
-const DRAFTER_PENDING = true;
-async function chooseArmy(cs: ReturnType<typeof cards>, budget: number, zone: number, seed: bigint): Promise<readonly string[]> {
-  const mod = (await import('../src/armyDrafter' as string)) as {
-    chooseArmy: (c: ReturnType<typeof cards>, b: number, z: number, s: bigint) => readonly string[];
-  };
-  return mod.chooseArmy(cs, budget, zone, seed);
 }
 
 describe('AgentTests', () => {
@@ -433,14 +421,14 @@ describe('AgentTests', () => {
     }
   }, MATCH_TIMEOUT);
 
-  it('Smoke_DraftedArmies_AllTerminate', { skip: DRAFTER_PENDING, timeout: MATCH_TIMEOUT }, async () => {
+  it('Smoke_DraftedArmies_AllTerminate', { timeout: MATCH_TIMEOUT }, () => {
     const board = ridge();
     const cs = cards();
     for (let seed = 1n; seed <= BigInt(seeds(60)); seed++) {
       const as = new Map<string, Army>(armies());
       for (let i = 0; i < 2; i++) {
         const zone = board.startZones[i]!.length;
-        const ids = await chooseArmy(cs, ARMY_POINT_BUDGET, zone, seed + BigInt(i * 1000));
+        const ids = chooseArmy(cs, ARMY_POINT_BUDGET, zone, seed + BigInt(i * 1000));
         expect(ids.length).toBeGreaterThan(0);
         as.set(`draft-${i}`, { id: `draft-${i}`, name: `Draft ${i}`, cardIds: ids });
       }
@@ -450,7 +438,7 @@ describe('AgentTests', () => {
   });
 
   // C# writes the round counts to emberfrost.txt beside the test binary; the port keeps them but writes no file.
-  it('Smoke_Emberfrost_DraftedArmies_AllTerminate', { skip: DRAFTER_PENDING, timeout: MATCH_TIMEOUT }, async () => {
+  it('Smoke_Emberfrost_DraftedArmies_AllTerminate', { timeout: MATCH_TIMEOUT }, () => {
     const map = emberfrost();
     const cs = cards();
     const rounds: number[] = [];
@@ -458,7 +446,7 @@ describe('AgentTests', () => {
       const as = new Map<string, Army>(armies());
       for (let i = 0; i < 2; i++) {
         const zone = map.startZones[i]!.length;
-        const ids = await chooseArmy(cs, ARMY_POINT_BUDGET, zone, seed + BigInt(i * 1000));
+        const ids = chooseArmy(cs, ARMY_POINT_BUDGET, zone, seed + BigInt(i * 1000));
         expect(ids.length).toBeGreaterThan(0);
         as.set(`draft-${i}`, { id: `draft-${i}`, name: `Draft ${i}`, cardIds: ids });
       }

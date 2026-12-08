@@ -31,11 +31,8 @@ const PROJECTS = [
     tsDir: join(here, '..', 'packages', 'ai', 'test'),
     /** The AI replay parity test ports no C# test class. */
     excludedTs: new Set(['aiReplay.test.ts']),
-    /**
-     * C# classes not ported yet, left out of both totals and listed as pending. The drafter tests come with the army
-     * drafter and turn-draft picker (Stage 2, Task 3); empty this set when they land.
-     */
-    pendingCs: new Set(['DrafterTests', 'TurnDraftPickerTests']),
+    /** C# classes not ported yet, left out of both totals and listed as pending (each must be a class in the C# project). */
+    pendingCs: new Set(),
   },
 ];
 
@@ -146,7 +143,10 @@ function countTs(tsDir, excludedTs) {
 /** Prints one project's comparison; returns true if it matches class for class. */
 function compare({ name, csDir, tsDir, excludedTs, pendingCs }) {
   const csClasses = countCs(csDir);
-  for (const cls of pendingCs) csClasses.delete(cls);
+  for (const cls of pendingCs) {
+    if (!csClasses.has(cls)) throw new Error(`${name}: pendingCs names '${cls}', which is not a class in ${csDir}`);
+    csClasses.delete(cls);
+  }
   const tsClasses = countTs(tsDir, excludedTs);
 
   const total = (m) => [...m.values()].reduce((sum, e) => sum + e.count, 0);
