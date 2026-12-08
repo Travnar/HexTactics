@@ -330,18 +330,51 @@ export type ModelSpec =
   | { readonly body: string; readonly right: string | null; readonly left: string | null }
   | { readonly primitive: 'hero' | 'squad' | 'ruinmaw' };
 
-/** SceneModels.cs `Figures`, plus the Linkward Guard on the Knight in place of its generated model. */
+const kay = (body: string, right: string | null, left: string | null) =>
+  ({ body: `${body}.glb`, right: right && `${right}.gltf`, left: left && `${left}.gltf` });
+
+/**
+ * Every card's KayKit miniature. The first seven are SceneModels.cs `Figures` plus the Linkward Guard on the Knight (in
+ * place of its generated model). The rest are chosen by role from data/cards.json: ranged → Ranger with a bow;
+ * casters and support → Mage (or the hooded Rogue) with a staff; heavy melee → Barbarian; armoured wardens → Knight;
+ * agile fighters → Rogue or Rogue_Hooded with blades. Units sharing a body differ in their hand items, and no two
+ * cards share body and items. Only Ruinmaw (large, a beast) is a primitive figure.
+ */
 const KAYKIT_FIGURES: Readonly<Record<string, { body: string; right: string | null; left: string | null }>> = {
-  warden_halveth: { body: 'Knight.glb', right: 'sword_1handed.gltf', left: 'shield_badge.gltf' },
-  chainspeaker_orra: { body: 'Mage.glb', right: 'staff.gltf', left: null },
-  gaol_sentinels: { body: 'Rogue.glb', right: 'sword_1handed.gltf', left: 'shield_round.gltf' },
-  kesh_brokenchain: { body: 'Barbarian.glb', right: 'axe_2handed.gltf', left: null },
-  vell_thornwise: { body: 'Rogue_Hooded.glb', right: 'dagger.gltf', left: 'dagger.gltf' },
-  ashmark_skirmishers: { body: 'Ranger.glb', right: null, left: 'bow_withString.gltf' },
-  linkward_guard: { body: 'Knight.glb', right: 'sword_1handed.gltf', left: 'shield_round.gltf' },
+  // SceneModels.cs, and the Linkward Guard ruling.
+  warden_halveth: kay('Knight', 'sword_1handed', 'shield_badge'),
+  chainspeaker_orra: kay('Mage', 'staff', null),
+  gaol_sentinels: kay('Rogue', 'sword_1handed', 'shield_round'),
+  kesh_brokenchain: kay('Barbarian', 'axe_2handed', null),
+  vell_thornwise: kay('Rogue_Hooded', 'dagger', 'dagger'),
+  ashmark_skirmishers: kay('Ranger', null, 'bow_withString'),
+  linkward_guard: kay('Knight', 'sword_1handed', 'shield_round'),
+  // Wardens: armour. The bell-warden carries a staff for her bell; the hammers swing a two-handed head.
+  bellwarden_maud: kay('Knight', 'staff', 'shield_badge'),
+  rampart_hammers: kay('Knight', 'axe_2handed', null),
+  // Hunters: the crossbow-woman's bow, and the winged hunter's sword and long knife.
+  wrenna_twin_quarrels: kay('Ranger', 'dagger', 'bow_withString'),
+  gallows_kite: kay('Rogue_Hooded', 'sword_1handed', 'dagger'),
+  // Brawlers and raiders: heavy melee on the Barbarian, each with other arms.
+  brannoc_unbowed: kay('Barbarian', 'sword_1handed', 'shield_round'),
+  brakka_haulbreaker: kay('Barbarian', 'axe_2handed', 'shield_badge'),
+  cinderborn_raiders: kay('Barbarian', 'sword_1handed', 'dagger'),
+  master_grell: kay('Barbarian', 'staff', null), // the Pitchkeeper and his long pitch-pole
+  old_tether: kay('Barbarian', 'axe_2handed', 'shield_round'), // large: drawn ×1.45 on a two-hex base
+  // Mystics: staves, told apart by the off hand; the bonesetter carries only her knife.
+  sibyl_vash: kay('Mage', 'staff', 'dagger'),
+  ossery_linkbinder: kay('Mage', 'staff', 'shield_round'),
+  sister_corve: kay('Mage', 'dagger', null),
+  ilke_ashmother: kay('Mage', 'staff', 'shield_badge'),
+  vessa_ashwhisper: kay('Rogue_Hooded', 'staff', 'dagger'),
+  // The slipchain rogue: a blade in each hand, unhooded.
+  tamsin_slipchain: kay('Rogue', 'dagger', 'dagger'),
 };
 
-/** The model for a card's figures. Ruinmaw is a primitive beast; any card without a KayKit model gets the generic figure. */
+/**
+ * The model for a card's figures: its KayKit miniature, or Ruinmaw's primitive beast. An id with no entry (a card added
+ * without one) gets the generic primitive figure, as does any figure whose KayKit files fail to load.
+ */
 export function modelFor(cardId: string, kind: UnitKind): ModelSpec {
   const kay = KAYKIT_FIGURES[cardId];
   if (kay) return { ...kay };

@@ -270,8 +270,8 @@ export class FigureView extends THREE.Group {
   readonly figureId: number;
   /** The top of the model above the figure's origin (for labels and order markers). */
   height: number;
-  /** The base's radius (a large figure's: each end of its oval). */
-  readonly radius: number;
+  /** The base's radius (a large figure's: each end of its oval). Set once the model is known; read-only to callers. */
+  radius: number;
   readonly large: boolean;
   /** True when the model has its own animations (walk, hit, death); playback moves and topples a primitive whole. */
   animated = false;
@@ -289,6 +289,11 @@ export class FigureView extends THREE.Group {
   private readonly ringScale: { x: number; z: number };
   private readonly owned = { geometries: [] as THREE.BufferGeometry[], materials: [] as THREE.MeshStandardMaterial[] };
   private readonly baseColors: THREE.Color[] = [];
+  private baseRim!: THREE.Mesh;
+  private baseTop!: THREE.Mesh;
+  private notch!: THREE.Mesh;
+  /** The base's, ring's and notch's current shapes (replaced by `sizeFooting`). */
+  private readonly footingGeometries: THREE.BufferGeometry[] = [];
   /** Materials disposed with the figure that a flash leaves alone (the notch). */
   private readonly unflashed: THREE.Material[] = [];
   private bob: THREE.Object3D | null = null;
@@ -325,18 +330,18 @@ export class FigureView extends THREE.Group {
     this.height = size.height * grow;
 
     this.buildBase(ownerColor);
-    this.buildNotch(this.large ? LONG_BASE_RADIUS : this.radius);
+    this.buildNotch();
     this.activeMaterial = new THREE.MeshBasicMaterial({
       color: threeColor(lightened(ownerColor, c.ACTIVE_RING_LIGHTEN)), transparent: true, depthWrite: false, side: THREE.DoubleSide,
     });
-    const ringR = this.large ? LONG_BASE_RADIUS : this.radius;
-    this.activeRing = new THREE.Mesh(this.own(bandGeometry(ringR + 0.07, ringR + 0.16, this.large ? SPAN : 0)), this.activeMaterial);
+    this.activeRing = new THREE.Mesh(undefined, this.activeMaterial);
     this.activeRing.name = 'ActiveRing';
     this.activeRing.position.y = 0.06;
     this.activeRing.renderOrder = 4;
     this.activeRing.visible = false;
     this.ringScale = { x: 1, z: 1 };
     this.footing.add(this.activeRing);
+    this.sizeFooting();
 
     this.ready = kaykit ? this.loadKayKit(kaykit, card, ownerColor, size) : Promise.resolve();
     this.setPose(figure.hex, figure.tail, figure.facing, 0);
@@ -433,7 +438,12 @@ export class FigureView extends THREE.Group {
       if (this.character) this.mixer.uncacheRoot(this.character);
       this.mixer.removeEventListener('finished', this.onFinished);
     }
+    // SkeletonUtils.clone gives each character its own skeletons, whose bone textures are this figure's.
+    this.character?.traverse((o) => {
+      if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose();
+    });
     for (const g of this.owned.geometries) g.dispose();
+    for (const g of this.footingGeometries) g.dispose();
     for (const m of this.owned.materials) m.dispose();
     for (const m of this.unflashed) m.dispose();
     this.activeMaterial.dispose();
@@ -447,10 +457,14 @@ export class FigureView extends THREE.Group {
     return g;
   }
 
-  /** A material of this figure that a flash tints, with the color it fades back to. */
+  /**
+   * A material of this figure that a flash tints. Its own color is recorded the first time it is seen, which is
+   * before any flash can touch it (a later call, mid-flash, never records the flash color as its own).
+   */
   private flashable(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
-    if (!this.owned.materials.includes(m)) this.owned.materials.push(m);
-    this.baseColors[this.owned.materials.indexOf(m)] = m.color.clone();
+    let i = this.owned.materials.indexOf(m);
+    if (i < 0) i = this.owned.materials.push(m) - 1;
+    this.baseColors[i] ??= m.color.clone();
     return m;
   }
 
@@ -469,29 +483,43 @@ export class FigureView extends THREE.Group {
     const c = this.catalog;
     const rim = this.flashable(new THREE.MeshStandardMaterial({ color: threeColor(darkened(owner, c.BASE_RIM_DARKEN)), roughness: 0.8 }));
     const top = this.flashable(new THREE.MeshStandardMaterial({ color: threeColor(owner), roughness: 0.7 }));
-    let rimMesh: THREE.Mesh, topMesh: THREE.Mesh;
-    if (this.large) {
-      rimMesh = new THREE.Mesh(this.own(stadiumGeometry(LONG_BASE_RADIUS + 0.02, SPAN, 0.06)), rim);
-      topMesh = new THREE.Mesh(this.own(stadiumGeometry(LONG_BASE_RADIUS - 0.04, SPAN, 0.01)), top);
-      topMesh.position.y = 0.06;
-    } else {
-      const r = this.radius;
-      rimMesh = new THREE.Mesh(this.own(new THREE.CylinderGeometry(r, r + 0.02, BASE_HEIGHT, 32, 1)), rim);
-      rimMesh.position.y = BASE_HEIGHT / 2;
-      topMesh = new THREE.Mesh(this.own(new THREE.CylinderGeometry(r - 0.04, r - 0.04, 0.01, 32, 1)), top);
-      topMesh.position.y = BASE_HEIGHT + 0.004;
-    }
-    rimMesh.name = 'BaseRim';
-    topMesh.name = 'BaseTop';
-    for (const m of [rimMesh, topMesh]) {
+    this.baseRim = new THREE.Mesh(undefined, rim);
+    this.baseTop = new THREE.Mesh(undefined, top);
+    this.baseRim.name = 'BaseRim';
+    this.baseTop.name = 'BaseTop';
+    for (const m of [this.baseRim, this.baseTop]) {
       m.castShadow = true;
       m.receiveShadow = true;
       this.footing.add(m);
     }
   }
 
+  /**
+   * Shapes the base, the notch's place and the active ring for the current `radius`: at construction, and again if a
+   * failed KayKit load falls back to a primitive figure of another size. A large figure's oval doesn't change.
+   */
+  private sizeFooting(): void {
+    for (const g of this.footingGeometries) g.dispose();
+    this.footingGeometries.length = 0;
+    const own = <T extends THREE.BufferGeometry>(g: T): T => (this.footingGeometries.push(g), g);
+    const r = this.radius;
+    if (this.large) {
+      this.baseRim.geometry = own(stadiumGeometry(LONG_BASE_RADIUS + 0.02, SPAN, 0.06));
+      this.baseTop.geometry = own(stadiumGeometry(LONG_BASE_RADIUS - 0.04, SPAN, 0.01));
+      this.baseRim.position.y = 0;
+      this.baseTop.position.y = 0.06;
+    } else {
+      this.baseRim.geometry = own(new THREE.CylinderGeometry(r, r + 0.02, BASE_HEIGHT, 32, 1));
+      this.baseTop.geometry = own(new THREE.CylinderGeometry(r - 0.04, r - 0.04, 0.01, 32, 1));
+      this.baseRim.position.y = BASE_HEIGHT / 2;
+      this.baseTop.position.y = BASE_HEIGHT + 0.004;
+    }
+    this.activeRing.geometry = own(bandGeometry(r + 0.07, r + 0.16, this.large ? SPAN : 0));
+    this.notch.position.set(0, (this.large ? 0.06 : BASE_HEIGHT) + 0.012, r + NOTCH_OUT - NOTCH_LENGTH);
+  }
+
   /** The facing notch: a flat pale wedge on the front edge of the base, its point a little past the rim. */
-  private buildNotch(edge: number): void {
+  private buildNotch(): void {
     const shape = new THREE.Shape([
       new THREE.Vector2(-NOTCH_WIDTH / 2, 0), new THREE.Vector2(NOTCH_WIDTH / 2, 0), new THREE.Vector2(0, NOTCH_LENGTH),
     ]);
@@ -499,11 +527,10 @@ export class FigureView extends THREE.Group {
     const g = this.own(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).rotateY(Math.PI));
     const m = new THREE.MeshBasicMaterial({ color: threeColor(this.catalog.FACING_MARK), side: THREE.DoubleSide });
     this.unflashed.push(m);
-    const notch = new THREE.Mesh(g, m);
-    notch.name = 'FacingNotch';
-    notch.position.set(0, (this.large ? 0.06 : BASE_HEIGHT) + 0.012, edge + NOTCH_OUT - NOTCH_LENGTH);
-    notch.renderOrder = 3;
-    this.notchPivot.add(notch);
+    this.notch = new THREE.Mesh(g, m);
+    this.notch.name = 'FacingNotch';
+    this.notch.renderOrder = 3;
+    this.notchPivot.add(this.notch);
   }
 
   /** A KayKit character with its hand-slot items, weathered paint, the faction's cape, and the rigs' clips. */
@@ -567,7 +594,14 @@ export class FigureView extends THREE.Group {
     } catch (error) {
       if (this.disposed) return;
       console.warn(`figure ${this.figureId}: ${spec.body} failed to load; using the primitive figure`, error);
-      this.buildPrimitive({ primitive: card.kind === 'Hero' ? 'hero' : 'squad' }, card, owner);
+      // The fallback has its own size: the base, notch and ring follow it.
+      const own = this.buildPrimitive({ primitive: card.kind === 'Hero' ? 'hero' : 'squad' }, card, owner);
+      const grow = this.model.scale.x;
+      this.height = own.height * grow;
+      if (!this.large) {
+        this.radius = own.radius * grow;
+        this.sizeFooting();
+      }
     }
   }
 
