@@ -1,7 +1,7 @@
 // The only place that maps game data to art: every color, material value and model choice of the table, copied from
 // godot/scripts/VisualCatalog.cs and SceneModels.cs. Pure data (no Three.js), so it can be read anywhere; colors are
 // Godot's sRGB values, and the table code converts them.
-import type { CofferFace, Feature, Shrine, Terrain } from '@shackle/rules';
+import type { CofferFace, Feature, Shrine, Terrain, UnitKind } from '@shackle/rules';
 
 /** An sRGB color with alpha, as Godot's `Color`. */
 export type Rgba = { readonly r: number; readonly g: number; readonly b: number; readonly a: number };
@@ -317,6 +317,60 @@ export function isStone(materialName: string): boolean {
   return !materialName.startsWith('wood') && !materialName.startsWith('leaf') && materialName !== 'grass';
 }
 
+// ---------- figures (SceneModels.cs, FigureModels.cs; KayKit Adventurers) ----------
+
+/** Under the served root (`public/`): the KayKit characters, their weapons and the two shared animation rigs. */
+export const KAYKIT_DIR = 'assets/free/kaykit/';
+
+/**
+ * What a unit's figures are drawn as: a KayKit character (a file under `KAYKIT_DIR`) with an item in each hand slot,
+ * or a miniature built in code from primitives (the generic hero or squad figure, or Ruinmaw's beast).
+ */
+export type ModelSpec =
+  | { readonly body: string; readonly right: string | null; readonly left: string | null }
+  | { readonly primitive: 'hero' | 'squad' | 'ruinmaw' };
+
+/** SceneModels.cs `Figures`, plus the Linkward Guard on the Knight in place of its generated model. */
+const KAYKIT_FIGURES: Readonly<Record<string, { body: string; right: string | null; left: string | null }>> = {
+  warden_halveth: { body: 'Knight.glb', right: 'sword_1handed.gltf', left: 'shield_badge.gltf' },
+  chainspeaker_orra: { body: 'Mage.glb', right: 'staff.gltf', left: null },
+  gaol_sentinels: { body: 'Rogue.glb', right: 'sword_1handed.gltf', left: 'shield_round.gltf' },
+  kesh_brokenchain: { body: 'Barbarian.glb', right: 'axe_2handed.gltf', left: null },
+  vell_thornwise: { body: 'Rogue_Hooded.glb', right: 'dagger.gltf', left: 'dagger.gltf' },
+  ashmark_skirmishers: { body: 'Ranger.glb', right: null, left: 'bow_withString.gltf' },
+  linkward_guard: { body: 'Knight.glb', right: 'sword_1handed.gltf', left: 'shield_round.gltf' },
+};
+
+/** The model for a card's figures. Ruinmaw is a primitive beast; any card without a KayKit model gets the generic figure. */
+export function modelFor(cardId: string, kind: UnitKind): ModelSpec {
+  const kay = KAYKIT_FIGURES[cardId];
+  if (kay) return { ...kay };
+  if (cardId === 'ruinmaw') return { primitive: 'ruinmaw' };
+  return { primitive: kind === 'Hero' ? 'hero' : 'squad' };
+}
+
+/** The shared KayKit rigs and the clips taken from each (same bone names as every character). */
+export const KAYKIT_RIGS = [
+  { file: 'Rig_Medium_General.glb', clips: ['Idle_A', 'Hit_A', 'Death_A'] },
+  { file: 'Rig_Medium_MovementBasic.glb', clips: ['Walking_A'] },
+] as const;
+export const KAYKIT_CLIPS = { idle: 'Idle_A', walk: 'Walking_A', hit: 'Hit_A', death: 'Death_A' } as const;
+
+/** KayKit's textures are toy-bright: every surface is multiplied by this and made rough, toward weathered paint. */
+export const GRIM_TINT = rgba(0.66, 0.6, 0.55);
+export const GRIM_ROUGHNESS = 0.9;
+/** Capes wear the faction color, darkened by this, so the sides read apart beyond their bases. */
+export const CAPE_DARKEN = 0.3;
+/** A base's rim: the owner's color darkened by this. */
+export const BASE_RIM_DARKEN = 0.45;
+/** The active ring: the owner's color lightened toward white by this. */
+export const ACTIVE_RING_LIGHTEN = 0.6;
+/** Ruinmaw's bone (tusks, horns, spine ridge). */
+export const MODEL_BONE = rgba(0.82, 0.76, 0.62);
+/** A line of sight drawn for a hovered attack: green when clear, red when blocked (web only). */
+export const LOS_CLEAR = rgba(0.45, 0.95, 0.45, 0.9);
+export const LOS_BLOCKED = rgba(1, 0.3, 0.25, 0.9);
+
 /** Every value above in one object, for the code that takes "the catalog". */
 export const visualCatalog = {
   terrainTop, terrainSide, LAVA_EMISSION, LAVA_GLOW_MIN, LAVA_GLOW_MAX, ICE_ROUGHNESS, shrineName, shrineColor,
@@ -331,6 +385,8 @@ export const visualCatalog = {
   OMEN_COLOR, BLOCKED_COLOR, SHOT_COLOR, FLOATING_TEXT_OUTLINE,
   SKY_TOP, SKY_HORIZON, GROUND_BOTTOM, GROUND_HORIZON, SUN_COLOR,
   featurePiece, recolor, isStone,
+  KAYKIT_DIR, modelFor, KAYKIT_RIGS, KAYKIT_CLIPS, GRIM_TINT, GRIM_ROUGHNESS, CAPE_DARKEN, BASE_RIM_DARKEN, ACTIVE_RING_LIGHTEN,
+  MODEL_BONE, LOS_CLEAR, LOS_BLOCKED,
 } as const;
 
 export type VisualCatalog = typeof visualCatalog;

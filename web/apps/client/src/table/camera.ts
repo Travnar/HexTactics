@@ -251,6 +251,10 @@ export function attachCameraControls(rig: CameraRig, element: HTMLElement, eyeTa
     dragging = null;
     if (element.hasPointerCapture(e.pointerId)) element.releasePointerCapture(e.pointerId);
   }
+  /** A cancelled pointer or lost capture (alt-tab, a touch taken by the browser) ends the drag too. */
+  function onPointerLost(): void {
+    dragging = null;
+  }
   function onWheel(e: WheelEvent): void {
     if (!controls.enabled) return;
     e.preventDefault();
@@ -291,6 +295,8 @@ export function attachCameraControls(rig: CameraRig, element: HTMLElement, eyeTa
     element.removeEventListener('pointerdown', onPointerDown);
     element.removeEventListener('pointermove', onPointerMove);
     element.removeEventListener('pointerup', onPointerUp);
+    element.removeEventListener('pointercancel', onPointerUp);
+    element.removeEventListener('lostpointercapture', onPointerLost);
     element.removeEventListener('wheel', onWheel);
     element.removeEventListener('contextmenu', onContextMenu);
     window.removeEventListener('keydown', onKeyDown);
@@ -301,6 +307,8 @@ export function attachCameraControls(rig: CameraRig, element: HTMLElement, eyeTa
   element.addEventListener('pointerdown', onPointerDown);
   element.addEventListener('pointermove', onPointerMove);
   element.addEventListener('pointerup', onPointerUp);
+  element.addEventListener('pointercancel', onPointerUp);
+  element.addEventListener('lostpointercapture', onPointerLost);
   element.addEventListener('wheel', onWheel, { passive: false });
   element.addEventListener('contextmenu', onContextMenu);
   window.addEventListener('keydown', onKeyDown);

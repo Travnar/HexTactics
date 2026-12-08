@@ -239,7 +239,7 @@ export function columnGeometry(height: number, water: boolean, seamShade = visua
 }
 
 /** A flat hexagonal ring between two corner radii, facing up, at y = 0. */
-function hexRing(inner: number, outer: number): THREE.BufferGeometry {
+export function hexRing(inner: number, outer: number): THREE.BufferGeometry {
   const list = new TriangleList();
   list.band(outer, 0, 1, inner, 0, 1);
   const g = new THREE.BufferGeometry();
@@ -353,6 +353,10 @@ export class TerrainGroup extends THREE.Group {
     this.disposed = true;
     for (const g of this.geometries) g.dispose();
     for (const m of this.materials) m.dispose();
+    // Instanced columns hold their own instance-matrix buffers on the GPU.
+    this.traverse((o) => {
+      if (o instanceof THREE.InstancedMesh) o.dispose();
+    });
     this.clear();
   }
 
