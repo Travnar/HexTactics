@@ -13,6 +13,7 @@
   "references": [
     { "path": "tsconfig.src.json" },
     { "path": "../../packages/rules/tsconfig.src.json" },
+    { "path": "../../packages/rules/tsconfig.test.json" },
     { "path": "../../packages/ai/tsconfig.src.json" },
     { "path": "../../packages/protocol/tsconfig.src.json" }
   ]
