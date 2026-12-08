@@ -18,6 +18,40 @@ Map from the C# rules (`src/Tactics.Rules`) to this package. Rows are filled in 
 | `MatchRules.cs`, `Draft.cs` (enum) | `src/matchRules.ts` (`Validate` is `validateMatchRules`, `Default` is `DEFAULT_MATCH_RULES`) |
 | `Draft.cs` | `src/draft.ts` (`Cost` is `draftCost`, `Figures` is `draftFigures`, `Validate` is `validateDraft`) |
 | `DraftSession.cs` | `src/draftSession.ts` (`Start`/`Pick`/`Pass`/`Replay` are `startDraft`/`draftPick`/`draftPass`/`replayDraft`; `draftApply` takes the `DraftPick`/`DraftPass` commands of `Tactics.Net` messages) |
+| `GameState.cs` | `src/gameState.ts` (members become free functions taking the state first: `activePlayer(s)`, `figureAt(s, h)`, `cardOf(s, f)`, ...; `Figure.DistanceTo(Hex)`/`DistanceTo(Figure)` are `figureDistanceToHex`/`figureDistance`; `LivingFigures(Unit)` is `livingFiguresOfUnit`; `RemainingLife(TeamId)` is `remainingLifeOfTeam`; `Slot(p)` is `slot(s, p)`) |
+| `Commands.cs` | `src/commands.ts` (plus constructor functions `assignOrders`, `moveFigure`, ... that supply the C# default arguments) |
+| `Events.cs` | `src/events.ts` (`ApplyResult` is here; `SpecialHit` is a plain record, not an event) |
+| `GameSetup.cs` | `src/gameSetup.ts` (`Create` is `createGame`, `UnitId` is `unitId`, `CopyOf` is `copyOf`, `BoardCenter` is `boardCenter`) |
+| `PlayerView.cs` | `src/playerView.ts` (`For` is `viewFor`, `FaceDown` is `faceDown`, `Hidden` is `HIDDEN`) |
+| `Facings.cs` | `src/facings.ts` (`SeesHex`/`Sees`/`IsBehind` are `seesHex`/`sees`/`isBehind`) |
+| `Coffers.cs` | `src/coffers.ts` (`Deal` is `dealCoffers`, `ShrineOf` is `shrineOf`; the opening rules come with Task 7) |
+| `GameRules.cs` | `src/gameRules.ts` (a stub until Task 7: `apply` rejects every command with `'not ported yet'`) |
+
+## Iteration order of state dictionaries
+
+- **Figures: ascending id.** C# `ImmutableDictionary<int, Figure>` enumerates int keys in ascending order, and `FigureAt`
+  (`FirstOrDefault`) and `LivingFigures` depend on it. A JS `Map` enumerates in insertion order, so **every iteration over
+  `GameState.figures` goes through `sortedById` (`util.ts`)**, which sorts by numeric id. `figureAt` therefore returns the
+  lowest-id figure standing on a hex, and `livingFigures` lists ids ascending, whatever order the map was built in
+  (`[web] figure order` in `setup.test.ts`). New code must never use `s.figures.values()` or `for...of s.figures` where
+  order can change a result or an event.
+- **String-keyed dictionaries** (`Units`, `Cards`, `Orders`/`RevealedCount`/`Feints`, keyed by player, and `Coffers`, keyed
+  by hex). `ImmutableDictionary` with string (or struct) keys enumerates in hash order, which for strings is randomized per
+  process in .NET Core, yet the recorded replays are byte-identical across runs; so wherever C# enumerates one of these and
+  the order matters it must sort (or else C# itself would be non-deterministic). In this task nothing depends on the order:
+  `viewFor` rebuilds `orders`, `feints` and `coffers` entry by entry (so only the keys matter), `createGame` fills `units`
+  in army order, and `dealCoffers` sorts hexes by (r, q) as C# does. TS keeps insertion order for these maps.
+  **Task 7 must check each `foreach` over `Units`, `Orders`, `Feints`, `RevealedCount` and `Coffers` it ports** and either
+  find the C# sort or flag the dependence here.
+
+## Setup and state notes
+
+- `createGame` takes `seed: bigint`; `rules` defaults to `DEFAULT_MATCH_RULES`. `PlayerId` is a plain number, so
+  `players[p]` is the C# `Players[p.Index]`.
+- `GameState.coffers` is keyed by `hexKey` (C#: `ImmutableDictionary<Hex, CofferFace>`).
+- `boardCenter` uses `roundHalfEven` (C# `Math.Round`) on the mean of the tiles' q and r.
+- Test helper `Driver.Json` is not ported (nothing uses it yet).
+- The test helper `face` inlines `Movement.TailFor` (head minus the facing direction) until `Movement.cs` is ported.
 
 ## Replays
 

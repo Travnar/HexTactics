@@ -1,0 +1,52 @@
+// Ported from tests/Tactics.Rules.Tests/UniqueAndTypesTests.cs
+// Deferred: RepeatedCards_BecomeSeparateUnits_WithTheirOwnIds (its last step needs `apply`; Task 7) and
+// ATypedBell_RingsOnlyForItsKin (needs Abilities.BellFor and Combat.DefenseModifiers; Task 7 or later).
+// [web] RepeatedCards_... below covers the setup part of the first.
+import { describe, expect, it } from 'vitest';
+import { loadCards } from '../src/cardLoader';
+import { validateDraft } from '../src/draft';
+import { createGame, unitId } from '../src/gameSetup';
+import { livingFigures } from '../src/gameState';
+import type { Army } from '../src/unitCard';
+import { P, cards, flat, slots } from './helpers/testGames';
+
+const BUDGET = 1000, ZONE = 30;
+
+describe('UniqueAndTypesTests', () => {
+  it('HeroesAreUnique_SquadsCommon_ByDefault', () => {
+    for (const card of cards().values()) expect(card.unique).toBe(card.kind === 'Hero');
+  });
+
+  it('EveryRealCard_HasAKinAndACalling', () => {
+    for (const card of cards().values()) expect(card.kin.length > 0 && card.calling.length > 0, card.id).toBe(true);
+    const h = cards().get('warden_halveth')!;
+    expect([h.kin, h.calling]).toEqual(['Human', 'Warden']);
+  });
+
+  it('ACommonCard_CanBeDraftedAgain_AUniqueOneCannot', () => {
+    const c = cards();
+    expect(validateDraft(c, ['gaol_sentinels', 'gaol_sentinels', 'gaol_sentinels'], BUDGET, ZONE)).toBeNull();
+    expect(validateDraft(c, ['warden_halveth', 'warden_halveth'], BUDGET, ZONE)).toContain('unique');
+  });
+
+  it('TheUniqueSetting_OverridesTheDefault', () => {
+    const json = `[{ "id": "lone_squad", "name": "Lone Squad", "faction": "Ironbound", "kind": "Squad", "figureCount": 2, "unique": true,
+       "kin": "Human", "calling": "Warden", "life": 1, "move": 4, "range": 1, "attack": 2, "defense": 2, "climb": 1, "points": 40 }]`;
+    const card = loadCards(json).get('lone_squad')!;
+    expect(card.unique).toBe(true);
+    expect(validateDraft(new Map([['lone_squad', card]]), ['lone_squad', 'lone_squad'], BUDGET, ZONE)).not.toBeNull();
+  });
+
+  it('[web] RepeatedCards_BecomeSeparateUnits_WithTheirOwnIds (setup part)', () => {
+    const a: Army = { id: 'a', name: 'A', cardIds: ['gaol_sentinels', 'gaol_sentinels', 'warden_halveth'] };
+    const b: Army = { id: 'b', name: 'B', cardIds: ['kesh_brokenchain'] };
+    const s = createGame(flat(14, 10), cards(), new Map([['a', a], ['b', b]]), slots('a', 'b'), 1n);
+    expect(s.units.has('0:gaol_sentinels')).toBe(true);
+    expect(s.units.has('0:gaol_sentinels#2')).toBe(true);
+    expect(unitId(P(0), 'gaol_sentinels', 2)).toBe('0:gaol_sentinels#2');
+    expect(livingFigures(s, P(0)).length).toBe(7);
+    const first = s.units.get('0:gaol_sentinels')!.figureIds;
+    const second = s.units.get('0:gaol_sentinels#2')!.figureIds;
+    expect(first.filter((id) => second.includes(id))).toEqual([]);
+  });
+});

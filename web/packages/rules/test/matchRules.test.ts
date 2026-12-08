@@ -1,7 +1,9 @@
 // Ported from tests/Tactics.Rules.Tests/MatchRulesTests.cs
-// Deferred (they need GameSetup / GameState / apply, ported in Task 7): NoRulesGiven_UsesDefault,
-// RoundLimit_EndsGameAfterSetRounds, BadRules_Throw.
+// Deferred (needs apply, ported in Task 7): RoundLimit_EndsGameAfterSetRounds.
 import { describe, expect, it } from 'vitest';
+import { ArgumentException } from '../src/errors';
+import { createGame } from '../src/gameSetup';
+import { armies, cards, flat, slots, twoPlayer } from './helpers/testGames';
 import { DEFAULT_MATCH_RULES, type MatchRules, validateMatchRules } from '../src/matchRules';
 
 describe('MatchRulesTests', () => {
@@ -31,5 +33,15 @@ describe('MatchRulesTests', () => {
     expect(validateMatchRules({ rounds: 12, armyPoints: 325, draftStyle: 'Copies' })).toBe('Armies get 150 to 600 points, in steps of 50.');
     expect(validateMatchRules({ rounds: 12, armyPoints: 300, draftStyle: 'Nope' } as unknown as MatchRules)).toBe('Unknown draft style.');
     expect(validateMatchRules(DEFAULT_MATCH_RULES)).toBeNull();
+  });
+
+  it('NoRulesGiven_UsesDefault', () => {
+    expect(twoPlayer().rules).toEqual(DEFAULT_MATCH_RULES);
+  });
+
+  it('BadRules_Throw', () => {
+    expect(() =>
+      createGame(flat(14, 10), cards(), armies(), slots('ironbound', 'unfettered'), 1n, { rounds: 3, armyPoints: 300, draftStyle: 'Copies' }),
+    ).toThrow(ArgumentException);
   });
 });

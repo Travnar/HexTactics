@@ -15,3 +15,12 @@ export function roundHalfEven(x: number): number {
 export function truncDiv(a: number, b: number): number {
   return Math.trunc(a / b) + 0;
 }
+
+/**
+ * The values of a figure map in ascending numeric id order. C# `ImmutableDictionary<int, T>` enumerates int keys in that
+ * order, and code such as `FigureAt` and `LivingFigures` depends on it, so every iteration over figures goes through here
+ * (a JS `Map` enumerates in insertion order instead).
+ */
+export function sortedById<T>(m: ReadonlyMap<number, T>): T[] {
+  return [...m.entries()].sort((a, b) => a[0] - b[0]).map((e) => e[1]);
+}
