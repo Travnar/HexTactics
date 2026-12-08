@@ -53,9 +53,13 @@ function App() {
 }
 
 const root = document.getElementById('app')!;
-if (new URLSearchParams(window.location.search).get('dev') === 'board') {
+const devPage = new URLSearchParams(window.location.search).get('dev');
+if (devPage === 'board') {
   // Dev page: the table and terrain (src/dev/boardPreview.tsx), loaded on its own so the main page stays light.
   void import('./dev/boardPreview').then(({ BoardPreview }) => render(<BoardPreview />, root));
+} else if (devPage === 'dice') {
+  // Dev page: the dice tray (src/dev/dicePreview.tsx), loaded on its own like the board preview.
+  void import('./dev/dicePreview').then(({ DicePreview }) => render(<DicePreview />, root));
 } else {
   render(<App />, root);
 }

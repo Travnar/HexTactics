@@ -404,6 +404,41 @@ export const MODEL_BONE = rgba(0.82, 0.76, 0.62);
 export const LOS_CLEAR = rgba(0.45, 0.95, 0.45, 0.9);
 export const LOS_BLOCKED = rgba(1, 0.3, 0.25, 0.9);
 
+// ---------- dice (Die3D.cs, DiceStage.cs, DiceTray.cs, InitiativePanel.cs) ----------
+
+/** Godot `new Color("rrggbb")`. */
+export function hexColor(hex: string): Rgba {
+  const n = parseInt(hex.replace('#', ''), 16);
+  return rgba(((n >> 16) & 0xff) / 255, ((n >> 8) & 0xff) / 255, (n & 0xff) / 255);
+}
+
+/** The combat die's bone, and its darker worn edge. */
+export const DIE_BONE = hexColor('e6dcc4');
+export const DIE_BONE_EDGE = hexColor('b5a688');
+/** The ink of the combat die's marks: the sword, the heater shield and the five-point crest. */
+export const BLADE_INK = hexColor('b23a26');
+export const SHIELD_INK = hexColor('34598a');
+export const CREST_INK = hexColor('a87416');
+/** A d20's numbers, the rolled number once it lands, and their outline. */
+export const D20_NUMBER = hexColor('f1e8d2');
+export const D20_NUMBER_LIT = hexColor('ffd27a');
+export const D20_OUTLINE = rgba(0.08, 0.06, 0.05);
+/** A die whose face doesn't count for its roll is multiplied by this grey. */
+export const DIE_DIM = rgba(0.42, 0.42, 0.42);
+/** The omen d20 is the omen color darkened by this; an initiative d20 is its player's color darkened by this. */
+export const OMEN_DIE_DARKEN = 0.35;
+export const INITIATIVE_DIE_DARKEN = 0.25;
+/** The dice tray: its felt, its wooden rim, and its light. */
+export const DICE_FELT = hexColor('2b1d18');
+export const DICE_TRAY_RIM = rgba(0.27, 0.16, 0.09);
+export const DICE_AMBIENT = hexColor('8a8090');
+export const DICE_SUN = hexColor('fff1dc');
+/** The tray's text: wounds dealt, and the panel behind it. */
+export const DICE_WOUNDS_TEXT = hexColor('ff7060');
+export const DICE_PANEL = rgba(0.09, 0.065, 0.055, 0.9);
+export const DICE_PANEL_TEXT = hexColor('eadfc8');
+export const DICE_CAPTION_TEXT = hexColor('999999');
+
 /** Every value above in one object, for the code that takes "the catalog". */
 export const visualCatalog = {
   terrainTop, terrainSide, LAVA_EMISSION, LAVA_GLOW_MIN, LAVA_GLOW_MAX, ICE_ROUGHNESS, shrineName, shrineColor,
@@ -420,6 +455,9 @@ export const visualCatalog = {
   featurePiece, recolor, isStone,
   KAYKIT_DIR, modelFor, KAYKIT_RIGS, KAYKIT_CLIPS, GRIM_TINT, GRIM_ROUGHNESS, CAPE_DARKEN, BASE_RIM_DARKEN, ACTIVE_RING_LIGHTEN,
   MODEL_BONE, LOS_CLEAR, LOS_BLOCKED,
+  hexColor, DIE_BONE, DIE_BONE_EDGE, BLADE_INK, SHIELD_INK, CREST_INK, D20_NUMBER, D20_NUMBER_LIT, D20_OUTLINE, DIE_DIM,
+  OMEN_DIE_DARKEN, INITIATIVE_DIE_DARKEN, DICE_FELT, DICE_TRAY_RIM, DICE_AMBIENT, DICE_SUN, DICE_WOUNDS_TEXT, DICE_PANEL,
+  DICE_PANEL_TEXT, DICE_CAPTION_TEXT,
 } as const;
 
 export type VisualCatalog = typeof visualCatalog;
