@@ -235,4 +235,15 @@ describe('LocalRoom', () => {
       room.close();
     });
   });
+  it('reports a computer seat failure as an error, not a refusal', async () => {
+    class FailingRunner extends InlineAiRunner {
+      override decide(): Promise<Command> { return Promise.reject(new Error('the agent broke')); }
+    }
+    const room = new LocalRoom(setup({ seed: 1n }), new FailingRunner(), FAST);
+    const c = client(room);
+    const m = await waitFor(room, (x) => x.kind === 'error' || x.kind === 'refused');
+    expect(m).toEqual({ kind: 'error', gameId: room.gameId, message: 'the agent broke' });
+    expect(c.messages.some((x) => x.kind === 'refused')).toBe(false);
+    room.close();
+  });
 });

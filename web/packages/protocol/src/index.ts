@@ -12,6 +12,11 @@ export type ServerMessage =
   | { kind: 'match'; gameId: number; seat: PlayerId; view: GameState; events: readonly GameEvent[] }
   /** The rules refused the client's command; `error` is the rules' reason. Nothing changed. */
   | { kind: 'refused'; gameId: number; error: string }
+  /**
+   * The room or a computer seat failed (not the client's own command): for example the computer opponent hit an error.
+   * The game can't go on until a restart.
+   */
+  | { kind: 'error'; gameId: number; message: string }
   /** The turn draft (one per match) so far; `seat` is the client's seat. */
   | { kind: 'draft'; gameId: number; seat: number; session: DraftSession | null }
   /** A computer seat is deciding, or (null) no longer is. */

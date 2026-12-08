@@ -73,7 +73,7 @@ export class LocalRoom implements RoomConnection {
   private held: (() => void) | null = null;
   private paused = false;
   private closed = false;
-  /** A computer seat failed (an error or an illegal command): the room stops asking until a restart. */
+  /** The room or a computer seat failed (an error or an illegal command): the room stops asking until a restart. */
   private failed = false;
 
   constructor(setup: LocalMatchSetup, ai: AiRunner, pacing: Partial<LocalRoomPacing> = {}) {
@@ -199,7 +199,7 @@ export class LocalRoom implements RoomConnection {
     if (rules.draftStyle === 'OnePerMatch') {
       const seats = this.slots.map((s) => ({ seat: s.id, zoneSize: board.startZones[s.startZone]!.length }));
       const why = whyCannotStartDraft(cards, rules, seats);
-      if (why !== null) { this.emit({ kind: 'refused', gameId: this.id, error: why }); return; }
+      if (why !== null) { this.fail(why); return; }
       this.draft = startDraft(cards, rules, seats, this.seed);
       this.afterDraftChange();
       return;
@@ -215,13 +215,13 @@ export class LocalRoom implements RoomConnection {
       if (token !== this.token || this.closed) return;
       const empty = ids.findIndex((x) => x.length === 0);
       if (empty >= 0) {
-        this.emit({ kind: 'refused', gameId: this.id, error: `Seat ${empty + 1} has no army.` });
+        this.fail(`Seat ${empty + 1} has no army.`);
         return;
       }
       this.startMatch(this.armiesFrom(ids));
     }, (e: unknown) => {
       if (token !== this.token || this.closed) return;
-      this.emit({ kind: 'refused', gameId: this.id, error: errorText(e) });
+      this.fail(errorText(e));
     });
   }
 
@@ -239,7 +239,7 @@ export class LocalRoom implements RoomConnection {
     try {
       state = createGame(board, cards, armies, this.slots, this.seed, rules);
     } catch (e) {
-      this.emit({ kind: 'refused', gameId: this.id, error: errorText(e) });
+      this.fail(errorText(e));
       return;
     }
     this.armies = armies;
@@ -279,17 +279,19 @@ export class LocalRoom implements RoomConnection {
   private humanDraftPick(cardId: string | null): void {
     if (this.draft === null) return this.refuse('No draft is running.');
     if (this.humanSeat === null) return this.refuse('Every seat is played by the computer.');
-    this.draftAct(this.humanSeat, cardId);
+    const error = this.draftAct(this.humanSeat, cardId);
+    if (error !== null) this.refuse(error);
   }
 
-  /** A pick, or (null) a pass, for `seat`. */
-  private draftAct(seat: number, cardId: string | null): void {
+  /** A pick, or (null) a pass, for `seat`. Returns the rules' error, or null when it was taken. */
+  private draftAct(seat: number, cardId: string | null): string | null {
     const r = draftApply(this.draft!, cardId === null
       ? { type: 'DraftPass', seat }
       : { type: 'DraftPick', seat, cardId });
-    if (r.error !== null) return this.refuse(r.error);
+    if (r.error !== null) return r.error;
     this.draft = r.session;
     this.afterDraftChange();
+    return null;
   }
 
   /** Shows the draft; when everyone has passed, starts the match with the drafted armies. */
@@ -324,7 +326,8 @@ export class LocalRoom implements RoomConnection {
         this.ai.draftPick(this.id, session, seat, pickSeed).then(
           (cardId) => this.answer(token, () => {
             if (this.draft !== session) return;
-            this.draftAct(seat, cardId);
+            const error = this.draftAct(seat, cardId);
+            if (error !== null) this.fail(`Computer seat ${seat} made an illegal pick: ${error}`);
           }),
           (e: unknown) => this.answer(token, () => this.fail(errorText(e))),
         );
@@ -360,10 +363,13 @@ export class LocalRoom implements RoomConnection {
     );
   }
 
-  /** A computer seat can't go on: say why and stop asking (asking again would fail the same way). */
-  private fail(error: string): void {
+  /**
+   * The room or a computer seat can't go on: say why with an `error` message (`refused` is only for the client's own
+   * commands) and stop asking (asking again would fail the same way).
+   */
+  private fail(message: string): void {
     this.failed = true;
-    this.refuse(error);
+    this.emit({ kind: 'error', gameId: this.id, message });
   }
 
   /** Runs a computer seat's answer unless its game is gone; holds it while paused. */

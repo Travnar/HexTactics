@@ -22,7 +22,7 @@ for (const folder of FOLDERS) {
   cpSync(join(source, folder), join(target, folder), {
     recursive: true,
     filter: (from) => {
-      const rel = relative(source, from).split(/[\/]/);
+      const rel = relative(source, from).split(/[\\/]/);
       if (rel.includes('generated') || from.endsWith('.import')) return false;
       const stat = statSync(from);
       if (stat.isFile()) { files++; bytes += stat.size; }

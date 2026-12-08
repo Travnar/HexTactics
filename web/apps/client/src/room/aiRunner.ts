@@ -56,6 +56,8 @@ export class WorkerAiRunner implements AiRunner {
   private readonly pending = new Map<number, Pending>();
   private nextId = 1;
   private disposed = false;
+  /** Set when the worker failed to load or a reply couldn't be read: every later request fails at once. */
+  private failure: Error | null = null;
 
   constructor() {
     this.worker = new Worker(new URL('./aiWorker.ts', import.meta.url), { type: 'module' });
@@ -67,15 +69,20 @@ export class WorkerAiRunner implements AiRunner {
       if (r.ok) p.resolve(r.value);
       else p.reject(new Error(r.error));
     };
-    this.worker.onerror = (e: ErrorEvent) => {
-      const error = new Error(`AI worker failed: ${e.message}`);
-      for (const p of this.pending.values()) p.reject(error);
-      this.pending.clear();
-    };
+    this.worker.onerror = (e: ErrorEvent) => this.failAll(new Error(`AI worker failed: ${e.message}`));
+    this.worker.onmessageerror = () => this.failAll(new Error('AI worker failed: a reply could not be read.'));
+  }
+
+  /** The worker is unusable: reject what is waiting and everything asked later. */
+  private failAll(error: Error): void {
+    this.failure ??= error;
+    for (const p of this.pending.values()) p.reject(error);
+    this.pending.clear();
   }
 
   private request<T>(r: AiRequestBody): Promise<T> {
     if (this.disposed) return Promise.reject(new Error('The AI runner was disposed.'));
+    if (this.failure !== null) return Promise.reject(this.failure);
     const id = this.nextId++;
     return new Promise<T>((resolve, reject) => {
       this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject });
