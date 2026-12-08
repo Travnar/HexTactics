@@ -163,8 +163,8 @@ describe('RulesFlowTests', () => {
     reject(s, assignOrders(P(2), three(U(2, HALVETH))));
   });
 
-  it('[web] initiative: tied players re-roll group by group, in order of first appearance, not in player order', () => {
-    // Over many seeds with 4 players, the result must be a permutation, sorted by roll sequence, and deterministic.
+  it('[web] four-player initiative gives a valid turn order', () => {
+    // Over many seeds: the turn order is a permutation of the seats, and every first roll is a d20 value.
     for (let seed = 1n; seed < 300n; seed++) {
       let s = createGame(flat(12, 10, 4), cards(), armies(), slots('ironbound', 'unfettered', 'ironbound', 'unfettered'), seed);
       let ev: GameEvent[];
