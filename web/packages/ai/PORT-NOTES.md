@@ -76,3 +76,16 @@ Result: all 48 matches and 6 drafts are identical, with no exceptions and no `it
 (about 1.5 s per match, almost all of it the agent's search), and it is excluded from `scripts/count-ported-tests.mjs`.
 The replay header decoding, the canonical comparison and the draft command decoder are shared with the rules replay
 test in `packages/rules/test/helpers/replayFormat.ts`.
+
+## Balance script
+
+`web/scripts/balance.ts` ports `tools/Balance/Program.cs` (`npm run balance -- --games N --seed S`, defaults 400 and 1).
+It is a sequential loop instead of `Parallel.For` (the C# writes results by index, so the report is the same), and uses
+the same seeds. It runs through `tsx` (a root devDependency) because Node's native type stripping can't resolve the
+extensionless relative imports inside the workspace sources.
+
+Comparison, `--games 20 --seed 1` (220 games in all; about 108 s in TS, 54 s in C#): the C# tool's report and the TS
+report are identical line for line (36 lines, e.g. ironbound 30 wins / 15.8%, unfettered 167 wins / 84.3%, draw rate
+1.8%). The only byte difference is the line ending: the C# tool on Windows writes CRLF (`Console.WriteLine`), the script
+writes LF; `diff --strip-trailing-cr` is empty. `toFixed(1)` matched .NET's `ToString("0.0")` on every value here.
+`--games 0` prints `--games must be at least 1.` to stderr and exits 1, as the C# does.

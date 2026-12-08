@@ -68,4 +68,5 @@ npm install
 npm test          # vitest, then the ported-test count check
 npm run typecheck
 npm run count-tests
+npm run balance -- --games 20 --seed 1   # AI-vs-AI win rates (slow)
 ```

@@ -11,10 +11,12 @@
   "scripts": {
     "test": "vitest run && node scripts/count-ported-tests.mjs",
     "count-tests": "node scripts/count-ported-tests.mjs",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "balance": "tsx scripts/balance.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }
