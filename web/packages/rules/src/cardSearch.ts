@@ -48,7 +48,17 @@ export function matches(card: UnitCard, text: string): boolean {
 
 /** Filters and sorts the cards (in the map's order, which is the stable-sort input order, as in C#). */
 export function findCards(cards: ReadonlyMap<string, UnitCard>, query: Partial<CardQuery>): UnitCard[] {
-  const q = { ...DEFAULT_CARD_QUERY, ...query };
+  // An explicit `undefined` falls back to the default (a plain spread would let it override one).
+  const q: CardQuery = {
+    text: query.text ?? DEFAULT_CARD_QUERY.text,
+    factions: query.factions ?? DEFAULT_CARD_QUERY.factions,
+    kinds: query.kinds ?? DEFAULT_CARD_QUERY.kinds,
+    ranged: query.ranged ?? DEFAULT_CARD_QUERY.ranged,
+    special: query.special ?? DEFAULT_CARD_QUERY.special,
+    flying: query.flying ?? DEFAULT_CARD_QUERY.flying,
+    maxCost: query.maxCost === undefined ? DEFAULT_CARD_QUERY.maxCost : query.maxCost,
+    sort: query.sort ?? DEFAULT_CARD_QUERY.sort,
+  };
   const found = [...cards.values()].filter(
     (c) =>
       matches(c, q.text)

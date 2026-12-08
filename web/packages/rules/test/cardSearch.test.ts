@@ -100,4 +100,10 @@ describe('CardSearchTests', () => {
     for (const sort of ['Cost', 'Name', 'Faction', 'Life'] as const)
       expect(findCards(reversed, { sort }).map((c) => c.id)).toEqual(ids({ sort }));
   });
+
+  it('[web] an explicit undefined field falls back to its default', () => {
+    const all = ids({});
+    expect(ids({ maxCost: undefined, text: undefined, sort: undefined, factions: undefined, ranged: undefined })).toEqual(all);
+    expect(all.length).toBe(cards.size);
+  });
 });
