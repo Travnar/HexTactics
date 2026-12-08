@@ -85,6 +85,23 @@ type Timer = { at: number; readonly fire: () => void };
 const plural = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? '' : 's'}`;
 const css = (c: Rgba): string => `rgba(${Math.round(c.r * 255)}, ${Math.round(c.g * 255)}, ${Math.round(c.b * 255)}, ${c.a})`;
 
+/** Where the tray's frames come from: requestAnimationFrame in a page; tests pass their own. */
+export type FrameSource = {
+  now(): number;
+  request(step: (now: number) => void): number;
+  cancel(id: number): void;
+};
+export const animationFrames: FrameSource = {
+  now: () => performance.now(),
+  request: (step) => requestAnimationFrame(step),
+  cancel: (id) => cancelAnimationFrame(id),
+};
+export type DiceTrayOptions = {
+  readonly catalog?: VisualCatalog;
+  /** The frame loop; by default requestAnimationFrame when the tray has a host, none (call tick() by hand) without one. */
+  readonly frames?: FrameSource | null;
+};
+
 /** The panel height that fits a tray `width` CSS pixels wide: the stage plus about six lines of text and a button. */
 export function preferredTrayHeight(width: number): number {
   return Math.round((width - 24) / TRAY_ASPECT + 170);
@@ -120,10 +137,17 @@ export class DiceTray {
   private renderer: THREE.WebGLRenderer | null = null;
   private canvas: HTMLCanvasElement | null = null;
   private dom: Record<'title' | 'attack' | 'defense' | 'rows' | 'roll' | 'order' | 'begin' | 'result', HTMLElement> | null = null;
+  private sun: THREE.DirectionalLight | null = null;
+  private readonly catalog: VisualCatalog;
+  private readonly frames: FrameSource | null;
   private frame = 0;
+  private looping = false;
   private lastFrame = 0;
+  private disposed = false;
 
-  constructor(host: HTMLElement | null, private readonly catalog: VisualCatalog = visualCatalog) {
+  constructor(host: HTMLElement | null, options: DiceTrayOptions = {}) {
+    this.catalog = options.catalog ?? visualCatalog;
+    this.frames = options.frames !== undefined ? options.frames : host ? animationFrames : null;
     this.camera = new THREE.OrthographicCamera(-STAGE_WIDTH / 2, STAGE_WIDTH / 2, VIEW_HEIGHT / 2, -VIEW_HEIGHT / 2, 0.1, 60);
     const e = (ELEVATION * Math.PI) / 180;
     this.camera.position.set(0, 20 * Math.sin(e), 20 * Math.cos(e));
@@ -317,10 +341,25 @@ export class DiceTray {
     for (const t of due) t.fire();
   }
 
+  /** Drops the roll, stops the frame loop, frees the stage's GPU resources and the WebGL context, and removes the panel. */
   dispose(): void {
+    this.disposed = true;
     this.abort();
-    cancelAnimationFrame(this.frame);
-    this.renderer?.dispose();
+    if (this.looping) this.frames?.cancel(this.frame);
+    this.looping = false;
+    this.frame = 0;
+    this.listeners.clear();
+    this.scene.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      o.geometry.dispose();
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) (m as THREE.Material).dispose();
+    });
+    this.sun?.shadow.map?.dispose();
+    if (this.renderer) {
+      this.renderer.dispose();
+      this.renderer.forceContextLoss();
+      this.renderer = null;
+    }
     this.element?.remove();
   }
 
@@ -333,7 +372,6 @@ export class DiceTray {
     this.releasePending();
     this.stateValue = { ...EMPTY, visible: true, ...patch };
     this.emit();
-    this.startLoop();
     return this.generation;
   }
 
@@ -344,6 +382,7 @@ export class DiceTray {
 
   private emit(): void {
     this.renderPanel();
+    this.wake(); // a redraw at least
     for (const l of this.listeners) l(this.stateValue);
   }
 
@@ -364,7 +403,10 @@ export class DiceTray {
   }
 
   private hold(seconds: number): Promise<void> {
-    return this.pend((resolve) => this.timers.push({ at: this.clock + seconds, fire: resolve }));
+    return this.pend((resolve) => {
+      this.timers.push({ at: this.clock + seconds, fire: resolve });
+      this.wake();
+    });
   }
 
   private waitFor(button: 'roll' | 'begin'): Promise<void> {
@@ -428,6 +470,7 @@ export class DiceTray {
       die.position.set(start.position.x, start.position.y, start.position.z);
       die.quaternion.set(start.rotation.x, start.rotation.y, start.rotation.z, start.rotation.w);
       this.flights.push({ die, face: index, path, delay, elapsed: 0, bounced: false, landed });
+      this.wake();
     });
   }
 
@@ -462,6 +505,7 @@ export class DiceTray {
     cam.near = 1; cam.far = 25;
     sun.shadow.bias = -0.0005;
     this.scene.add(sun);
+    this.sun = sun;
     const felt = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: threeColor(c.DICE_FELT), roughness: 1 }));
     felt.rotation.x = -Math.PI / 2;
     felt.receiveShadow = true;
@@ -493,6 +537,7 @@ export class DiceTray {
     this.held.push({ die, at, phase: (i * 2.399) % (Math.PI * 2) });
     this.shake(this.held[this.held.length - 1]!);
     this.updateCursor();
+    this.wake();
   }
 
   /** Shaking in a closed hand: a quick jiggle and a slow turn (DiceStage.cs). */
@@ -580,6 +625,7 @@ export class DiceTray {
     const w = Math.max(60, width - 24);
     this.renderer.setSize(w, Math.round(w / TRAY_ASPECT), false);
     this.canvas.style.height = `${Math.round(w / TRAY_ASPECT)}px`;
+    this.wake();
   }
 
   private updateCursor(): void {
@@ -630,17 +676,28 @@ export class DiceTray {
     if (s.waiting === 'begin') (d.begin as HTMLButtonElement).focus({ preventScroll: true });
   }
 
-  /** Runs tick() and draws while the tray shows or a die still moves; stops when hidden. */
-  private startLoop(): void {
-    if (!this.renderer || this.frame) return;
-    this.lastFrame = performance.now();
+  /** Whether anything still needs frames: a die in the air, dice shaking in the hand, or a hold counting down. */
+  private busy(): boolean {
+    return this.flights.length > 0 || this.held.length > 0 || this.timers.length > 0;
+  }
+
+  /**
+   * Runs tick() and draws (when the tray shows and WebGL works) while anything is busy, then draws once more and sleeps
+   * until something wakes it. Without a renderer it still ticks, so every roll's promise resolves.
+   */
+  private wake(): void {
+    const frames = this.frames;
+    if (!frames || this.looping || this.disposed) return;
+    this.looping = true;
+    this.lastFrame = frames.now();
     const step = (now: number): void => {
-      const dt = Math.min(0.1, (now - this.lastFrame) / 1000);
+      const dt = Math.min(0.1, Math.max(0, now - this.lastFrame) / 1000);
       this.lastFrame = now;
       this.tick(dt);
-      if (this.stateValue.visible) this.renderer!.render(this.scene, this.camera);
-      this.frame = this.stateValue.visible || this.flights.length > 0 ? requestAnimationFrame(step) : 0;
+      if (this.renderer && this.stateValue.visible) this.renderer.render(this.scene, this.camera);
+      this.looping = this.busy() && !this.disposed;
+      this.frame = this.looping ? frames.request(step) : 0;
     };
-    this.frame = requestAnimationFrame(step);
+    this.frame = frames.request(step);
   }
 }

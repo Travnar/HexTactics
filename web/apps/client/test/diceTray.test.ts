@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { DieFace } from '@shackle/rules';
 import { D6_NORMALS, D6_UPS, d20Shape, faceIndex } from '../src/dice/dieMath';
-import { DiceTray, rulesCounts } from '../src/dice/diceTray';
+import { DiceTray, type FrameSource, rulesCounts } from '../src/dice/diceTray';
 import { combatDieGeometry } from '../src/dice/dieView';
 import { playerColor } from '../src/table/visualCatalog';
 
@@ -20,6 +20,33 @@ function track(p: Promise<void>): { done: boolean } {
   const s = { done: false };
   void p.then(() => { s.done = true; });
   return s;
+}
+
+/** A frame source like requestAnimationFrame, firing each requested frame 1/60 s later on the next macrotask. */
+function fakeFrames(): FrameSource & { readonly waiting: number } {
+  let now = 0;
+  let next = 0;
+  const queued = new Set<number>();
+  return {
+    get waiting() { return queued.size; },
+    now: () => now,
+    request(step) {
+      const id = ++next;
+      queued.add(id);
+      setImmediate(() => {
+        if (!queued.delete(id)) return;
+        now += 1000 / 60;
+        step(now);
+      });
+      return id;
+    },
+    cancel(id) { queued.delete(id); },
+  };
+}
+
+/** Lets the fake frames run until `done()` or about `seconds` of frames. */
+async function settle(done: () => boolean, seconds = 10): Promise<void> {
+  for (let i = 0; i < seconds * 60 && !done(); i++) await flush();
 }
 
 const v = (p: { x: number; y: number; z: number }): THREE.Vector3 => new THREE.Vector3(p.x, p.y, p.z);
@@ -169,6 +196,49 @@ describe('DiceTray', () => {
     expect(fast).toBeLessThan(slow * 0.6);
   });
 
+  it('a tray without WebGL still ticks itself and finishes every kind of roll', async () => {
+    // No renderer, as when WebGL fails: the frame loop must run anyway, or every promise would hang.
+    const frames = fakeFrames();
+    const tray = new DiceTray(null, { frames });
+    const combat = track(tray.rollCombat(['Blade', 'Crest'], ['Shield'], rulesCounts, false, { wounds: 1 }));
+    await settle(() => combat.done);
+    expect(combat.done).toBe(true);
+    const defended = track(tray.rollCombat(['Blade'], ['Shield'], rulesCounts, true));
+    await settle(() => tray.state.waiting === 'roll');
+    expect(tray.pressRoll()).toBe(true);
+    await settle(() => defended.done);
+    expect(defended.done).toBe(true);
+    const omen = track(tray.rollOmen(3, 10, { success: false }));
+    await settle(() => omen.done);
+    expect(omen.done).toBe(true);
+    const init = track(tray.rollInitiative([{ player: 0, value: 7, color: playerColor(0) }, { player: 1, value: 2, color: playerColor(1) }]));
+    await settle(() => tray.state.waiting === 'roll');
+    tray.pressRoll();
+    await settle(() => tray.state.waiting === 'begin');
+    tray.pressBegin();
+    await flush();
+    expect(init.done).toBe(true);
+    expect(tray.tally).toEqual({ combat: { thrown: 5, wrong: 0 }, d20: { thrown: 3, wrong: 0 } });
+  });
+
+  it('sleeps once nothing moves, shakes or waits, and wakes for the hand', async () => {
+    const frames = fakeFrames();
+    const tray = new DiceTray(null, { frames });
+    const roll = track(tray.rollCombat(['Blade'], ['Shield'], rulesCounts, true, { wounds: 0 }));
+    await settle(() => tray.state.waiting === 'roll');
+    await flush();
+    expect(frames.waiting).toBe(1); // the defense dice shake in the hand
+    tray.pressRoll();
+    await settle(() => roll.done);
+    await flush();
+    await flush();
+    expect(tray.state.visible).toBe(true);
+    expect(frames.waiting).toBe(0);
+    tray.dispose();
+    await flush();
+    expect(frames.waiting).toBe(0);
+  });
+
   it("the combat die's marks read the way D6_UPS says, unmirrored", () => {
     const g = combatDieGeometry();
     const pos = g.getAttribute('position');
@@ -178,12 +248,17 @@ describe('DiceTray', () => {
     g.groups.forEach((group, face) => {
       const up = new THREE.Vector3();
       const right = new THREE.Vector3();
+      const outward = new THREE.Vector3();
+      const normal = g.getAttribute('normal');
       for (let k = group.start; k < group.start + group.count; k++) {
         const i = index ? index.getX(k) : k;
         const p = new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i));
         up.addScaledVector(p, uv.getY(i) - 0.5);
         right.addScaledVector(p, uv.getX(i) - 0.5);
+        outward.add(new THREE.Vector3(normal.getX(i), normal.getY(i), normal.getZ(i)));
       }
+      // Group i must be the face D6_NORMALS[i] says, or the marks would sit on the wrong sides.
+      expect(outward.normalize().dot(v(D6_NORMALS[face]!)), `face ${face} normal`).toBeGreaterThan(0.99);
       const n = v(D6_NORMALS[face]!);
       const u = v(D6_UPS[face]!);
       expect(up.normalize().dot(u), `face ${face} up`).toBeGreaterThan(0.99);
