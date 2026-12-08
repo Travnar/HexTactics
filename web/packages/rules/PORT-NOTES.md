@@ -24,10 +24,16 @@ Map from the C# rules (`src/Tactics.Rules`) to this package. Rows are filled in 
 | `GameSetup.cs` | `src/gameSetup.ts` (`Create` is `createGame`, `UnitId` is `unitId`, `CopyOf` is `copyOf`, `BoardCenter` is `boardCenter`) |
 | `PlayerView.cs` | `src/playerView.ts` (`For` is `viewFor`, `FaceDown` is `faceDown`, `Hidden` is `HIDDEN`) |
 | `Facings.cs` | `src/facings.ts` (`SeesHex`/`Sees`/`IsBehind` are `seesHex`/`sees`/`isBehind`) |
-| `Coffers.cs` | `src/coffers.ts` (`Deal` is `dealCoffers`, `ShrineOf` is `shrineOf`; the opening rules come with Task 7) |
-| `GameRules.cs` | `src/gameRules.ts` (`Apply` is `apply`; orders, Feint, initiative, turn flow, `EndActivation`, round end, victory; `ApplyWounds`, `CheckActive` and `CheckOwnFigure` are `applyWounds`, `checkActive`, `checkOwnFigure`. `MoveFigure`, `TurnFigure`, `AttackFigure` (Task 8) and `UseSpecialAttack` (Task 10) answer `'not ported yet'`; `DoMove`, `DoTurn`, `DoAttack`, `BurnIfOnLava`, `StrikeMover` are not ported yet) |
+| `Coffers.cs` | `src/coffers.ts` (`Deal` is `dealCoffers`, `ShrineOf` is `shrineOf`; `OpenIfOnCoffer` is a Task 9 stub that does nothing) |
+| `GameRules.cs` | `src/gameRules.ts` (`Apply` is `apply`; orders, Feint, initiative, turn flow, `DoMove`, `DoTurn`, `DoAttack`, `StrikeMover`, `EndActivation`, round end, victory; `ApplyWounds`, `CheckActive`, `CheckOwnFigure` and `BurnIfOnLava` are `applyWounds`, `checkActive`, `checkOwnFigure` and `burnIfOnLava`. `UseSpecialAttack` (Task 10) answers `'not ported yet'`) |
 | `LegalCommands.cs` | `src/legalCommands.ts` (`ForTurn` is `legalCommandsForTurn`) |
-| `Abilities.cs`, `Movement.cs`, `Combat.cs`, `SpecialAttacks.cs` | STUBS (`abilities.ts`, `movement.ts`, `combat.ts`, `specialAttacks.ts`) holding only the functions the turn flow and `legalCommandsForTurn` call (`mends`, `hasLeap`, `mayAttack`, `reachable`, `landingFacings`, `canAttack`, `specialAttacksOf`, `mayUseSpecial`, `specialTargets`); each returns no options and is marked `TODO(Task n)` |
+| `Movement.cs` | `src/movement.ts` (`Movement` and `MovePreview`: `movePoints`, `stepCost`, `fallDice`, `isLava`, `burns`, `canStep`, `reachable`, `tailFor`, `landingFacings`, `defaultFacing`, `tailAfter`, `landedTail`, `walkedTail`, `level`, `preview`) and `src/disengage.ts` (the `Disengage` class: `Strikers` is `disengageStrikers`, plus `strikersForStep`, `takeOffStrikers`; `Movement.Footprint` is `footprintAt`). `reachable` returns a `Map` keyed by `hexKey` |
+| `LineOfSight.cs` | `src/lineOfSight.ts` (`Has(s, from, to)` is `hasLineOfSight`, `Between` is `sightBetween`) |
+| `Combat.cs` | `src/combat.ts` (all of it) |
+| `Abilities.cs` | `src/abilities.ts`, PARTIAL: the pure card checks are ported (`ignoresHeightDefense`, `ignoresDisengage`, `hasLeap`, `attacksPerActivation`, `hasAttackLeft`, `mayAttack`, `walksOnEmbers`, `flies`); `attackBonuses`, `defenseBonuses`, `mends`, `bellFor`, `provokes` and `afterWoundingAttack` are stubs marked `TODO(Task 9)` that give nothing |
+| `Shrines.cs` | STUB `src/shrines.ts` (`Bonus` is `shrineBonus`, returns 0; `ClaimIfOnShrine` is `claimIfOnShrine`, does nothing), `TODO(Task 9)` |
+| `Carrying.cs` | STUB `src/carrying.ts` (`Problem` is `carryProblem`, refuses any non-empty carried list with `'not ported yet'`; `SetDown` is `setDown`, does nothing), `TODO(Task 10)` |
+| `SpecialAttacks.cs` | STUB `src/specialAttacks.ts` (`specialAttacksOf`, `mayUseSpecial`, `specialTargets` give no options; `Ward` is `ward`, never turns wounds aside), `TODO(Task 10)` |
 
 ## Iteration order of state dictionaries
 
@@ -63,6 +69,31 @@ Every `foreach`/LINQ over `Orders`, `Feints`, `RevealedCount`, `Units` and `Coff
 - Nothing in Task 7 enumerates `Units` or `Coffers`. (`Coffers.OpenAt`, Task 8, only looks up and removes by key.)
 - `legalCommandsForTurn`: figures sorted by id; destinations sorted by (q, r) as C# does.
 
+## Movement search order (Task 8)
+
+`Movement.Reachable` and `ReachableLarge` do **not** use a priority queue or a `SortedSet`. They keep one plain
+`List<Node>` per move-point cost (`byCost[c]`) and process cost layers in ascending order; within a layer they walk
+`byCost[c].OrderBy(Q).ThenBy(R).ThenBy(LeapUsed)` (large: head Q, head R, tail Q, tail R), a stable sort over a key
+that is unique per label, and expand each label's neighbours in `Hex.Directions` order. `Relax` keeps the first
+predecessor found unless a later one has strictly fewer strikes (`old <= total` keeps the old). The TS port mirrors
+this exactly: a `Node[]` per cost, `Array.prototype.sort` (stable) on the same keys (`false` before `true`), the same
+direction loop, and the same `<=` test. Labels are value-equal C# record structs; TS keys them by a string
+(`"q,r,leap,cost"`, large `"hq,hr,tq,tr,cost"`).
+
+The C# `strikes` and `best` maps are `Dictionary<,>` (not immutable) with no removals, so they enumerate in insertion
+order; the TS `Map`s do too. Picking the best label per hex uses a strict `Better` test (and for a large figure a strict
+tuple compare), so the first-inserted label wins only on exact ties, as in C#. The returned dictionary is in the order
+`best` was first filled; the TS map keeps that order, so code that takes "the first key" (as
+`RulesFlowTests.UnitWithTwoMarkers_ActivatesTwice_StateResets` does) picks the same hex.
+
+`Disengage.Strikers` enumerates `s.Figures.Values` (int keys, ascending) and orders by id; the TS uses `sortedById`.
+Nothing in Movement, LineOfSight, Combat or the move/turn/attack handlers enumerates a dictionary keyed by `PlayerId` or
+`Hex`; the board's tiles are only looked up.
+
+**C# bug kept:** a `MoveFigure` for a large figure with an out-of-range `Facing` (say 6) throws in C#
+(`Hex.Directions[6]` in `ReachableLarge`, before the facing is validated) instead of being refused. The TS port throws
+too (a `TypeError`), rather than returning an error. A one-hex figure's bad facing is refused normally in both.
+
 ## Setup and state notes
 
 - `createGame` takes `seed: bigint`; `rules` defaults to `DEFAULT_MATCH_RULES`. `PlayerId` is a plain number, so
@@ -70,7 +101,8 @@ Every `foreach`/LINQ over `Orders`, `Feints`, `RevealedCount`, `Units` and `Coff
 - `GameState.coffers` is keyed by `hexKey` (C#: `ImmutableDictionary<Hex, CofferFace>`).
 - `boardCenter` uses `roundHalfEven` (C# `Math.Round`) on the mean of the tiles' q and r.
 - Test helper `Driver.Json` is not ported (nothing uses it yet).
-- The test helper `face` inlines `Movement.TailFor` (head minus the facing direction) until `Movement.cs` is ported.
+- The test helpers `face` and `withTail` use `tailFor` from `movement.ts`. `LargeFigureTests.Game`/`Ready` are `largeGame`/`largeReady` in `test/helpers/largeFigure.ts`, shared with the facing-move and turn tests.
+- `FacingTests` was ported in full to `test/facings.test.ts` (Tasks 3 and 6); there is no separate `facing.test.ts`.
 
 ## Replays
 

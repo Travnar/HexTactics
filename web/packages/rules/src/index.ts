@@ -28,3 +28,7 @@ export * from './gameRules';
 export * from './gameSetup';
 export * from './playerView';
 export * from './legalCommands';
+export * from './movement';
+export * from './disengage';
+export * from './lineOfSight';
+export * from './combat';

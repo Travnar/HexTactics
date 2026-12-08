@@ -1,5 +1,7 @@
-// Ported from src/Tactics.Rules/Coffers.cs: only `Deal` and `ShrineOf` so far (needed by setup). Task 7 adds the opening rules.
+// Ported from src/Tactics.Rules/Coffers.cs: `Deal` and `ShrineOf` (needed by setup); `OpenIfOnCoffer` is a Task 9 stub.
 import type { Board, CofferFace, Shrine } from './board';
+import type { GameEvent } from './events';
+import type { GameState } from './gameState';
 import { type Hex, hexKey } from './hex';
 import { nextInt, rng } from './rng';
 
@@ -36,4 +38,9 @@ export function shrineOf(face: CofferFace): Shrine {
     case 'Wind': return 'Wind';
     default: return 'None';
   }
+}
+
+/** TODO(Task 9): after a figure arrives on a hex by a move or a pull, opens any coffer under it; does nothing until ported. */
+export function openIfOnCoffer(s: GameState, _figureId: number, _events: GameEvent[]): GameState {
+  return s;
 }

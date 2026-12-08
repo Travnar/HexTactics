@@ -1,16 +1,17 @@
 // Ported from tests/Tactics.Rules.Tests/ViewTests.cs (ViewTests, AllyViewTests, ViewRoundTwoTests).
-// Deferred: ViewTests.Legal_AllApplyOk and Legal_IncludesAttacksAndLeap (need legal moves and attacks: Task 8).
 // The [web] tests below check things no C# test does: the coffer blanking, that viewFor does not mutate its source, and
 // faceDown on states whose orders are set directly.
 import { describe, expect, it } from 'vitest';
-import { assignOrders, endActivation } from '../src/commands';
+import { assignOrders, attackFigure, endActivation, type MoveFigure } from '../src/commands';
+import { apply } from '../src/gameRules';
+import { fromOffsetOddR, hexEq } from '../src/hex';
 import { createGame } from '../src/gameSetup';
 import { activePlayer, type GameState, type PlayerSlot } from '../src/gameState';
 import { legalCommandsForTurn } from '../src/legalCommands';
 import { HIDDEN, faceDown, viewFor } from '../src/playerView';
 import { rng } from '../src/rng';
-import { P, armies, cards, flat, slots, twoPlayer } from './helpers/testGames';
-import { U, allOrders, doCmd, three } from './helpers/driver';
+import { P, armies, cards, faceToward, flat, place, slots, twoPlayer } from './helpers/testGames';
+import { U, allOrders, doCmd, endUntilActive, three } from './helpers/driver';
 
 const setOrders = (s: GameState): GameState => ({
   ...s,
@@ -59,6 +60,32 @@ describe('ViewTests', () => {
 
   it('View_ScrubsRng', () => {
     expect(viewFor(threeInTurns(), P(0)).rng).toEqual(rng(0n));
+  });
+
+  it('Legal_AllApplyOk', () => {
+    const s = threeInTurns();
+    // make the active unit's figures able to both move and attack
+    const active = activePlayer(s);
+    const legal = legalCommandsForTurn(s);
+    expect(legal.some((c) => c.type === 'MoveFigure')).toBe(true);
+    for (const c of legal) {
+      const r = apply(s, c);
+      expect(r.ok, `${JSON.stringify(c)}: ${r.error}`).toBe(true);
+    }
+    for (const c of legal) expect(c.player).toBe(active);
+  });
+
+  it('Legal_IncludesAttacksAndLeap', () => {
+    let s = twoPlayer(1n, flat(14, 10, 2, (c, r) => (c === 6 && r === 5 ? 4 : 0)));
+    [s] = allOrders(s, three('warden_halveth'), three('kesh_brokenchain'));
+    [s] = endUntilActive(s, P(1));
+    s = faceToward(place(place(s, 6, 5, 5), 1, 4, 5), 6, fromOffsetOddR(4, 5));
+    const legal = legalCommandsForTurn(s);
+    expect(legal).toContainEqual(attackFigure(P(1), 6, 1));
+    const moves = legal.filter((c): c is MoveFigure => c.type === 'MoveFigure');
+    expect(moves.some((m) => m.useLeap && hexEq(m.destination, fromOffsetOddR(6, 5)))).toBe(true);
+    expect(moves.some((m) => !m.useLeap && hexEq(m.destination, fromOffsetOddR(6, 5)))).toBe(false);
+    for (const c of legal) expect(apply(s, c).ok, JSON.stringify(c)).toBe(true);
   });
 
   it('Legal_AlwaysIncludesEndActivation', () => {

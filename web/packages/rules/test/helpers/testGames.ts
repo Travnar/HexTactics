@@ -4,7 +4,9 @@ import { loadBoard } from '../../src/boardLoader';
 import { loadArmies, loadCards } from '../../src/cardLoader';
 import { createGame } from '../../src/gameSetup';
 import type { Figure, GameState, PlayerSlot } from '../../src/gameState';
-import { DIRECTIONS, fromOffsetOddR, hexKey, hexSub, type Hex } from '../../src/hex';
+import { directionOf } from '../../src/facings';
+import { fromOffsetOddR, hexKey, type Hex } from '../../src/hex';
+import { tailFor } from '../../src/movement';
 import { toward } from '../../src/facings';
 import type { PlayerId } from '../../src/board';
 import { readData } from './testData';
@@ -68,9 +70,6 @@ export const only = (s: GameState, ...keep: number[]): GameState => ({
   figures: new Map([...s.figures].filter(([id]) => keep.includes(id))),
 });
 
-// Movement.TailFor (Movement.cs, ported later): the hex directly behind a head facing the given way.
-const tailFor = (head: Hex, facing: number): Hex => hexSub(head, DIRECTIONS[facing]!);
-
 /** Turns a figure to `facing`; a large figure's tail swings to stay behind it (test setup only). */
 export function face(s: GameState, figureId: number, facing: number): GameState {
   const f = s.figures.get(figureId)!;
@@ -80,6 +79,11 @@ export function face(s: GameState, figureId: number, facing: number): GameState 
 /** Turns a figure to the direction nearest `at` (test setup only). */
 export const faceToward = (s: GameState, figureId: number, at: Hex): GameState =>
   face(s, figureId, toward(s.figures.get(figureId)!.hex, at));
+
+/** Puts a figure on `head` with its tail on `tail`, facing from tail to head (C# `LargeFigureTestExtensions.WithTail`). */
+export function withTail(s: GameState, figureId: number, head: Hex, tail: Hex): GameState {
+  return withFigure(s, figureId, { ...s.figures.get(figureId)!, hex: head, tail, facing: directionOf(tail, head)! });
+}
 
 /** The index-th figure of a unit. */
 export const fig = (s: GameState, unitId: string, index = 0): Figure =>
