@@ -70,3 +70,13 @@ npm run typecheck
 npm run count-tests
 npm run balance -- --games 20 --seed 1   # AI-vs-AI win rates (slow)
 ```
+
+### Play on localhost
+
+```
+cd web
+npm install
+npm run dev
+```
+
+Then open http://localhost:5173. `npm run dev` first copies the free models, fonts and UI art from `godot/assets` into `web/apps/client/public/assets` (git-ignored). `npm run build` writes a static build to `web/apps/client/dist`.

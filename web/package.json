@@ -3,12 +3,15 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "apps/*"
   ],
   "engines": {
     "node": ">=22"
   },
   "scripts": {
+    "dev": "npm run dev -w @shackle/client",
+    "build": "npm run build -w @shackle/client",
     "test": "vitest run && node scripts/count-ported-tests.mjs",
     "count-tests": "node scripts/count-ported-tests.mjs",
     "typecheck": "tsc -b",

@@ -1,3 +1,5 @@
 node_modules/
 dist/
 *.tsbuildinfo
+apps/client/public/assets/
+apps/client/dist-types/

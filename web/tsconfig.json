@@ -1,4 +1,10 @@
 {
   "files": [],
-  "references": [{ "path": "packages/rules" }, { "path": "packages/ai" }, { "path": "scripts" }]
+  "references": [
+    { "path": "packages/rules" },
+    { "path": "packages/ai" },
+    { "path": "packages/protocol" },
+    { "path": "apps/client" },
+    { "path": "scripts" }
+  ]
 }

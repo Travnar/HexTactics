@@ -1,0 +1,18 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "dist-types/src",
+    "rootDir": "src",
+    "tsBuildInfoFile": "dist-types/src.tsbuildinfo",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
+    "types": ["vite/client"]
+  },
+  "include": ["src"],
+  "references": [
+    { "path": "../../packages/rules/tsconfig.src.json" },
+    { "path": "../../packages/ai/tsconfig.src.json" },
+    { "path": "../../packages/protocol/tsconfig.src.json" }
+  ]
+}

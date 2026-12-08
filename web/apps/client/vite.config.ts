@@ -1,0 +1,12 @@
+/// <reference types="vitest/config" />
+import preact from '@preact/preset-vite';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  plugins: [preact()],
+  // data.ts imports the game data from the repo's data/ folder (three levels up) with ?raw.
+  server: { fs: { allow: ['..', '../../..'] } },
+  worker: { format: 'es' },
+  build: { target: 'es2022' },
+  test: { name: 'client', environment: 'node', include: ['test/**/*.test.{ts,tsx}'] },
+});
