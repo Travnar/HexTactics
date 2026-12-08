@@ -179,27 +179,4 @@ describe('DraftSessionTests', () => {
     expect(r.error).not.toBeNull();
     expect(r.session).toBe(s);
   });
-
-  it('[web] draft-2p replay: same seeded order, same picks and log', () => {
-    const file = JSON.parse(
-      readFileSync(join(import.meta.dirname, 'replays', 'draft-2p-1000501.json'), 'utf8'),
-    ) as {
-      seed: string; rules: { rounds: number; armyPoints: number; draftStyle: MatchRules['draftStyle'] };
-      seats: { seat: number; zoneSize: number }[]; pool: string[];
-      steps: { command: { type: 'DraftPick' | 'DraftPass'; seat: number; cardId?: string } }[];
-      final: { order: number[]; picks: Record<string, string[]>; log: { seat: number; cardId: string | null }[] };
-    };
-    const all = realCards();
-    const pool = new Map(file.pool.map((id) => [id, all.get(id)!] as const));
-    const r: MatchRules = { rounds: file.rules.rounds, armyPoints: file.rules.armyPoints, draftStyle: file.rules.draftStyle };
-    let s = startDraft(pool, r, file.seats, BigInt(file.seed));
-    expect(s.order).toEqual(file.final.order);
-    for (const step of file.steps) {
-      const c = step.command;
-      s = ok(draftApply(s, c.type === 'DraftPick' ? { type: 'DraftPick', seat: c.seat, cardId: c.cardId! } : { type: 'DraftPass', seat: c.seat }));
-    }
-    expect(s.order).toEqual(file.final.order);
-    expect(s.log).toEqual(file.final.log);
-    for (const [seat, ids] of Object.entries(file.final.picks)) expect(picksOf(s, Number(seat))).toEqual(ids);
-  });
 });

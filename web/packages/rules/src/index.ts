@@ -36,3 +36,4 @@ export * from './lineOfSight';
 export * from './combat';
 export * from './carrying';
 export * from './specialAttacks';
+export * from './replayJson';

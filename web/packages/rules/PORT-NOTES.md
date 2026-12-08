@@ -1,10 +1,15 @@
 # Port notes
 
-Map from the C# rules (`src/Tactics.Rules`) to this package. Rows are filled in as tasks land.
+Map from the C# rules (`src/Tactics.Rules`) to this package. Every C# file in `src/Tactics.Rules` is listed.
 
 | C# file | TypeScript file |
 | --- | --- |
 | `GameInfo.cs` | `src/gameInfo.ts` |
+| `Constants.cs` | `src/constants.ts` (the constants become `UPPER_SNAKE_CASE`, e.g. `MAX_ROUNDS`) |
+| `Rng.cs` | `src/rng.ts` (SplitMix64 on `BigInt` with a 64-bit mask; `Rng` is `{ state: bigint }`; `NextInt` is `nextInt`, the private `NextULong` is `nextU64`) |
+| `Dice.cs` | `src/dice.ts` (`Roll` is `roll`, `RollD20` is `rollD20`; both return `[result, nextRng]`) |
+| `DiceModifier.cs` | `src/diceModifier.ts` (`DiceModifier` record and its constructor function `diceModifier`) |
+| `Hex.cs` | `src/hex.ts` (`hex`, `hexKey`, `hexEq`, `hexAdd`, `hexSub`, `distance`, `neighbors`, `lineTo`, `DIRECTIONS`, offset conversions) |
 | `Board.cs` | `src/board.ts` (`PlayerId` and `TeamId` are `number` aliases; `Shrine` is declared in `diceModifier.ts` and re-exported) |
 | `BoardLoader.cs` | `src/boardLoader.ts` (`MaxHeight` is `MAX_HEIGHT`), `src/errors.ts` (`FormatException`) |
 | `BoardWriter.cs` | `src/boardWriter.ts` (`ToJson` is `boardToJson`) |
@@ -147,9 +152,31 @@ Every enumeration in `Abilities.cs`, `Shrines.cs` and `Coffers.cs` was checked f
 
 ### Parity fixes
 
-None were needed. With Task 10 in place, the throwaway replay check (not committed; Task 11 commits `replay.test.ts`)
-matches all 48 match files end to end: every command accepted, every step's events equal (12254 steps), and the final
+None were needed. With Task 10 in place, the throwaway replay check, which Task 11 then committed as `replay.test.ts`,
+matched all 48 match files end to end: every command accepted, every step's events equal (12254 steps), and the final
 state (round, phase, winner, draw, RNG state and every figure) equal in all 48.
+
+## Replay parity (Task 11)
+
+`test/replay.test.ts` replays every file in `test/replays` through the TS rules and compares the result with what the C#
+recorder wrote: 48 match files and 6 draft files, 54 in all.
+
+- **Result: all 54 match.** 48 of 48 match files replay end to end, with every command accepted and the events of every
+  one of their 12254 steps equal. The final state (`round`, `phase`, `winningTeam`, `isDraw`, the RNG state as a decimal
+  string, and the figures sorted by id) is equal in all 48. 6 of 6 drafts replay: the seeded seat order, every
+  `DraftPick` accepted, the final pick list of every seat and the full log (which includes the automatic passes) are
+  equal.
+- **How.** Matches go through `createGame` (armies as `{ id, name, cardIds }`, `BigInt(seed)`) and `apply`; drafts go
+  through `startDraft` and `draftApply`. `toReplayJson` (`src/replayJson.ts`) turns Maps into plain objects, BigInt into
+  decimal strings and Sets into sorted arrays, and is otherwise a pure shape converter. The comparison ignores object key
+  order (the recorder writes `tail` before `wounds` in a figure, the TS state the other way round).
+- **`SpecialHit` tag.** The recorder tags each `SpecialAttackResolved.hits` entry with `"type": "SpecialHit"`. The test
+  drops that tag from the recorded side, only inside `SpecialAttackResolved.hits`; the TS type and `toReplayJson` stay as
+  they are.
+- **Mismatch messages** name the file, the step index, the command type, and the first differing event (index, expected
+  and actual as JSON).
+- **Time.** The whole replay file runs in about 8 seconds.
+- **Coverage gaps** are the ones in "Replays" above (no `FigureCarried` event is recorded).
 
 ## Setup and state notes
 
