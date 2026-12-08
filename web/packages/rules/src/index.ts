@@ -27,3 +27,4 @@ export * from './coffers';
 export * from './gameRules';
 export * from './gameSetup';
 export * from './playerView';
+export * from './legalCommands';

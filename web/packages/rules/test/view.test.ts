@@ -1,68 +1,77 @@
 // Ported from tests/Tactics.Rules.Tests/ViewTests.cs (ViewTests, AllyViewTests, ViewRoundTwoTests).
-// Deferred to Task 7 (they need `apply` to succeed, or LegalCommands): ViewTests.View_HidesEveryOtherPlayersUnrevealedOrders,
-// View_KeepsOwnOrders, View_HidesSubmittedOrdersDuringAssignment, View_ScrubsRng, Legal_AllApplyOk, Legal_IncludesAttacksAndLeap,
-// Legal_AlwaysIncludesEndActivation, Legal_EmptyOutsideTurns; AllyViewTests.Ally_SeesTeammatesOrdersAndFeint,
-// Enemy_StillSeesHiddenOrders, TwoPlayerView_Unchanged; ViewRoundTwoTests.View_HidesNewOrdersInRoundTwo.
-// The [web] tests below cover viewFor and faceDown now, on states whose orders are set directly.
+// Deferred: ViewTests.Legal_AllApplyOk and Legal_IncludesAttacksAndLeap (need legal moves and attacks: Task 8).
+// The [web] tests below check things no C# test does: the coffer blanking, that viewFor does not mutate its source, and
+// faceDown on states whose orders are set directly.
 import { describe, expect, it } from 'vitest';
+import { assignOrders, endActivation } from '../src/commands';
 import { createGame } from '../src/gameSetup';
-import type { GameState, PlayerSlot } from '../src/gameState';
+import { activePlayer, type GameState, type PlayerSlot } from '../src/gameState';
+import { legalCommandsForTurn } from '../src/legalCommands';
 import { HIDDEN, faceDown, viewFor } from '../src/playerView';
 import { rng } from '../src/rng';
 import { P, armies, cards, flat, slots, twoPlayer } from './helpers/testGames';
-import { reject } from './helpers/driver';
-import { endActivation } from '../src/commands';
+import { U, allOrders, doCmd, three } from './helpers/driver';
+
+const setOrders = (s: GameState): GameState => ({
+  ...s,
+  phase: 'Turns',
+  orders: new Map([
+    [0, ['0:warden_halveth', '0:chainspeaker_orra', '0:gaol_sentinels']],
+    [1, ['1:kesh_brokenchain', '1:vell_thornwise', '1:ashmark_skirmishers']],
+    [2, ['2:gaol_sentinels', '2:warden_halveth', '2:chainspeaker_orra']],
+  ]),
+  revealedCount: new Map([[0, 1], [1, 1], [2, 1]]),
+  feints: new Map([[0, '0:gaol_sentinels'], [1, '1:vell_thornwise'], [2, '2:warden_halveth']]),
+});
+
+const threeInTurnsDirect = (): GameState =>
+  setOrders(createGame(flat(12, 10, 3), cards(), armies(), slots('ironbound', 'unfettered', 'ironbound'), 4n));
 
 const threeInTurns = (): GameState => {
   const s = createGame(flat(12, 10, 3), cards(), armies(), slots('ironbound', 'unfettered', 'ironbound'), 4n);
-  return {
-    ...s,
-    phase: 'Turns',
-    orders: new Map([
-      [0, ['0:warden_halveth', '0:chainspeaker_orra', '0:gaol_sentinels']],
-      [1, ['1:kesh_brokenchain', '1:vell_thornwise', '1:ashmark_skirmishers']],
-      [2, ['2:gaol_sentinels', '2:warden_halveth', '2:chainspeaker_orra']],
-    ]),
-    revealedCount: new Map([[0, 1], [1, 1], [2, 1]]),
-    feints: new Map([[0, '0:gaol_sentinels'], [1, '1:vell_thornwise'], [2, '2:warden_halveth']]),
-  };
-};
-
-/** Seats 0 and 1 on team 0, seat 2 on team 1. */
-const twoVsOne = (): GameState => {
-  const sl: PlayerSlot[] = [
-    { id: P(0), team: 0, armyId: 'ironbound', startZone: 0 },
-    { id: P(1), team: 0, armyId: 'unfettered', startZone: 1 },
-    { id: P(2), team: 1, armyId: 'ironbound', startZone: 2 },
-  ];
-  const s = createGame(flat(12, 10, 3), cards(), armies(), sl, 4n);
-  return { ...threeInTurns(), players: s.players };
+  return allOrders(s,
+    ['warden_halveth', 'chainspeaker_orra', 'gaol_sentinels'],
+    ['kesh_brokenchain', 'vell_thornwise', 'ashmark_skirmishers'],
+    ['gaol_sentinels', 'warden_halveth', 'chainspeaker_orra'])[0];
 };
 
 describe('ViewTests', () => {
-  it('[web] View_HidesEveryOtherPlayersUnrevealedOrders', () => {
+  it('View_HidesEveryOtherPlayersUnrevealedOrders', () => {
     const s = threeInTurns();
     const v = viewFor(s, P(1));
-    for (const p of [0, 2]) {
+    for (const p of [P(0), P(2)]) {
       const revealed = s.revealedCount.get(p)!;
       for (let k = 0; k < 3; k++) expect(v.orders.get(p)![k]).toBe(k < revealed ? s.orders.get(p)![k] : '');
     }
-    expect([...v.orders.get(0)!, ...v.orders.get(2)!]).toContain('');
+    expect([...v.orders.get(P(0))!, ...v.orders.get(P(2))!]).toContain('');
   });
 
-  it('[web] View_KeepsOwnOrders', () => {
+  it('View_KeepsOwnOrders', () => {
     const s = threeInTurns();
-    expect(viewFor(s, P(1)).orders.get(1)).toEqual(s.orders.get(1));
+    expect(viewFor(s, P(1)).orders.get(P(1))).toEqual(s.orders.get(P(1)));
   });
 
-  it('[web] View_HidesSubmittedOrdersDuringAssignment', () => {
+  it('View_HidesSubmittedOrdersDuringAssignment', () => {
     let s = twoPlayer();
-    s = { ...s, orders: new Map([[0, ['0:warden_halveth', '0:warden_halveth', '0:warden_halveth']]]) };
-    for (const o of viewFor(s, P(1)).orders.get(0)!) expect(o).toBe(HIDDEN);
+    [s] = doCmd(s, assignOrders(P(0), three(U(0, 'warden_halveth'))));
+    for (const o of viewFor(s, P(1)).orders.get(P(0))!) expect(o).toBe('');
+  });
+
+  it('View_ScrubsRng', () => {
+    expect(viewFor(threeInTurns(), P(0)).rng).toEqual(rng(0n));
+  });
+
+  it('Legal_AlwaysIncludesEndActivation', () => {
+    const s = threeInTurns();
+    expect(legalCommandsForTurn(s)).toContainEqual(endActivation(activePlayer(s)));
+  });
+
+  it('Legal_EmptyOutsideTurns', () => {
+    expect(legalCommandsForTurn(twoPlayer())).toEqual([]);
   });
 
   it('[web] View_ScrubsRng_AndBlanksCoffers_AndKeepsTheOriginal', () => {
-    const s = { ...threeInTurns(), rng: rng(12345n) };
+    const s = { ...threeInTurnsDirect(), rng: rng(12345n) };
     const v = viewFor(s, P(0));
     expect(v.rng).toEqual(rng(0n));
     expect(s.rng).toEqual(rng(12345n));
@@ -72,33 +81,62 @@ describe('ViewTests', () => {
     expect(withCoffers.coffers.get('1,1')).toBe('Ember');
   });
 
-  it('[web] Ally_SeesTeammatesOrdersAndFeint', () => {
-    const s = twoVsOne();
-    const v = viewFor(s, P(0));
-    expect(v.orders.get(1)).toEqual(s.orders.get(1));
-    expect(v.feints.get(1)).toBe(s.feints.get(1));
-    expect(v.feints.get(0)).toBe(s.feints.get(0));
-  });
-
-  it('[web] Enemy_StillSeesHiddenOrders', () => {
-    const s = twoVsOne();
-    const v = viewFor(s, P(0));
-    const revealed = s.revealedCount.get(2) ?? 0;
-    for (let k = revealed; k < 3; k++) expect(v.orders.get(2)![k]).toBe(HIDDEN);
-    expect(v.feints.has(2)).toBe(false);
-    const enemyView = viewFor(s, P(2));
-    expect(enemyView.feints.has(0)).toBe(false);
-    expect(enemyView.feints.has(1)).toBe(false);
-  });
-
   it('[web] faceDown lists the unrevealed orders and the Feint, sorted by unit id', () => {
-    const s = threeInTurns();
+    const s = threeInTurnsDirect();
     expect(faceDown(s, P(0))).toEqual(['0:chainspeaker_orra', '0:gaol_sentinels', '0:gaol_sentinels']);
     expect(faceDown({ ...s, phase: 'AssignOrders' }, P(0))).toEqual([]);
     expect(faceDown({ ...s, orders: new Map() }, P(0))).toEqual([]);
   });
+});
 
-  it('[web] the stub apply rejects every command and returns the same state', () => {
-    reject(twoPlayer(), endActivation(P(0)));
+describe('AllyViewTests', () => {
+  /** Seats 0 and 1 on team 0, seat 2 on team 1; every seat has placed its orders and a Feint; turns have begun. */
+  const twoVsOne = (): GameState => {
+    const sl: PlayerSlot[] = [
+      { id: P(0), team: 0, armyId: 'ironbound', startZone: 0 },
+      { id: P(1), team: 0, armyId: 'unfettered', startZone: 1 },
+      { id: P(2), team: 1, armyId: 'ironbound', startZone: 2 },
+    ];
+    let s = createGame(flat(12, 10, 3), cards(), armies(), sl, 4n);
+    [s] = doCmd(s, assignOrders(P(0), three(U(0, 'warden_halveth')), U(0, 'chainspeaker_orra')));
+    [s] = doCmd(s, assignOrders(P(1), three(U(1, 'kesh_brokenchain')), U(1, 'vell_thornwise')));
+    [s] = doCmd(s, assignOrders(P(2), three(U(2, 'gaol_sentinels')), U(2, 'warden_halveth')));
+    return s;
+  };
+
+  it('Ally_SeesTeammatesOrdersAndFeint', () => {
+    const s = twoVsOne();
+    const v = viewFor(s, P(0));
+    expect(v.orders.get(P(1))).toEqual(s.orders.get(P(1)));
+    expect(v.feints.get(P(1))).toBe(s.feints.get(P(1)));
+    expect(v.feints.get(P(0))).toBe(s.feints.get(P(0)));
+  });
+
+  it('Enemy_StillSeesHiddenOrders', () => {
+    const s = twoVsOne();
+    const v = viewFor(s, P(0));
+    const revealed = s.revealedCount.get(P(2)) ?? 0;
+    for (let k = revealed; k < 3; k++) expect(v.orders.get(P(2))![k]).toBe(HIDDEN);
+    expect(v.feints.has(P(2))).toBe(false);
+    const enemyView = viewFor(s, P(2));
+    expect(enemyView.feints.has(P(0))).toBe(false);
+    expect(enemyView.feints.has(P(1))).toBe(false);
+  });
+
+  it('TwoPlayerView_Unchanged', () => {
+    let s = twoPlayer();
+    [s] = doCmd(s, assignOrders(P(0), three(U(0, 'warden_halveth'))));
+    for (const o of viewFor(s, P(1)).orders.get(P(0))!) expect(o).toBe(HIDDEN);
+  });
+});
+
+describe('ViewRoundTwoTests', () => {
+  it('View_HidesNewOrdersInRoundTwo', () => {
+    let s = twoPlayer();
+    [s] = allOrders(s, three('warden_halveth'), three('kesh_brokenchain'));
+    while (s.phase === 'Turns') [s] = doCmd(s, endActivation(activePlayer(s)));
+    expect(s.round).toBe(2);
+    [s] = doCmd(s, assignOrders(P(0), three(U(0, 'chainspeaker_orra'))));
+    for (const o of viewFor(s, P(1)).orders.get(P(0))!) expect(o).toBe('');
   });
 });

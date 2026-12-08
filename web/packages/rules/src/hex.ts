@@ -11,6 +11,12 @@ export function hexKey(h: Hex): string {
   return `${h.q},${h.r}`;
 }
 
+/** The hex a `hexKey` names (the inverse of `hexKey`). */
+export function hexFromKey(key: string): Hex {
+  const [q, r] = key.split(',');
+  return { q: Number(q), r: Number(r) };
+}
+
 export function hexEq(a: Hex, b: Hex): boolean {
   return a.q === b.q && a.r === b.r;
 }

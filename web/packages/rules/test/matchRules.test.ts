@@ -1,9 +1,11 @@
 // Ported from tests/Tactics.Rules.Tests/MatchRulesTests.cs
-// Deferred (needs apply, ported in Task 7): RoundLimit_EndsGameAfterSetRounds.
 import { describe, expect, it } from 'vitest';
 import { ArgumentException } from '../src/errors';
+import { endActivation } from '../src/commands';
 import { createGame } from '../src/gameSetup';
+import { activePlayer, type GameState } from '../src/gameState';
 import { armies, cards, flat, slots, twoPlayer } from './helpers/testGames';
+import { allOrders, doCmd, three } from './helpers/driver';
 import { DEFAULT_MATCH_RULES, type MatchRules, validateMatchRules } from '../src/matchRules';
 
 describe('MatchRulesTests', () => {
@@ -35,6 +37,13 @@ describe('MatchRulesTests', () => {
     expect(validateMatchRules(DEFAULT_MATCH_RULES)).toBeNull();
   });
 
+  it('RoundLimit_EndsGameAfterSetRounds', () => {
+    const shortGame = createGame(flat(14, 10), cards(), armies(), slots('ironbound', 'unfettered'), 1n, { rounds: 6, armyPoints: 300, draftStyle: 'Copies' });
+    expect(playRounds(shortGame, 6).phase).toBe('GameOver');
+    const normal = createGame(flat(14, 10), cards(), armies(), slots('ironbound', 'unfettered'), 1n);
+    expect(playRounds(normal, 6).phase).not.toBe('GameOver');
+  });
+
   it('NoRulesGiven_UsesDefault', () => {
     expect(twoPlayer().rules).toEqual(DEFAULT_MATCH_RULES);
   });
@@ -45,3 +54,12 @@ describe('MatchRulesTests', () => {
     ).toThrow(ArgumentException);
   });
 });
+
+// Places orders and ends every turn, round after round, until the given round is over or the game ends.
+function playRounds(s: GameState, rounds: number): GameState {
+  while (s.phase !== 'GameOver' && s.round <= rounds) {
+    [s] = allOrders(s, three('warden_halveth'), three('kesh_brokenchain'));
+    while (s.phase === 'Turns') [s] = doCmd(s, endActivation(activePlayer(s)));
+  }
+  return s;
+}

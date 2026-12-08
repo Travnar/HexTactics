@@ -25,7 +25,9 @@ Map from the C# rules (`src/Tactics.Rules`) to this package. Rows are filled in 
 | `PlayerView.cs` | `src/playerView.ts` (`For` is `viewFor`, `FaceDown` is `faceDown`, `Hidden` is `HIDDEN`) |
 | `Facings.cs` | `src/facings.ts` (`SeesHex`/`Sees`/`IsBehind` are `seesHex`/`sees`/`isBehind`) |
 | `Coffers.cs` | `src/coffers.ts` (`Deal` is `dealCoffers`, `ShrineOf` is `shrineOf`; the opening rules come with Task 7) |
-| `GameRules.cs` | `src/gameRules.ts` (a stub until Task 7: `apply` rejects every command with `'not ported yet'`) |
+| `GameRules.cs` | `src/gameRules.ts` (`Apply` is `apply`; orders, Feint, initiative, turn flow, `EndActivation`, round end, victory; `ApplyWounds`, `CheckActive` and `CheckOwnFigure` are `applyWounds`, `checkActive`, `checkOwnFigure`. `MoveFigure`, `TurnFigure`, `AttackFigure` (Task 8) and `UseSpecialAttack` (Task 10) answer `'not ported yet'`; `DoMove`, `DoTurn`, `DoAttack`, `BurnIfOnLava`, `StrikeMover` are not ported yet) |
+| `LegalCommands.cs` | `src/legalCommands.ts` (`ForTurn` is `legalCommandsForTurn`) |
+| `Abilities.cs`, `Movement.cs`, `Combat.cs`, `SpecialAttacks.cs` | STUBS (`abilities.ts`, `movement.ts`, `combat.ts`, `specialAttacks.ts`) holding only the functions the turn flow and `legalCommandsForTurn` call (`mends`, `hasLeap`, `mayAttack`, `reachable`, `landingFacings`, `canAttack`, `specialAttacksOf`, `mayUseSpecial`, `specialTargets`); each returns no options and is marked `TODO(Task n)` |
 
 ## Iteration order of state dictionaries
 
@@ -43,6 +45,23 @@ Map from the C# rules (`src/Tactics.Rules`) to this package. Rows are filled in 
   in army order, and `dealCoffers` sorts hexes by (r, q) as C# does. TS keeps insertion order for these maps.
   **Task 7 must check each `foreach` over `Units`, `Orders`, `Feints`, `RevealedCount` and `Coffers` it ports** and either
   find the C# sort or flag the dependence here.
+
+### Task 7 decisions on dictionary and group order
+
+Every `foreach`/LINQ over `Orders`, `Feints`, `RevealedCount`, `Units` and `Coffers` in the ported turn flow was checked:
+
+- `DoAssignOrders`: `living.All(s.Orders.ContainsKey)` is order-free; `living` comes from `Players` (seat order), not from a dictionary.
+- `RollInitiative`: rolls are drawn in `living` (seat) order; `rolls`, the event's `Rolls` and `RevealedCount` are built from
+  `living`/`Players`, so no dictionary enumeration order is involved. **Tie re-rolls are not in seat order:** C# lists the tied
+  players with `GroupBy(...).Where(Count > 1).SelectMany(g => g)`, i.e. group by group, groups in order of first appearance, and the
+  re-rolls are drawn from the Rng in that order. `rollInitiative` reproduces this with an insertion-ordered `Map`. The sort is
+  `OrderByDescending(RollComparer)`, which is stable; `Array.prototype.sort` is stable too, and after the tie loop no two
+  sequences are equal anyway.
+- `StartNextTurn`, `EndRound`, `EndGame`: lookups by key only. The round-limit winner uses `OrderByDescending(Life)` over
+  `TeamsStanding` (player order, via `Players`); stable, so equal teams keep that order and only the first two are compared.
+- `ApplyWounds`: `TeamsStanding` is derived from `Players`, not from a dictionary.
+- Nothing in Task 7 enumerates `Units` or `Coffers`. (`Coffers.OpenAt`, Task 8, only looks up and removes by key.)
+- `legalCommandsForTurn`: figures sorted by id; destinations sorted by (q, r) as C# does.
 
 ## Setup and state notes
 

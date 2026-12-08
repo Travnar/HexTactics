@@ -1,14 +1,14 @@
 // Ported from tests/Tactics.Rules.Tests/UniqueAndTypesTests.cs
-// Deferred: RepeatedCards_BecomeSeparateUnits_WithTheirOwnIds (its last step needs `apply`; Task 7) and
-// ATypedBell_RingsOnlyForItsKin (needs Abilities.BellFor and Combat.DefenseModifiers; Task 7 or later).
-// [web] RepeatedCards_... below covers the setup part of the first.
+// Deferred: ATypedBell_RingsOnlyForItsKin (needs Abilities.BellFor and Combat.DefenseModifiers) -> Task 9.
 import { describe, expect, it } from 'vitest';
+import { assignOrders } from '../src/commands';
 import { loadCards } from '../src/cardLoader';
 import { validateDraft } from '../src/draft';
 import { createGame, unitId } from '../src/gameSetup';
 import { livingFigures } from '../src/gameState';
 import type { Army } from '../src/unitCard';
 import { P, cards, flat, slots } from './helpers/testGames';
+import { doCmd } from './helpers/driver';
 
 const BUDGET = 1000, ZONE = 30;
 
@@ -37,7 +37,7 @@ describe('UniqueAndTypesTests', () => {
     expect(validateDraft(new Map([['lone_squad', card]]), ['lone_squad', 'lone_squad'], BUDGET, ZONE)).not.toBeNull();
   });
 
-  it('[web] RepeatedCards_BecomeSeparateUnits_WithTheirOwnIds (setup part)', () => {
+  it('RepeatedCards_BecomeSeparateUnits_WithTheirOwnIds', () => {
     const a: Army = { id: 'a', name: 'A', cardIds: ['gaol_sentinels', 'gaol_sentinels', 'warden_halveth'] };
     const b: Army = { id: 'b', name: 'B', cardIds: ['kesh_brokenchain'] };
     const s = createGame(flat(14, 10), cards(), new Map([['a', a], ['b', b]]), slots('a', 'b'), 1n);
@@ -48,5 +48,8 @@ describe('UniqueAndTypesTests', () => {
     const first = s.units.get('0:gaol_sentinels')!.figureIds;
     const second = s.units.get('0:gaol_sentinels#2')!.figureIds;
     expect(first.filter((id) => second.includes(id))).toEqual([]);
+
+    // each copy takes its own order markers
+    doCmd(s, assignOrders(P(0), ['0:gaol_sentinels', '0:gaol_sentinels#2', '0:warden_halveth']));
   });
 });
