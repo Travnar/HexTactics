@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { attackModifiers, defenseDice, defenseModifiers } from '../src/combat';
 import { AURA_BONUS } from '../src/constants';
 import { type GameState, cardOf } from '../src/gameState';
-import { ABILITY_IDS, has, withAbility } from '../src/unitCard';
+import { ABILITY_IDS, cardHas, withAbility } from '../src/unitCard';
 import { cards, flat, place, twoPlayer } from './helpers/testGames';
 
 // 1 Halveth, 2 Orra, 3-5 Sentinels | 6 Kesh, 7 Vell, 8-10 Skirmishers. Column 5 stands one level up.
@@ -17,7 +17,7 @@ const fig = (s: GameState, id: number) => s.figures.get(id)!;
 describe('UndermineTests', () => {
   it('RealCard_RampartHammers_Undermine', () => {
     const card = cards().get('rampart_hammers')!;
-    expect(has(card, ABILITY_IDS.Undermine)).toBe(true);
+    expect(cardHas(card, ABILITY_IDS.Undermine)).toBe(true);
     expect(card.kind).toBe('Squad');
     expect(card.faction).toBe('Ironbound');
   });

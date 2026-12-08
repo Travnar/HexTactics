@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Board, type Tile, tile, tileAt } from '../src/board';
+import { type Board, type Tile, makeTile, tileAt } from '../src/board';
 import { MAX_HEIGHT, loadBoard } from '../src/boardLoader';
 import { boardToJson } from '../src/boardWriter';
 import { FormatException } from '../src/errors';
@@ -287,7 +287,7 @@ describe('MapDataTests', () => {
         const h = H(col, row);
         const feature = col === 1 && row === -1 ? 'Boulder' : 'None';
         const terrain = col === -2 && row === 0 ? 'Ice' : 'Ground';
-        tiles.set(hexKey(h), tile(h, (col + row + 10) % 7, terrain, feature));
+        tiles.set(hexKey(h), makeTile(h, (col + row + 10) % 7, terrain, feature));
       }
     const zone = [H(-2, -3), H(-1, -3), H(0, -3), H(1, -3)];
     const original: Board = { name: 'Offset', tiles, startZones: [zone] };

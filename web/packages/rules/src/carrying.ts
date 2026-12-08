@@ -9,7 +9,7 @@ import type { GameEvent } from './events';
 import { type Figure, type GameState, cardOf, figureAt, heightAt, isLarge, ownerOf } from './gameState';
 import { type Hex, distance, hexEq, hexKey, neighbors } from './hex';
 import { claimIfOnShrine } from './shrines';
-import { ABILITY_IDS, type CardAbility, get, settingsInt, settingsText } from './unitCard';
+import { ABILITY_IDS, type CardAbility, cardAbility, settingsInt, settingsText } from './unitCard';
 import { sortedById } from './util';
 
 /** The card ids a carry ability may take, from its comma-separated "cards" setting (C# `Carrying.Cards`). */
@@ -21,7 +21,7 @@ export const carryMaxFigures = (carry: CardAbility): number => settingsInt(carry
 
 /** The figures `carrier` could take on a move from where it stands now, lowest id first (C# `Carrying.Eligible`). */
 export function carryEligible(s: GameState, carrier: Figure): Figure[] {
-  const carry = get(cardOf(s, carrier), ABILITY_IDS.Carry);
+  const carry = cardAbility(cardOf(s, carrier), ABILITY_IDS.Carry);
   if (carry === null) return [];
   const cards = carryCards(carry);
   const owner = ownerOf(s, carrier);
@@ -55,7 +55,7 @@ export function setDownHexes(
 /** Why a move's carried list is not allowed, or null when it is (an empty or missing list always is). */
 export function carryProblem(s: GameState, carrier: Figure, destination: Hex, carriedList: readonly CarriedFigure[] | null): string | null {
   if (carriedList === null || carriedList.length === 0) return null;
-  const carry = get(cardOf(s, carrier), ABILITY_IDS.Carry);
+  const carry = cardAbility(cardOf(s, carrier), ABILITY_IDS.Carry);
   if (carry === null) return "That figure can't carry others.";
   if (carriedList.length > carryMaxFigures(carry)) return `It can carry at most ${carryMaxFigures(carry)}.`;
   if (new Set(carriedList.map((c) => c.figureId)).size !== carriedList.length) return 'A figure can only be carried once.';

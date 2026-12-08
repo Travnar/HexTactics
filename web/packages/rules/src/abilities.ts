@@ -22,14 +22,14 @@ import {
 import { burnIfOnLava } from './gameRules';
 import { type Hex, neighbors } from './hex';
 import { claimIfOnShrine } from './shrines';
-import { ABILITY_IDS, type AbilitySettings, type UnitCard, get, has, settingsHas, settingsText } from './unitCard';
+import { ABILITY_IDS, type AbilitySettings, type UnitCard, cardAbility, cardHas, settingsHas, settingsText } from './unitCard';
 import { sortedById } from './util';
 
 /** One ability's dice, named as on its card (the C# `(string Name, int Dice)` tuple). */
 export type AbilityDice = { readonly name: string; readonly dice: number };
 
 /** Undermine: higher ground gives a defender no extra die against this figure's attacks. */
-export const ignoresHeightDefense = (attacker: UnitCard): boolean => has(attacker, ABILITY_IDS.Undermine);
+export const ignoresHeightDefense = (attacker: UnitCard): boolean => cardHas(attacker, ABILITY_IDS.Undermine);
 
 /** The attacker's own ability dice against this target, one entry per ability that gives any, named as on its card. */
 export function attackBonuses(s: GameState, attacker: Figure, target: Figure): readonly AbilityDice[] {
@@ -88,7 +88,7 @@ export function mends(s: GameState): readonly { readonly healer: Figure; readonl
   const healed = new Set<number>();
   const healers = [...livingFiguresOfUnit(s, s.units.get(act.unitId)!)].sort((a, b) => a.id - b.id);
   for (const healer of healers) {
-    if (!has(cardOf(s, healer), ABILITY_IDS.Mend) || act.attacked.has(healer.id)) continue;
+    if (!cardHas(cardOf(s, healer), ABILITY_IDS.Mend) || act.attacked.has(healer.id)) continue;
     const owner = ownerOf(s, healer);
     const patient = sortedById(s.figures)
       .filter((f) => f.id !== healer.id && f.wounds > 0 && !healed.has(f.id) && figureDistance(f, healer) === 1
@@ -116,7 +116,7 @@ export function bellFor(s: GameState, defender: Figure): Figure | null {
   return sortedById(s.figures)
     .filter((f) => {
       if (f.id === defender.id) return false;
-      const bell = get(cardOf(s, f), ABILITY_IDS.GaolBell);
+      const bell = cardAbility(cardOf(s, f), ABILITY_IDS.GaolBell);
       return bell !== null && !areEnemies(s, ownerOf(s, f), owner) && affects(bell.settings, cardOf(s, defender));
     })
     .filter((f) => figureDistance(f, defender) <= AURA_RANGE)
@@ -128,17 +128,17 @@ export function bellFor(s: GameState, defender: Figure): Figure | null {
  * than the attack rolled hits, the attacker takes SPITE_WOUNDS.
  */
 export const provokes = (s: GameState, attacker: Figure, defender: Figure, attack: readonly DieFace[], defense: readonly DieFace[]): boolean =>
-  has(cardOf(s, defender), ABILITY_IDS.Spite) && figureDistance(attacker, defender) === 1 && shields(defense) > blades(attack);
+  cardHas(cardOf(s, defender), ABILITY_IDS.Spite) && figureDistance(attacker, defender) === 1 && shields(defense) > blades(attack);
 
-export const ignoresDisengage = (c: UnitCard): boolean => has(c, ABILITY_IDS.SlipAway);
+export const ignoresDisengage = (c: UnitCard): boolean => cardHas(c, ABILITY_IDS.SlipAway);
 
 /** Whether figures of the card see every hex, not only the half in front of them (Watchful). */
-export const seesAllRound = (c: UnitCard): boolean => has(c, ABILITY_IDS.Watchful);
+export const seesAllRound = (c: UnitCard): boolean => cardHas(c, ABILITY_IDS.Watchful);
 
-export const hasLeap = (c: UnitCard): boolean => has(c, ABILITY_IDS.Leap);
+export const hasLeap = (c: UnitCard): boolean => cardHas(c, ABILITY_IDS.Leap);
 
 /** How many attacks the figure may make in one activation: two with Twin Quarrels (at different targets), else one. */
-export const attacksPerActivation = (c: UnitCard): number => (has(c, ABILITY_IDS.TwinShot) ? 2 : 1);
+export const attacksPerActivation = (c: UnitCard): number => (cardHas(c, ABILITY_IDS.TwinShot) ? 2 : 1);
 
 /** Whether the figure has an attack left this activation. */
 export const hasAttackLeft = (act: Activation, attacker: Figure, card: UnitCard): boolean =>
@@ -152,13 +152,13 @@ export function mayAttack(s: GameState, attacker: Figure, target: Figure): boole
 }
 
 /** Emberwalk: lava never burns the figure, whether it ends a move there or is pulled there. */
-export const walksOnEmbers = (c: UnitCard): boolean => has(c, ABILITY_IDS.Emberwalk);
+export const walksOnEmbers = (c: UnitCard): boolean => cardHas(c, ABILITY_IDS.Emberwalk);
 
 /**
  * Flying: the figure moves over height, water, figures and terrain pieces; every step costs 1 and it never falls.
  * It still can't end on a figure or a terrain piece, and only enemies beside where it takes off strike it.
  */
-export const flies = (c: UnitCard): boolean => has(c, ABILITY_IDS.Flying);
+export const flies = (c: UnitCard): boolean => cardHas(c, ABILITY_IDS.Flying);
 
 /**
  * Where Drag Down pulls the target: the open neighbor of the target's hex that is closest to the attacker (and strictly
@@ -168,7 +168,7 @@ export const flies = (c: UnitCard): boolean => has(c, ABILITY_IDS.Flying);
 export function dragDownDestination(s: GameState, attacker: Figure, target: Figure): Hex | null {
   const card = cardOf(s, attacker);
   // A large figure is too heavy to drag.
-  if (!has(card, ABILITY_IDS.DragDown) || card.range <= 1 || target.tail !== null) return null;
+  if (!cardHas(card, ABILITY_IDS.DragDown) || card.range <= 1 || target.tail !== null) return null;
   const now = figureDistanceToHex(attacker, target.hex);
   return neighbors(target.hex)
     .filter((n) => {

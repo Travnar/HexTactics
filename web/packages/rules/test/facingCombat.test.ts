@@ -9,7 +9,7 @@ import { DIRECTIONS, fromOffsetOddR, hex, hexAdd, hexEq } from '../src/hex';
 import { seesHex } from '../src/facings';
 import { preview } from '../src/movement';
 import { specialTargets } from '../src/specialAttacks';
-import { ABILITY_IDS as A, type CardAbility, cardAbility, settingsOf } from '../src/unitCard';
+import { ABILITY_IDS as A, type CardAbility, makeAbility, settingsOf } from '../src/unitCard';
 import { allOrders, doCmd, endUntilActive, reject, three } from './helpers/driver';
 import { exchangePower, powerReady } from './helpers/specials';
 import { P, face, flat, only, place, twoPlayer } from './helpers/testGames';
@@ -36,8 +36,8 @@ function orraWith(special: CardAbility): GameState {
   return face(place(s, 2, 4, 5), 2, 0);
 }
 
-const Burst = cardAbility(A.AreaAttack, 'Firepot', settingsOf(['shape', 'burst'], ['range', 5], ['radius', 1], ['dice', 2]));
-const Omen = cardAbility(A.OmenStrike, 'Hex of Rust', settingsOf(['range', 5], ['needed', 11], ['wounds', 2]));
+const Burst = makeAbility(A.AreaAttack, 'Firepot', settingsOf(['shape', 'burst'], ['range', 5], ['radius', 1], ['dice', 2]));
+const Omen = makeAbility(A.OmenStrike, 'Hex of Rust', settingsOf(['range', 5], ['needed', 11], ['wounds', 2]));
 
 const fig = (s: GameState, id: number) => s.figures.get(id)!;
 

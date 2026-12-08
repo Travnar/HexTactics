@@ -2,7 +2,7 @@
 // zones and name, for the map builder. Every edit returns whether it changed anything, and bumps `revision` if it did.
 // A hex is in at most one zone: setting its zone moves it. `snapshot` saves the map before a brush stroke and `undo`
 // goes back to it, up to MAX_UNDO strokes. Nothing here checks that the map is playable (see mapProblems).
-import { type Board, type Feature, type Shrine, type Terrain, type Tile, tile, tileEq } from './board';
+import { type Board, type Feature, type Shrine, type Terrain, type Tile, makeTile, tileEq } from './board';
 import { MAX_HEIGHT } from './boardLoader';
 import { MAX_PLAYERS } from './constants';
 import { fromOffsetOddR, hex, hexAdd, hexEq, hexKey, neighbors, toOffsetOddR, type Hex } from './hex';
@@ -60,7 +60,7 @@ export class EditableMap {
     for (let row = 0; row < height; row++)
       for (let col = 0; col < width; col++) {
         const h = fromOffsetOddR(col, row);
-        tiles.set(hexKey(h), tile(h, 0, 'Ground'));
+        tiles.set(hexKey(h), makeTile(h, 0, 'Ground'));
       }
     return new EditableMap(name, tiles, []);
   }
@@ -125,7 +125,7 @@ export class EditableMap {
   addHex(h: Hex): boolean {
     const key = hexKey(h);
     if (this._tiles.has(key)) return false;
-    this._tiles.set(key, tile(h, 0, 'Ground'));
+    this._tiles.set(key, makeTile(h, 0, 'Ground'));
     this.changed();
     return true;
   }

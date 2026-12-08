@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { FormatException } from '../src/errors';
 import { knownAbilityIds } from '../src/abilityRegistry';
 import { loadArmies, loadCards } from '../src/cardLoader';
-import { ABILITY_IDS as A, get, has, settingsInt, settingsOf, settingsText } from '../src/unitCard';
+import { ABILITY_IDS as A, cardAbility, cardHas, settingsInt, settingsOf, settingsText } from '../src/unitCard';
 import { cards, armies } from './helpers/testGames';
 
 const card = (abilities: string) => `[{ "id": "test_card", "name": "Test", "faction": "Ironbound", "kind": "Hero", "figureCount": 1,
@@ -24,9 +24,9 @@ describe('CardLoaderTests', () => {
     const c = loadCards(card(`[{ "id": "flying", "name": "Wings", "text": "Flies." },
              { "id": "mend", "name": "Mend", "text": "Heals." }]`)).get('test_card')!;
     expect(c.abilities.map((a) => a.id)).toEqual(['flying', 'mend']);
-    expect(get(c, A.Flying)!.name).toBe('Wings');
-    expect(has(c, A.Flying) && has(c, A.Mend)).toBe(true); // C# Abilities.Flies(card)
-    expect(has(c, A.Spite)).toBe(false);
+    expect(cardAbility(c, A.Flying)!.name).toBe('Wings');
+    expect(cardHas(c, A.Flying) && cardHas(c, A.Mend)).toBe(true); // C# Abilities.Flies(card)
+    expect(cardHas(c, A.Spite)).toBe(false);
   });
 
   it('ACard_CanHaveNoAbilities', () => {
@@ -65,9 +65,9 @@ describe('CardLoaderTests', () => {
 
   it('SibylVash_IsWatchful', () => {
     const vash = cards().get('sibyl_vash')!;
-    expect(has(vash, A.Watchful)).toBe(true);
-    expect(get(vash, A.Watchful)!.name).toBe('Eyes in the Rust');
-    expect(has(cards().get('kesh_brokenchain')!, A.Watchful)).toBe(false);
+    expect(cardHas(vash, A.Watchful)).toBe(true);
+    expect(cardAbility(vash, A.Watchful)!.name).toBe('Eyes in the Rust');
+    expect(cardHas(cards().get('kesh_brokenchain')!, A.Watchful)).toBe(false);
   });
 
   // ---- tests this port adds ----

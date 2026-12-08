@@ -6,7 +6,7 @@ import { draftCost, draftFigures } from './draft';
 import { ArgumentException } from './errors';
 import { type MatchRules, validateMatchRules } from './matchRules';
 import { nextInt, rng } from './rng';
-import { type UnitCard, hexes } from './unitCard';
+import { type UnitCard, cardHexes } from './unitCard';
 
 /** A seat in a turn draft and how many start-zone hexes it has. */
 export type DraftSeat = { readonly seat: number; readonly zoneSize: number };
@@ -69,7 +69,7 @@ export function draftOptions(s: DraftSession, seat: number): string[] {
   const points = pointsLeft(s, seat);
   const zone = zoneLeft(s, seat);
   return [...s.cards.values()]
-    .filter((c) => !s.taken.has(c.id) && c.points <= points && hexes(c) <= zone)
+    .filter((c) => !s.taken.has(c.id) && c.points <= points && cardHexes(c) <= zone)
     .map((c) => c.id)
     .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
@@ -85,7 +85,7 @@ export function whyCannotStartDraft(
   if (seats.length < 2) return 'A turn draft needs at least two players.';
   if (new Set(seats.map((x) => x.seat)).size !== seats.length) return 'Each seat can draft only once.';
   for (const seat of seats)
-    if (![...cards.values()].some((c) => c.points <= rules.armyPoints && hexes(c) <= seat.zoneSize))
+    if (![...cards.values()].some((c) => c.points <= rules.armyPoints && cardHexes(c) <= seat.zoneSize))
       return `No card fits ${rules.armyPoints} points and a start zone of ${seat.zoneSize}.`;
   return null;
 }
@@ -140,7 +140,7 @@ export function draftPick(s: DraftSession, seat: number, cardId: string): DraftR
   const card = s.cards.get(cardId);
   if (card === undefined) return { session: s, error: 'Unknown card.' };
   if (s.taken.has(cardId)) return { session: s, error: `${card.name} is already taken.` };
-  if (card.points > pointsLeft(s, seat) || hexes(card) > zoneLeft(s, seat))
+  if (card.points > pointsLeft(s, seat) || cardHexes(card) > zoneLeft(s, seat))
     return { session: s, error: `${card.name} doesn't fit your points or start zone.` };
   const next = withState(s, {
     log: [...s.log, { seat, cardId }],

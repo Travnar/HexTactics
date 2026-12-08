@@ -5,7 +5,7 @@ import { AURA_BONUS } from '../src/constants';
 import type { DiceModifier } from '../src/diceModifier';
 import { createGame } from '../src/gameSetup';
 import { type GameState, type PlayerSlot, livingFigures } from '../src/gameState';
-import { ABILITY_IDS, has, withAbility } from '../src/unitCard';
+import { ABILITY_IDS, cardHas, withAbility } from '../src/unitCard';
 import { P, armies, cards, flat, only, place, twoPlayer } from './helpers/testGames';
 
 // 1 Halveth, 2 Orra, 3-5 Sentinels | 6 Kesh, 7 Vell, 8-10 Skirmishers. Orra is given the Gaol Bell for these tests.
@@ -28,7 +28,7 @@ function bell(s: GameState, attacker: number, defender: number): DiceModifier | 
 describe('AuraTests', () => {
   it('RealCard_BellwardenMaud_RingsTheBell', () => {
     const card = cards().get('bellwarden_maud')!;
-    expect(has(card, ABILITY_IDS.GaolBell)).toBe(true);
+    expect(cardHas(card, ABILITY_IDS.GaolBell)).toBe(true);
     expect(card.faction).toBe('Ironbound');
   });
 

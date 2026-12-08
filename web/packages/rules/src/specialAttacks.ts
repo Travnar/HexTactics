@@ -7,7 +7,7 @@ import { openIfOnCoffer } from './coffers';
 import { defenseDice, wounds as woundsFrom } from './combat';
 import type { UseSpecialAttack } from './commands';
 import { OMEN_DIE_SIDES } from './constants';
-import { blades, roll, rollD20, shields } from './dice';
+import { blades, rollDice, rollD20, shields } from './dice';
 import type { GameEvent, SpecialHit } from './events';
 import { sees, seesHex, toward } from './facings';
 import {
@@ -17,7 +17,7 @@ import { applyWounds, burnIfOnLava, checkOwnFigure } from './gameRules';
 import { type Hex, distance, hex, hexAdd, hexEq, hexKey, neighbors } from './hex';
 import { hasLineOfSight, sightBetween } from './lineOfSight';
 import { claimIfOnShrine } from './shrines';
-import { ABILITY_IDS as A, type CardAbility, type UnitCard, get, isPower, isSpecial, settingsInt, settingsText } from './unitCard';
+import { ABILITY_IDS as A, type CardAbility, type UnitCard, cardAbility, isPower, isSpecial, settingsInt, settingsText } from './unitCard';
 import { sortedById } from './util';
 
 const byQThenR = (a: Hex, b: Hex): number => a.q - b.q || a.r - b.r;
@@ -140,10 +140,10 @@ export function doSpecialAttack(s: GameState, c: UseSpecialAttack, events: GameE
 
 function areaAttack(s: GameState, f: Figure, a: CardAbility, target: Hex, events: GameEvent[]): GameState {
   const victims = specialVictims(s, f, a, target);
-  let [atk, rng] = roll(s.rng, settingsInt(a.settings, 'dice', 0));
+  let [atk, rng] = rollDice(s.rng, settingsInt(a.settings, 'dice', 0));
   const hits: SpecialHit[] = [];
   for (const v of victims) {
-    const [def, next] = roll(rng, defenseDice(s, f, v));
+    const [def, next] = rollDice(rng, defenseDice(s, f, v));
     rng = next;
     hits.push({ targetId: v.id, defenseFaces: def, wounds: woundsFrom(blades(atk), shields(def)) });
   }
@@ -156,7 +156,7 @@ function areaAttack(s: GameState, f: Figure, a: CardAbility, target: Hex, events
     if (s.phase === 'GameOver') break;
     const v = s.figures.get(hit.targetId);
     if (v === undefined) continue;
-    const [warded, w] = ward(s, v, hit.wounds, events);
+    const [warded, w] = applyOmenWard(s, v, hit.wounds, events);
     s = applyWounds(warded, v.id, w, events);
   }
   return s;
@@ -170,7 +170,7 @@ function omen(s: GameState, f: Figure, a: CardAbility, target: Hex, events: Game
   const success = r >= needed;
   events.push({ type: 'OmenRolled', figureId: f.id, abilityId: a.id, abilityName: a.name, roll: r, needed, success });
   if (!success) return s;
-  const [warded, w] = ward(s, victim, settingsInt(a.settings, 'wounds', 0), events);
+  const [warded, w] = applyOmenWard(s, victim, settingsInt(a.settings, 'wounds', 0), events);
   return applyWounds(warded, victim.id, w, events);
 }
 
@@ -207,8 +207,8 @@ function arrive(s: GameState, figureId: number, events: GameEvent[]): GameState 
  * Omen Ward: when `wounds` (more than 0) would land on a figure with the ward, it rolls the omen die; on the needed roll
  * the wounds become 0. Returns the state (with the RNG advanced) and the wounds that still land.
  */
-export function ward(s: GameState, target: Figure, wounds: number, events: GameEvent[]): readonly [GameState, number] {
-  const w = wounds <= 0 ? null : get(cardOf(s, target), A.OmenWard);
+export function applyOmenWard(s: GameState, target: Figure, wounds: number, events: GameEvent[]): readonly [GameState, number] {
+  const w = wounds <= 0 ? null : cardAbility(cardOf(s, target), A.OmenWard);
   if (w === null) return [s, wounds];
   const needed = settingsInt(w.settings, 'needed', OMEN_DIE_SIDES);
   const [r, rng] = rollD20(s.rng);

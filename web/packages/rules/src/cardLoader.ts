@@ -9,7 +9,7 @@ import {
   type CardAbility,
   type UnitCard,
   type UnitKind,
-  get,
+  cardAbility,
   settingsText,
 } from './unitCard';
 
@@ -154,7 +154,7 @@ export function loadCards(json: string): ReadonlyMap<string, UnitCard> {
     });
   }
   for (const card of result.values()) {
-    const carry = get(card, A.Carry);
+    const carry = cardAbility(card, A.Carry);
     if (carry === null) continue;
     const missing = carryCards(carry).find((id) => !result.has(id));
     if (missing !== undefined) throw new FormatException(`Card '${card.id}', ability 'carry': no card '${missing}' to carry.`);

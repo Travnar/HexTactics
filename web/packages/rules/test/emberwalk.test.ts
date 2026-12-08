@@ -6,7 +6,7 @@ import type { GameEvent } from '../src/events';
 import type { GameState } from '../src/gameState';
 import { fromOffsetOddR } from '../src/hex';
 import { burns, preview } from '../src/movement';
-import { ABILITY_IDS, has, withAbility as cardWithAbility } from '../src/unitCard';
+import { ABILITY_IDS, cardHas, withAbility as cardWithAbility } from '../src/unitCard';
 import { allOrders, doCmd, endUntilActive, three } from './helpers/driver';
 import { P, cards, flat, only, place, twoPlayer } from './helpers/testGames';
 
@@ -31,7 +31,7 @@ const ofType = <T extends GameEvent['type']>(events: readonly GameEvent[], type:
 describe('EmberwalkTests', () => {
   it('RealCard_CinderbornRaiders_Emberwalk', () => {
     const card = cards().get('cinderborn_raiders')!;
-    expect(has(card, ABILITY_IDS.Emberwalk)).toBe(true);
+    expect(cardHas(card, ABILITY_IDS.Emberwalk)).toBe(true);
     expect(card.kind).toBe('Squad');
     expect(card.faction).toBe('Unfettered');
   });

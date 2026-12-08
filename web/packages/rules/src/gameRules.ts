@@ -7,7 +7,7 @@ import { carryProblem, setDown } from './carrying';
 import { openIfOnCoffer } from './coffers';
 import { attackDice, canAttack, defenseDice, wounds as woundsFrom } from './combat';
 import { DISENGAGE_DICE, LAVA_WOUNDS, MEND_HEAL, ORDERS_PER_ROUND, SPITE_WOUNDS } from './constants';
-import { blades, roll, rollD20, shields } from './dice';
+import { blades, rollDice, rollD20, shields } from './dice';
 import type { AssignOrders, AttackFigure, Command, EndActivation, MoveFigure, TurnFigure } from './commands';
 import { disengageStrikers, footprintAt, takeOffStrikers } from './disengage';
 import type { ApplyResult, GameEvent } from './events';
@@ -18,7 +18,7 @@ import {
 import { type Hex, hexEq, hexKey } from './hex';
 import { burns, defaultFacing, fallDice, landingFacings, reachable, tailFor } from './movement';
 import { claimIfOnShrine } from './shrines';
-import { doSpecialAttack, ward } from './specialAttacks';
+import { doSpecialAttack, applyOmenWard } from './specialAttacks';
 
 /** A handler's result: the new state and an error, or null when the command succeeded. */
 type Outcome = readonly [GameState, string | null];
@@ -249,7 +249,7 @@ function doMove(s: GameState, m: MoveFigure, events: GameEvent[]): Outcome {
     if (dice > 0) {
       events.push({ type: 'FigureMoved', figureId: fig.id, path: segment });
       segment = [];
-      const [faces, r] = roll(s.rng, dice);
+      const [faces, r] = rollDice(s.rng, dice);
       s = { ...s, rng: r };
       const w = blades(faces);
       events.push({ type: 'FigureFell', figureId: fig.id, at: step, levels: heightAt(s, at) - heightAt(s, step), faces, wounds: w });
@@ -278,7 +278,7 @@ function doMove(s: GameState, m: MoveFigure, events: GameEvent[]): Outcome {
 function strikeMover(s: GameState, moverId: number, strikers: readonly number[], events: GameEvent[]): [GameState, boolean] {
   for (const strikerId of strikers) {
     if (!s.figures.has(strikerId)) continue;
-    const [faces, r] = roll(s.rng, DISENGAGE_DICE);
+    const [faces, r] = rollDice(s.rng, DISENGAGE_DICE);
     s = { ...s, rng: r };
     const w = blades(faces);
     events.push({ type: 'DisengageStruck', strikerId, moverId, faces, wounds: w });
@@ -351,8 +351,8 @@ function doAttack(s: GameState, a: AttackFigure, events: GameEvent[]): Outcome {
 
   const atkDice = attackDice(s, attacker, target);
   const defDice = defenseDice(s, attacker, target);
-  const [atk, rng1] = roll(s.rng, atkDice);
-  const [def, rng2] = roll(rng1, defDice);
+  const [atk, rng1] = rollDice(s.rng, atkDice);
+  const [def, rng2] = rollDice(rng1, defDice);
   let w = woundsFrom(blades(atk), shields(def));
   s = {
     ...s,
@@ -365,7 +365,7 @@ function doAttack(s: GameState, a: AttackFigure, events: GameEvent[]): Outcome {
     },
   };
   events.push({ type: 'AttackResolved', attackerId: attacker.id, targetId: target.id, attackFaces: atk, defenseFaces: def, wounds: w });
-  [s, w] = ward(s, target, w, events);
+  [s, w] = applyOmenWard(s, target, w, events);
   s = applyWounds(s, target.id, w, events);
   if (s.phase !== 'GameOver' && w > 0 && s.figures.has(target.id))
     s = afterWoundingAttack(s, attacker, s.figures.get(target.id)!, events);

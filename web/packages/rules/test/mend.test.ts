@@ -5,7 +5,7 @@ import type { GameEvent } from '../src/events';
 import { createGame } from '../src/gameSetup';
 import { type GameState, type PlayerSlot, cardOf, livingFigures } from '../src/gameState';
 import { fromOffsetOddR } from '../src/hex';
-import { ABILITY_IDS, has, withAbility } from '../src/unitCard';
+import { ABILITY_IDS, cardHas, withAbility } from '../src/unitCard';
 import { allOrders, doCmd, endUntilActive, three } from './helpers/driver';
 import { P, armies, cards, faceToward, flat, place, twoPlayer } from './helpers/testGames';
 
@@ -33,7 +33,7 @@ const woundsOf = (s: GameState, id: number): number => s.figures.get(id)!.wounds
 describe('MendTests', () => {
   it('RealCard_SisterCorve_Mends', () => {
     const card = cards().get('sister_corve')!;
-    expect(has(card, ABILITY_IDS.Mend)).toBe(true);
+    expect(cardHas(card, ABILITY_IDS.Mend)).toBe(true);
     expect(card.kind).toBe('Hero');
     expect(card.faction).toBe('Ironbound');
   });

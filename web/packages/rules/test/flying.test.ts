@@ -7,7 +7,7 @@ import type { DisengageStruck, GameEvent } from '../src/events';
 import type { GameState } from '../src/gameState';
 import { fromOffsetOddR, hexKey } from '../src/hex';
 import { preview, reachable } from '../src/movement';
-import { ABILITY_IDS, has, withAbility } from '../src/unitCard';
+import { ABILITY_IDS, cardHas, withAbility } from '../src/unitCard';
 import { allOrders, doCmd, endUntilActive, three } from './helpers/driver';
 import { P, cards, flat, only, place, twoPlayer } from './helpers/testGames';
 
@@ -32,7 +32,7 @@ const ofType = <T extends GameEvent['type']>(events: GameEvent[], type: T) =>
 describe('FlyingTests', () => {
   it('RealCard_GallowsKite_Flies', () => {
     const card = cards().get('gallows_kite')!;
-    expect(has(card, ABILITY_IDS.Flying)).toBe(true);
+    expect(cardHas(card, ABILITY_IDS.Flying)).toBe(true);
     expect(flies(card)).toBe(true);
     expect(flies(cards().get('warden_halveth')!)).toBe(false);
   });

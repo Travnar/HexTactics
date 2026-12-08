@@ -6,7 +6,7 @@ export type DieFace = 'Blade' | 'Shield' | 'Crest' | 'Blank';
 
 export const DIE_FACES: readonly DieFace[] = ['Blade', 'Blade', 'Shield', 'Shield', 'Crest', 'Blank'];
 
-export function roll(r: Rng, count: number): [DieFace[], Rng] {
+export function rollDice(r: Rng, count: number): [DieFace[], Rng] {
   const result: DieFace[] = [];
   const n = Math.max(0, count);
   for (let i = 0; i < n; i++) {

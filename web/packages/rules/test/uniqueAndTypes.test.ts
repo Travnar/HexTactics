@@ -7,7 +7,7 @@ import { loadCards } from '../src/cardLoader';
 import { validateDraft } from '../src/draft';
 import { createGame, unitId } from '../src/gameSetup';
 import { livingFigures } from '../src/gameState';
-import { ABILITY_IDS, type Army, get } from '../src/unitCard';
+import { ABILITY_IDS, type Army, cardAbility } from '../src/unitCard';
 import { P, cards, flat, place, slots, twoPlayer } from './helpers/testGames';
 import { doCmd } from './helpers/driver';
 
@@ -57,7 +57,7 @@ describe('UniqueAndTypesTests', () => {
   it('ATypedBell_RingsOnlyForItsKin', () => {
     // Orra gets Ilke's Ember Hymn (Ashborn only). Her teammates: Halveth (Human) and a Sentinel (Human); Kesh is the foe.
     let s = twoPlayer(1n, flat(14, 10));
-    const hymn = get(cards().get('ilke_ashmother')!, ABILITY_IDS.GaolBell)!;
+    const hymn = cardAbility(cards().get('ilke_ashmother')!, ABILITY_IDS.GaolBell)!;
     s = { ...s, cards: new Map(s.cards).set('chainspeaker_orra', { ...s.cards.get('chainspeaker_orra')!, abilities: [hymn] }) };
     s = place(place(place(s, 2, 3, 5), 1, 4, 5), 6, 5, 5);
     expect(bellFor(s, s.figures.get(1)!)).toBeNull();

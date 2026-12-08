@@ -1,7 +1,7 @@
 // Ported from tests/Tactics.Rules.Tests/SetupTests.cs
 import { describe, expect, it } from 'vitest';
 import type { Board, Tile } from '../src/board';
-import { tile } from '../src/board';
+import { makeTile } from '../src/board';
 import { carryCards } from '../src/carrying';
 import { MAX_PLAYERS } from '../src/constants';
 import { ArgumentException } from '../src/errors';
@@ -12,7 +12,7 @@ import {
   type GameState, type PlayerSlot,
 } from '../src/gameState';
 import { hex, hexEq, hexKey } from '../src/hex';
-import { ABILITY_IDS, get, has, settingsInt } from '../src/unitCard';
+import { ABILITY_IDS, cardAbility, cardHas, settingsInt } from '../src/unitCard';
 import { sortedById } from '../src/util';
 import { P, armies, cards, fig, flat, ridge, slots, twoPlayer } from './helpers/testGames';
 
@@ -21,13 +21,13 @@ describe('SetupTests', () => {
     const c = cards();
     expect(c.size).toBe(23);
     expect(c.get('old_tether')!.size).toBe(2);
-    expect(settingsInt(get(c.get('ossery_linkbinder')!, ABILITY_IDS.Exchange)!.settings, 'range', 0)).toBe(4);
-    expect(settingsInt(get(c.get('tamsin_slipchain')!, ABILITY_IDS.Blink)!.settings, 'range', 0)).toBe(4);
-    expect(has(c.get('vessa_ashwhisper')!, ABILITY_IDS.Raise)).toBe(true);
-    expect(carryCards(get(c.get('brakka_haulbreaker')!, ABILITY_IDS.Carry)!)).toEqual(['ashmark_skirmishers']);
+    expect(settingsInt(cardAbility(c.get('ossery_linkbinder')!, ABILITY_IDS.Exchange)!.settings, 'range', 0)).toBe(4);
+    expect(settingsInt(cardAbility(c.get('tamsin_slipchain')!, ABILITY_IDS.Blink)!.settings, 'range', 0)).toBe(4);
+    expect(cardHas(c.get('vessa_ashwhisper')!, ABILITY_IDS.Raise)).toBe(true);
+    expect(carryCards(cardAbility(c.get('brakka_haulbreaker')!, ABILITY_IDS.Carry)!)).toEqual(['ashmark_skirmishers']);
     const kesh = c.get('kesh_brokenchain')!;
     expect([kesh.life, kesh.move, kesh.range, kesh.attack, kesh.defense, kesh.climb]).toEqual([6, 5, 1, 4, 2, 2]);
-    expect(has(kesh, 'leap')).toBe(true);
+    expect(cardHas(kesh, 'leap')).toBe(true);
     const sk = c.get('ashmark_skirmishers')!;
     expect(sk.kind).toBe('Squad');
     expect(sk.figureCount).toBe(3);
@@ -145,7 +145,7 @@ describe('SetupTests', () => {
   it('[web] board center rounds half to even', () => {
     const board = (...hexes: [number, number][]): Board => ({
       name: 'T',
-      tiles: new Map<string, Tile>(hexes.map(([q, r]) => [hexKey(hex(q, r)), tile(hex(q, r), 0, 'Ground')] as const)),
+      tiles: new Map<string, Tile>(hexes.map(([q, r]) => [hexKey(hex(q, r)), makeTile(hex(q, r), 0, 'Ground')] as const)),
       startZones: [],
     });
     expect(boardCenter(board([0, 0], [1, 0]))).toEqual(hex(0, 0)); // mean q 0.5 -> 0

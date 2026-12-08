@@ -260,7 +260,7 @@ export function landingFacings(s: GameState, f: Figure, destination: Hex): reado
     const tile = tileAt(s.board, t);
     if (tile === undefined || tile.feature !== 'None') continue;
     const o = figureAt(s, t);
-    if ((o === null || o.id === f.id) && level(s, destination, t)) result.push(i);
+    if ((o === null || o.id === f.id) && isLevel(s, destination, t)) result.push(i);
   }
   return result;
 }
@@ -301,7 +301,7 @@ export const walkedTail = (f: Figure, path: readonly Hex[]): Hex => (path.length
  * A large figure only stands where its two hexes are the same height: it may straddle a rise while it moves, but it
  * never stops (or starts the game) half on one level and half on another.
  */
-export const level = (s: GameState, head: Hex, tail: Hex): boolean => heightAt(s, head) === heightAt(s, tail);
+export const isLevel = (s: GameState, head: Hex, tail: Hex): boolean => heightAt(s, head) === heightAt(s, tail);
 
 /**
  * What moving the figure to `destination` would do, without doing it: the path the rules walk, its move cost, and the

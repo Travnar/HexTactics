@@ -5,7 +5,7 @@ import { attackFigure } from '../src/commands';
 import type { GameEvent } from '../src/events';
 import type { GameState } from '../src/gameState';
 import { legalCommandsForTurn } from '../src/legalCommands';
-import { ABILITY_IDS, has, withAbility } from '../src/unitCard';
+import { ABILITY_IDS, cardHas, withAbility } from '../src/unitCard';
 import { allOrders, doCmd, endUntilActive, reject, three } from './helpers/driver';
 import { P, cards, flat, only, place, twoPlayer } from './helpers/testGames';
 
@@ -23,7 +23,7 @@ function ready(ability: string = ABILITY_IDS.TwinShot, withSkirmisher = false): 
 describe('TwinShotTests', () => {
   it('RealCard_Wrenna_TwinQuarrels', () => {
     const card = cards().get('wrenna_twin_quarrels')!;
-    expect(has(card, ABILITY_IDS.TwinShot)).toBe(true);
+    expect(cardHas(card, ABILITY_IDS.TwinShot)).toBe(true);
     expect(card.kind).toBe('Hero');
     expect(attacksPerActivation(card)).toBe(2);
   });

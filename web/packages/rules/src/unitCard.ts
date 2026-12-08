@@ -68,7 +68,7 @@ export type CardAbility = {
 };
 
 /** C# `CardAbility.Of`. */
-export function cardAbility(id: string, name?: string | null, settings?: AbilitySettings | null): CardAbility {
+export function makeAbility(id: string, name?: string | null, settings?: AbilitySettings | null): CardAbility {
   return { id, name: name ?? id, text: '', settings: settings ?? EMPTY_SETTINGS };
 }
 
@@ -98,12 +98,12 @@ export type UnitCard = {
 };
 
 /** Start-zone hexes the unit's figures need. */
-export const hexes = (card: UnitCard): number => card.figureCount * card.size;
+export const cardHexes = (card: UnitCard): number => card.figureCount * card.size;
 
-export const has = (card: UnitCard, abilityId: string): boolean => card.abilities.some((a) => a.id === abilityId);
+export const cardHas = (card: UnitCard, abilityId: string): boolean => card.abilities.some((a) => a.id === abilityId);
 
 /** The card's first ability with this id, or null. */
-export const get = (card: UnitCard, abilityId: string): CardAbility | null =>
+export const cardAbility = (card: UnitCard, abilityId: string): CardAbility | null =>
   card.abilities.find((a) => a.id === abilityId) ?? null;
 
 /** A copy of the card whose only ability is `abilityId` (named after it unless a name is given). */

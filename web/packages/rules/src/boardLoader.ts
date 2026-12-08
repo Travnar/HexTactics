@@ -1,7 +1,7 @@
 // Ported from src/Tactics.Rules/BoardLoader.cs. Loads a map from JSON. Rows are "odd-r" offset rows; "heights" holds
 // digits 0-6 ('.' = hole), "terrain" holds G/R/W/L/I, the optional "features" holds ./T/B/M, the optional "shrines"
 // holds ./E/I/W/C (none, Ember, Iron, Wind, a sealed coffer), "startZones" is a list of zones of [col,row] pairs.
-import { type Board, type Feature, type Shrine, type Terrain, type Tile, tile } from './board';
+import { type Board, type Feature, type Shrine, type Terrain, type Tile, makeTile } from './board';
 import { FormatException } from './errors';
 import { fromOffsetOddR, hexKey, type Hex } from './hex';
 
@@ -128,7 +128,7 @@ export function loadBoard(json: string): Board {
         }
       }
       const h = fromOffsetOddR(col, row);
-      tiles.set(hexKey(h), tile(h, hc.charCodeAt(0) - 48, t, f, sh, coffer));
+      tiles.set(hexKey(h), makeTile(h, hc.charCodeAt(0) - 48, t, f, sh, coffer));
     }
   }
 

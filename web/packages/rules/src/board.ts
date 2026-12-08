@@ -29,7 +29,7 @@ export type Tile = {
 };
 
 /** Builds a tile with the C# constructor's defaults. */
-export function tile(
+export function makeTile(
   hex: Hex,
   height: number,
   terrain: Terrain,

@@ -1,6 +1,6 @@
 // Ported from src/Tactics.Rules/Draft.cs (the Draft class). Pure queries for drafting an army under a point budget.
 import type { DraftStyle } from './matchRules';
-import { type UnitCard, hexes } from './unitCard';
+import { type UnitCard, cardHexes } from './unitCard';
 
 /** Total points of the given cards. Every id must be a known card. */
 export function draftCost(cards: ReadonlyMap<string, UnitCard>, cardIds: readonly string[]): number {
@@ -12,7 +12,7 @@ export function draftCost(cards: ReadonlyMap<string, UnitCard>, cardIds: readonl
 /** Start-zone hexes the given cards need: one per figure, two for a large one. Every id must be a known card. */
 export function draftFigures(cards: ReadonlyMap<string, UnitCard>, cardIds: readonly string[]): number {
   let sum = 0;
-  for (const id of cardIds) sum += hexes(cards.get(id) as UnitCard);
+  for (const id of cardIds) sum += cardHexes(cards.get(id) as UnitCard);
   return sum;
 }
 

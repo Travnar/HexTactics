@@ -1,5 +1,5 @@
 // Ported from src/Tactics.Rules/CardSearch.cs. Searching, filtering and sorting unit cards for the draft screen.
-import { ABILITY_IDS, type UnitCard, type UnitKind, has, isSpecial } from './unitCard';
+import { ABILITY_IDS, type UnitCard, type UnitKind, cardHas, isSpecial } from './unitCard';
 
 /** How the draft's card list is ordered. Ties always go by name, then id. */
 export type CardSort = 'Cost' | 'Name' | 'Faction' | 'Life';
@@ -66,7 +66,7 @@ export function findCards(cards: ReadonlyMap<string, UnitCard>, query: Partial<C
       && (q.kinds.size === 0 || q.kinds.has(c.kind))
       && (!q.ranged || c.range > 1)
       && (!q.special || c.abilities.some(isSpecial))
-      && (!q.flying || has(c, ABILITY_IDS.Flying))
+      && (!q.flying || cardHas(c, ABILITY_IDS.Flying))
       && (q.maxCost === null || c.points <= q.maxCost),
   );
   const primary = (a: UnitCard, b: UnitCard): number => {

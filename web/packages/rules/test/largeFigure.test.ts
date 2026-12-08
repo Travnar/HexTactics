@@ -16,7 +16,7 @@ import { sightBetween } from '../src/lineOfSight';
 import { shrinesHeld } from '../src/shrines';
 import { landingFacings, preview, reachable, tailAfter, tailFor } from '../src/movement';
 import { specialTargets, specialVictims } from '../src/specialAttacks';
-import { ABILITY_IDS, cardAbility, settingsOf } from '../src/unitCard';
+import { ABILITY_IDS, makeAbility, settingsOf } from '../src/unitCard';
 import { sortedById } from '../src/util';
 import { P, faceToward, place } from './helpers/testGames';
 import { doCmd } from './helpers/driver';
@@ -182,7 +182,7 @@ describe('LargeFigureTests', () => {
 
   it('AnAreaAttackCatchesItOnce_EvenWithBothHexesInside', () => {
     const s = ready();
-    const burst = cardAbility(ABILITY_IDS.AreaAttack, 'Burst', settingsOf(['shape', 'burst'], ['dice', 2], ['range', 6], ['radius', 1]));
+    const burst = makeAbility(ABILITY_IDS.AreaAttack, 'Burst', settingsOf(['shape', 'burst'], ['dice', 2], ['range', 6], ['radius', 1]));
     const victims = specialVictims(s, s.figures.get(2)!, burst, H(5, 4));
     expect(victims.filter((v) => v.id === 1)).toHaveLength(1);
   });
@@ -196,7 +196,7 @@ describe('LargeFigureTests', () => {
 
   it('Exchange_NeverSwapsWithIt', () => {
     const s = place(ready(), 2, 7, 4);
-    const exchange = cardAbility(ABILITY_IDS.Exchange, 'Swap', settingsOf(['range', 4]));
+    const exchange = makeAbility(ABILITY_IDS.Exchange, 'Swap', settingsOf(['range', 4]));
     const targets = specialTargets(s, s.figures.get(2)!, exchange);
     expect(targets.some((h) => hexEq(h, H(5, 4)))).toBe(false);
     expect(targets.some((h) => hexEq(h, H(4, 4)))).toBe(false);
@@ -204,7 +204,7 @@ describe('LargeFigureTests', () => {
 
   it('Blink_NeverLandsOnItsTail', () => {
     const s = place(ready(), 2, 7, 4);
-    const blink = cardAbility(ABILITY_IDS.Blink, 'Blink', settingsOf(['range', 4]));
+    const blink = makeAbility(ABILITY_IDS.Blink, 'Blink', settingsOf(['range', 4]));
     expect(specialTargets(s, s.figures.get(2)!, blink).some((h) => hexEq(h, H(4, 4)))).toBe(false);
   });
 });

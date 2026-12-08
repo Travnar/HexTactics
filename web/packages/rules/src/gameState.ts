@@ -3,7 +3,7 @@
 // `sortedById`, which matches the enumeration order of C#'s ImmutableDictionary<int, Figure> (see PORT-NOTES.md).
 import { type Board, type CofferFace, type PlayerId, type TeamId, tileAt } from './board';
 import { ORDERS_PER_ROUND } from './constants';
-import { type Hex, distance, hexEq } from './hex';
+import { type Hex, distance, hexEq, hexKey } from './hex';
 import type { MatchRules } from './matchRules';
 import type { Rng } from './rng';
 import type { UnitCard } from './unitCard';
@@ -109,9 +109,9 @@ export const activePlayer = (s: GameState): PlayerId => s.turnOrder[s.turnIndex 
 
 export const activeOrderIndex = (s: GameState): number => Math.trunc(s.turnIndex / s.turnOrder.length);
 
-export const slot = (s: GameState, p: PlayerId): PlayerSlot => s.players[p]!;
+export const playerSlot = (s: GameState, p: PlayerId): PlayerSlot => s.players[p]!;
 
-export const teamOf = (s: GameState, p: PlayerId): TeamId => slot(s, p).team;
+export const teamOf = (s: GameState, p: PlayerId): TeamId => playerSlot(s, p).team;
 
 export const areEnemies = (s: GameState, a: PlayerId, b: PlayerId): boolean => teamOf(s, a) !== teamOf(s, b);
 
@@ -119,7 +119,26 @@ export const heightAt = (s: GameState, h: Hex): number => tileAt(s.board, h)?.he
 
 /** The lowest-id figure standing on the hex (C# `FirstOrDefault` over the id-ordered dictionary), or null. */
 export function figureAt(s: GameState, h: Hex): Figure | null {
-  return sortedById(s.figures).find((f) => standsOn(f, h)) ?? null;
+  return figureIndex(s.figures).get(hexKey(h)) ?? null;
+}
+
+const indexCache = new WeakMap<ReadonlyMap<number, Figure>, ReadonlyMap<string, Figure>>();
+
+/** hexKey to figure over head and tail hexes. Built in ascending id order without overwriting, so the lowest id wins. */
+function figureIndex(figures: ReadonlyMap<number, Figure>): ReadonlyMap<string, Figure> {
+  let idx = indexCache.get(figures);
+  if (idx === undefined) {
+    const m = new Map<string, Figure>();
+    for (const f of sortedById(figures)) {
+      for (const h of f.tail !== null ? [f.hex, f.tail] : [f.hex]) {
+        const k = hexKey(h);
+        if (!m.has(k)) m.set(k, f);
+      }
+    }
+    idx = m;
+    indexCache.set(figures, idx);
+  }
+  return idx;
 }
 
 /** A figure's height: the higher of its hexes for a large figure. */

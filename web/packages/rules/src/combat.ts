@@ -8,7 +8,7 @@ import { type Figure, type GameState, areEnemies, cardOf, figureDistance, footpr
 import { type Hex, distance } from './hex';
 import { sightBetween } from './lineOfSight';
 import { shrineBonus } from './shrines';
-import { ABILITY_IDS, get } from './unitCard';
+import { ABILITY_IDS, cardAbility } from './unitCard';
 
 export function canAttack(s: GameState, attacker: Figure, target: Figure): boolean {
   if (attacker.id === target.id) return false;
@@ -48,7 +48,7 @@ export function defenseModifiers(s: GameState, attacker: Figure, defender: Figur
     mods.push(diceModifier('HigherGround', HEIGHT_BONUS_DICE));
   for (const { name, dice } of defenseBonuses(s, attacker, defender)) mods.push(diceModifier('Ability', dice, name));
   const bell = bellFor(s, defender);
-  if (bell !== null) mods.push(diceModifier('Ability', AURA_BONUS, get(cardOf(s, bell), ABILITY_IDS.GaolBell)!.name));
+  if (bell !== null) mods.push(diceModifier('Ability', AURA_BONUS, cardAbility(cardOf(s, bell), ABILITY_IDS.GaolBell)!.name));
   const iron = shrineBonus(s, ownerOf(s, defender), 'Iron');
   if (iron > 0) mods.push(diceModifier('Shrine', iron, null, 'Iron'));
   const footing = footingDefense(s, defender.hex);

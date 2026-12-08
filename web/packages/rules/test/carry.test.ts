@@ -12,7 +12,7 @@ import type { GameEvent } from '../src/events';
 import { createGame } from '../src/gameSetup';
 import type { GameState } from '../src/gameState';
 import { type Hex, fromOffsetOddR, hexEq } from '../src/hex';
-import { ABILITY_IDS, EMPTY_SETTINGS, get } from '../src/unitCard';
+import { ABILITY_IDS, EMPTY_SETTINGS, cardAbility } from '../src/unitCard';
 import { allOrders, doCmd, endUntilActive, reject, three } from './helpers/driver';
 import { carryReady as ready, haul } from './helpers/specials';
 import { P, armies, cards, flat, place, slots } from './helpers/testGames';
@@ -37,7 +37,7 @@ describe('CarryTests', () => {
          "attack": 1, "defense": 1, "climb": 1, "points": 1,
          "abilities": [{ "id": "carry", "settings": { "maxFigures": 2, "cards": ["%"] } }] }]`;
     const cs = loadCards(json.replace('%', 'a'));
-    expect(carryCards(get(cs.get('a')!, ABILITY_IDS.Carry)!)).toEqual(['a']);
+    expect(carryCards(cardAbility(cs.get('a')!, ABILITY_IDS.Carry)!)).toEqual(['a']);
     let missing: unknown;
     try {
       loadCards(json.replace('%', 'nobody'));

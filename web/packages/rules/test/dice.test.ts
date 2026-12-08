@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blades, DIE_FACES, roll, rollD20, shields, type DieFace } from '../src/dice';
+import { blades, DIE_FACES, rollDice, rollD20, shields, type DieFace } from '../src/dice';
 import { nextInt, rng, type Rng } from '../src/rng';
 
 describe('DiceTests', () => {
@@ -34,7 +34,7 @@ describe('DiceTests', () => {
   });
 
   it('Roll_Distribution_IsRoughlyHalfBlades', () => {
-    const [faces] = roll(rng(42n), 60_000);
+    const [faces] = rollDice(rng(42n), 60_000);
     expect(faces.length).toBe(60_000);
     const b = blades(faces) / 60_000;
     const s = shields(faces) / 60_000;
@@ -67,7 +67,7 @@ describe('DiceTests', () => {
 
   it('Roll_Zero_IsEmpty', () => {
     const r: Rng = rng(5n);
-    const [faces, next] = roll(r, 0);
+    const [faces, next] = rollDice(r, 0);
     expect(faces).toEqual([]);
     expect(next).toEqual(r);
   });

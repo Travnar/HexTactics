@@ -13,7 +13,7 @@ import { type GameState, cardOf } from '../src/gameState';
 import { distance, fromOffsetOddR, hexEq } from '../src/hex';
 import { legalCommandsForTurn } from '../src/legalCommands';
 import { specialArea, specialTargets } from '../src/specialAttacks';
-import { ABILITY_IDS as A, type CardAbility, cardAbility, get, has, settingsInt, settingsOf, settingsText } from '../src/unitCard';
+import { ABILITY_IDS as A, type CardAbility, makeAbility, cardAbility, cardHas, settingsInt, settingsOf, settingsText } from '../src/unitCard';
 import { allOrders, doCmd, endUntilActive, reject, three } from './helpers/driver';
 import { P, cards, face, flat, only, place, twoPlayer } from './helpers/testGames';
 
@@ -25,9 +25,9 @@ function ready(special: CardAbility, seed = 1n, board?: Board): GameState {
   return { ...s, cards: new Map(s.cards).set('chainspeaker_orra', { ...s.cards.get('chainspeaker_orra')!, abilities: [special] }) };
 }
 
-const Line3 = cardAbility(A.AreaAttack, 'Chainfire', settingsOf(['shape', 'line'], ['length', 3], ['dice', 3]));
-const Burst = cardAbility(A.AreaAttack, 'Firepot', settingsOf(['shape', 'burst'], ['range', 5], ['radius', 1], ['dice', 2]));
-const Omen = cardAbility(A.OmenStrike, 'Hex of Rust', settingsOf(['range', 5], ['needed', 11], ['wounds', 2]));
+const Line3 = makeAbility(A.AreaAttack, 'Chainfire', settingsOf(['shape', 'line'], ['length', 3], ['dice', 3]));
+const Burst = makeAbility(A.AreaAttack, 'Firepot', settingsOf(['shape', 'burst'], ['range', 5], ['radius', 1], ['dice', 2]));
+const Omen = makeAbility(A.OmenStrike, 'Hex of Rust', settingsOf(['range', 5], ['needed', 11], ['wounds', 2]));
 
 const H = fromOffsetOddR;
 
@@ -171,7 +171,7 @@ describe('SpecialAttackTests', () => {
 
   it('OmenWard_CanTurnAsideAnAttacksWounds', () => {
     let warded = 0, struck = 0;
-    const ward = cardAbility(A.OmenWard, 'Turn the Blow', settingsOf(['needed', 11]));
+    const ward = makeAbility(A.OmenWard, 'Turn the Blow', settingsOf(['needed', 11]));
     for (let seed = 1n; seed <= 60n; seed++) {
       let s = twoPlayer(seed, flat(14, 10));
       [s] = allOrders(s, three('warden_halveth'), three('kesh_brokenchain'));
@@ -204,10 +204,10 @@ describe('SpecialAttackTests', () => {
 
   it('RealCards_UseTheSpecialAttacks', () => {
     const cs = cards();
-    expect(has(cs.get('ruinmaw')!, A.Flying) && has(cs.get('ruinmaw')!, A.AreaAttack)).toBe(true);
-    expect(settingsText(get(cs.get('master_grell')!, A.AreaAttack)!.settings, 'shape', '')).toBe('burst');
-    expect(settingsInt(get(cs.get('sibyl_vash')!, A.OmenStrike)!.settings, 'needed', 0)).toBe(13);
-    expect(settingsInt(get(cs.get('linkward_guard')!, A.OmenWard)!.settings, 'needed', 0)).toBe(15);
+    expect(cardHas(cs.get('ruinmaw')!, A.Flying) && cardHas(cs.get('ruinmaw')!, A.AreaAttack)).toBe(true);
+    expect(settingsText(cardAbility(cs.get('master_grell')!, A.AreaAttack)!.settings, 'shape', '')).toBe('burst');
+    expect(settingsInt(cardAbility(cs.get('sibyl_vash')!, A.OmenStrike)!.settings, 'needed', 0)).toBe(13);
+    expect(settingsInt(cardAbility(cs.get('linkward_guard')!, A.OmenWard)!.settings, 'needed', 0)).toBe(15);
   });
 
   it('AreaAttack_NeedsItsShapeAndDice', () => {

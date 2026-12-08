@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { hex, hexEq, hexKey } from '../src/hex';
 import { nextInt, nextU64, rng } from '../src/rng';
-import { roundHalfEven, truncDiv } from '../src/util';
+import { figureAt } from '../src/gameState';
+import { roundHalfEven, sortedById, truncDiv } from '../src/util';
+import { largeReady } from './helpers/largeFigure';
 
 describe('numbers', () => {
   it('[web] rng seed 0 first value', () => {
@@ -39,5 +41,22 @@ describe('numbers', () => {
   it('[web] hexEq by value', () => {
     expect(hexEq(hex(1, 2), hex(1, 2))).toBe(true);
     expect(new Map([[hexKey(hex(1, 2)), 'x']]).get(hexKey(hex(1, 2)))).toBe('x');
+  });
+});
+
+describe('[web] memoised lookups', () => {
+  it('sortedById returns the same frozen array for the same map', () => {
+    const m = new Map([[2, 'b'], [1, 'a']]);
+    expect(sortedById(m)).toBe(sortedById(m));
+    expect(Object.isFrozen(sortedById(m))).toBe(true);
+    expect(sortedById(m)).toEqual(['a', 'b']);
+  });
+
+  it('figureAt finds a large figure by its tail', () => {
+    const s = largeReady();
+    const f = s.figures.get(1)!;
+    expect(f.tail).not.toBeNull();
+    expect(figureAt(s, f.tail!)?.id).toBe(1);
+    expect(figureAt(s, f.hex)?.id).toBe(1);
   });
 });

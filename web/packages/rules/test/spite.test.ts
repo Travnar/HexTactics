@@ -5,7 +5,7 @@ import { SPITE_WOUNDS } from '../src/constants';
 import { blades, shields } from '../src/dice';
 import type { GameEvent } from '../src/events';
 import { type GameState, cardOf } from '../src/gameState';
-import { ABILITY_IDS, has, withAbility } from '../src/unitCard';
+import { ABILITY_IDS, cardHas, withAbility } from '../src/unitCard';
 import { allOrders, doCmd, endUntilActive, three } from './helpers/driver';
 import { P, cards, flat, only, place, twoPlayer } from './helpers/testGames';
 
@@ -23,7 +23,7 @@ const ofType = <T extends GameEvent['type']>(events: readonly GameEvent[], type:
 describe('SpiteTests', () => {
   it('RealCard_BrannocTheUnbowed_HasSpite', () => {
     const card = cards().get('brannoc_unbowed')!;
-    expect(has(card, ABILITY_IDS.Spite)).toBe(true);
+    expect(cardHas(card, ABILITY_IDS.Spite)).toBe(true);
     expect(card.faction).toBe('Unfettered');
   });
 

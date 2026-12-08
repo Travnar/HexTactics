@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Tile, tile } from '../src/board';
+import { type Tile, makeTile } from '../src/board';
 import { MAX_HEIGHT, loadBoard } from '../src/boardLoader';
 import { boardToJson } from '../src/boardWriter';
 import { MAX_PLAYERS } from '../src/constants';
@@ -151,7 +151,7 @@ describe('EditableMapTests', () => {
     expect(has(map.edgeHexes(), outside)).toBe(true);
     expect(map.addHex(outside)).toBe(true);
     expect(map.addHex(outside)).toBe(false);
-    expect(map.tiles.get(hexKey(outside))).toEqual(tile(outside, 0, 'Ground'));
+    expect(map.tiles.get(hexKey(outside))).toEqual(makeTile(outside, 0, 'Ground'));
     expect(has(map.edgeHexes(), outside)).toBe(false);
 
     map.setZone(H(2, 2), 0);

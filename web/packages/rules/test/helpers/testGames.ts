@@ -1,5 +1,5 @@
 // Test helper (C# counterpart: tests/Tactics.Rules.Tests/TestGames.cs).
-import { type Board, type PlayerId, type Terrain, tile } from '../../src/board';
+import { type Board, type PlayerId, type Terrain, makeTile } from '../../src/board';
 import { loadBoard } from '../../src/boardLoader';
 import { loadArmies, loadCards } from '../../src/cardLoader';
 import { createGame } from '../../src/gameSetup';
@@ -28,11 +28,11 @@ export function flat(
   heightAt?: (c: number, r: number) => number,
   terrainAt?: (c: number, r: number) => Terrain,
 ): Board {
-  const tiles = new Map<string, ReturnType<typeof tile>>();
+  const tiles = new Map<string, ReturnType<typeof makeTile>>();
   for (let r = 0; r < height; r++)
     for (let c = 0; c < width; c++) {
       const h = fromOffsetOddR(c, r);
-      tiles.set(hexKey(h), tile(h, heightAt?.(c, r) ?? 0, terrainAt?.(c, r) ?? 'Ground'));
+      tiles.set(hexKey(h), makeTile(h, heightAt?.(c, r) ?? 0, terrainAt?.(c, r) ?? 'Ground'));
     }
   // zones: one full row each, spread evenly from the top row to the bottom row
   const zs: Hex[][] = [];
