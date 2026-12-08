@@ -1,0 +1,58 @@
+# @shackle/ai port notes
+
+A line-by-line port of `src/Tactics.Ai` (C#, frozen at `main` `472e0ba`). Each TS file's header names its C# source.
+
+## File map
+
+| C# | TS |
+|---|---|
+| `src/Tactics.Ai/IAgent.cs` | `src/agent.ts` (`Agent`, plus `InvalidOperationException` for the C# exception) |
+| `src/Tactics.Ai/Odds.cs` | `src/odds.ts` (`Odds.Against` is `oddsAgainst`) |
+| `src/Tactics.Ai/Evaluation.cs` | `src/evaluation.ts` |
+| `src/Tactics.Ai/FacingPlanner.cs` | `src/facingPlanner.ts` (`Best` is `bestFacing`) |
+| `src/Tactics.Ai/OrderPlanner.cs` | `src/orderPlanner.ts` (`Plan` is `planOrders`) |
+| `src/Tactics.Ai/ActivationPlanner.cs` | `src/activationPlanner.ts` (`Next` is `nextActivationCommand`) |
+| `src/Tactics.Ai/GreedyAgent.cs` | `src/greedyAgent.ts` |
+| `src/Tactics.Ai/MatchRunner.cs` | `src/matchRunner.ts` (`Run` is `runMatch`) |
+| .NET 8 `ArraySortHelper<T>` (what `List<T>.Sort` runs) | `src/sort.ts` (`csharpListSort`) |
+| `src/Tactics.Ai/ArmyDrafter.cs`, `TurnDraftPicker.cs` | not yet (Stage 2, Task 3) |
+| `tests/Tactics.Ai.Tests/AgentTests.cs` | `test/agent.test.ts` |
+| `tests/Tactics.Ai.Tests/FacingPlannerTests.cs` | `test/facingPlanner.test.ts` |
+
+## Ordering and floating point
+
+- C# `s.Figures.Values` is ascending id: every figure scan goes through `sortedById` (via `enemies`), so float sums such
+  as `threatAt` and `specialScore` add their terms in the C# order.
+- LINQ `OrderBy`/`ThenBy` is stable; the port uses `Array.prototype.sort` (stable) with the same keys.
+  `OrderBy(e => e.Id)` over `enemies(...)` is dropped, since that list is already in id order.
+- `Movement.Reachable` is a C# `Dictionary`. `offense` only keeps a maximum, so its order is free; the activation
+  planner sorts the options by (q, r) after putting the plain moves before the leap-only ones, as C# does. The
+  destination hex comes from the key via `hexFromKey`.
+- `OrderPlanner.Plan` sorts with `List<T>.Sort`, an unstable introsort. A stable sort could order equal scores
+  differently (its 3-element sorting network can swap two equal elements), so `sort.ts` ports the .NET 8 algorithm
+  exactly: the 2- and 3-element networks, insertion sort up to 16, then median-of-three partitions with a heapsort
+  fallback. `test/sort.test.ts` pins orders printed by .NET 8 itself.
+- Expressions keep the C# operator order, e.g. `off + EXPOSURE_WEIGHT * exposure + JITTER * j / 1000.0` and
+  `positionValue`'s single left-to-right chain.
+
+## Test differences
+
+- The four `Smoke_*` tests and `Decision_Under1Second` run a fifth of the C# seed count (at least 4) by default and the
+  full count with `SLOW=1`.
+- `Smoke_DraftedArmies_AllTerminate` and `Smoke_Emberfrost_DraftedArmies_AllTerminate` need `ArmyDrafter`, which comes
+  in Task 3. They are written out in full but skipped (`DRAFTER_PENDING`), loading the drafter with a dynamic import so
+  the file type-checks without it. Task 3: set `DRAFTER_PENDING = false` (or drop it) and import `chooseArmy` directly.
+- The C# smoke tests write `balance.txt` and `emberfrost.txt` beside the test binary. The port keeps the tallies but
+  writes no files.
+- `Decision_Under1Second` times with `performance.now()` (tests only) instead of `Stopwatch`.
+- `[web] throws when it has nothing to do` is added (see the plan's review focus).
+
+## C# behaviour noted (ported as is)
+
+- `PowerScore` for Blink calls `WithFigureAt(s, f.Id, target)` with no tail, so a large figure keeps its old tail hex
+  while its head is scored at the target. The rules' Blink does the same (`blinkTo` moves only the head), so the score
+  matches what the rules would do; it looks like an oversight in both.
+- `OrderPlanner.Plan` indexes `scored[0]` without a check: a player with no living units would throw. The match runner
+  never asks an eliminated player for orders, so it can't happen in play.
+- `MatchRunner.Run` uses LINQ `First` and a dictionary indexer, which throw `InvalidOperationException` and
+  `KeyNotFoundException`. The port throws `InvalidOperationException` for both, with a message.

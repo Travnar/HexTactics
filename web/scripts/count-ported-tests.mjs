@@ -1,40 +1,63 @@
-// Compares the xUnit cases under tests/Tactics.Rules.Tests with the ported vitest cases in web/packages/rules/test.
+// Compares the xUnit cases of each C# test project with its ported vitest cases: tests/Tactics.Rules.Tests with
+// web/packages/rules/test, and tests/Tactics.Ai.Tests with web/packages/ai/test.
 //
 // C#: each [Fact] counts 1 and each [InlineData] row counts 1, attributed to the enclosing test class.
 // TS: each `it(` counts 1 and each `it.each([...])` counts one per row of its table, attributed to the enclosing
 // top-level `describe('<C# class>')`. Not counted: tests or describes named with the `[web] ` prefix (tests this port
-// adds), and the files below, which are not ports of C# test classes.
+// adds), and each project's excluded files below, which are not ports of C# test classes.
 //
-// Prints both totals and, for each C# file whose counts differ, the per-class comparison. Exits 1 if the totals differ or
-// any class differs (so a shortfall in one class can't hide behind extras in another).
+// Prints both totals per project and, for each C# file whose counts differ, the per-class comparison. Exits 1 if, in
+// either project, the totals differ or any class differs (so a shortfall in one class can't hide behind extras in another).
 // Usage (from web/): node scripts/count-ported-tests.mjs
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const csDir = join(here, '..', '..', 'tests', 'Tactics.Rules.Tests');
-const tsDir = join(here, '..', 'packages', 'rules', 'test');
+const repo = join(here, '..', '..');
 
-/** Files that port no C# test class: number-semantics checks and the replay parity test. */
-const EXCLUDED_TS = new Set(['numbers.test.ts', 'replay.test.ts']);
+const PROJECTS = [
+  {
+    name: 'Tactics.Rules.Tests',
+    csDir: join(repo, 'tests', 'Tactics.Rules.Tests'),
+    tsDir: join(here, '..', 'packages', 'rules', 'test'),
+    /** Files that port no C# test class: number-semantics checks and the replay parity test. */
+    excludedTs: new Set(['numbers.test.ts', 'replay.test.ts']),
+    pendingCs: new Set(),
+  },
+  {
+    name: 'Tactics.Ai.Tests',
+    csDir: join(repo, 'tests', 'Tactics.Ai.Tests'),
+    tsDir: join(here, '..', 'packages', 'ai', 'test'),
+    /** The AI replay parity test ports no C# test class. */
+    excludedTs: new Set(['aiReplay.test.ts']),
+    /**
+     * C# classes not ported yet, left out of both totals and listed as pending. The drafter tests come with the army
+     * drafter and turn-draft picker (Stage 2, Task 3); empty this set when they land.
+     */
+    pendingCs: new Set(['DrafterTests', 'TurnDraftPickerTests']),
+  },
+];
 
 // ---------- C# ----------
 
 /** class name -> { file, count } */
-const csClasses = new Map();
-for (const file of readdirSync(csDir).filter((f) => f.endsWith('.cs')).sort()) {
-  let current = null;
-  for (const line of readFileSync(join(csDir, file), 'utf8').split(/\r?\n/)) {
-    const cls = /^\s*(?:public|internal)?\s*(?:static\s+|sealed\s+)*class\s+(\w+)/.exec(line);
-    if (cls) current = cls[1];
-    const cases = (line.match(/^\s*\[(Fact|InlineData)\b/) ? 1 : 0);
-    if (cases === 0) continue;
-    if (current === null) throw new Error(`${file}: a test outside any class: ${line.trim()}`);
-    const entry = csClasses.get(current) ?? { file, count: 0 };
-    entry.count += cases;
-    csClasses.set(current, entry);
+function countCs(csDir) {
+  const csClasses = new Map();
+  for (const file of readdirSync(csDir).filter((f) => f.endsWith('.cs')).sort()) {
+    let current = null;
+    for (const line of readFileSync(join(csDir, file), 'utf8').split(/\r?\n/)) {
+      const cls = /^\s*(?:public|internal)?\s*(?:static\s+|sealed\s+)*class\s+(\w+)/.exec(line);
+      if (cls) current = cls[1];
+      const cases = (line.match(/^\s*\[(Fact|InlineData)\b/) ? 1 : 0);
+      if (cases === 0) continue;
+      if (current === null) throw new Error(`${file}: a test outside any class: ${line.trim()}`);
+      const entry = csClasses.get(current) ?? { file, count: 0 };
+      entry.count += cases;
+      csClasses.set(current, entry);
+    }
   }
+  return csClasses;
 }
 
 // ---------- TS ----------
@@ -84,65 +107,83 @@ function countArray(src, i) {
 }
 
 /** class (describe) name -> { files, count } */
-const tsClasses = new Map();
-const add = (cls, file, n) => {
-  const entry = tsClasses.get(cls) ?? { files: new Set(), count: 0 };
-  entry.files.add(file);
-  entry.count += n;
-  tsClasses.set(cls, entry);
-};
+function countTs(tsDir, excludedTs) {
+  const tsClasses = new Map();
+  const add = (cls, file, n) => {
+    const entry = tsClasses.get(cls) ?? { files: new Set(), count: 0 };
+    entry.files.add(file);
+    entry.count += n;
+    tsClasses.set(cls, entry);
+  };
 
-for (const file of readdirSync(tsDir).filter((f) => f.endsWith('.test.ts') && !EXCLUDED_TS.has(f)).sort()) {
-  const src = readFileSync(join(tsDir, file), 'utf8');
-  const token = /^(\s*)(describe|it\.each|it)\(/gm;
-  let describeName = null;
-  let m;
-  while ((m = token.exec(src)) !== null) {
-    let i = m.index + m[0].length;
-    if (m[2] === 'describe') {
-      [describeName] = readString(src, i);
-      continue;
+  for (const file of readdirSync(tsDir).filter((f) => f.endsWith('.test.ts') && !excludedTs.has(f)).sort()) {
+    const src = readFileSync(join(tsDir, file), 'utf8');
+    const token = /^(\s*)(describe|it\.each|it)\(/gm;
+    let describeName = null;
+    let m;
+    while ((m = token.exec(src)) !== null) {
+      let i = m.index + m[0].length;
+      if (m[2] === 'describe') {
+        [describeName] = readString(src, i);
+        continue;
+      }
+      let rows = 1;
+      if (m[2] === 'it.each') {
+        [rows, i] = countArray(src, i);
+        i = src.indexOf('(', i) + 1; // the `)(` before the test name
+      }
+      const [name] = readString(src, i);
+      if (describeName === null) throw new Error(`${file}: a test outside any describe: ${name}`);
+      if (describeName.startsWith('[web] ') || name.startsWith('[web] ')) continue;
+      add(describeName, file, rows);
     }
-    let rows = 1;
-    if (m[2] === 'it.each') {
-      [rows, i] = countArray(src, i);
-      i = src.indexOf('(', i) + 1; // the `)(` before the test name
-    }
-    const [name] = readString(src, i);
-    if (describeName === null) throw new Error(`${file}: a test outside any describe: ${name}`);
-    if (describeName.startsWith('[web] ') || name.startsWith('[web] ')) continue;
-    add(describeName, file, rows);
   }
+  return tsClasses;
 }
 
 // ---------- compare ----------
 
-const total = (m) => [...m.values()].reduce((sum, e) => sum + e.count, 0);
-const csTotal = total(csClasses);
-const tsTotal = total(tsClasses);
-console.log(`C# xUnit cases (each [Fact] and [InlineData] row): ${csTotal}`);
-console.log(`Ported vitest cases (each it and it.each row, without [web] tests):  ${tsTotal}`);
+/** Prints one project's comparison; returns true if it matches class for class. */
+function compare({ name, csDir, tsDir, excludedTs, pendingCs }) {
+  const csClasses = countCs(csDir);
+  for (const cls of pendingCs) csClasses.delete(cls);
+  const tsClasses = countTs(tsDir, excludedTs);
 
-const byFile = new Map();
-for (const [cls, e] of csClasses) byFile.set(e.file, [...(byFile.get(e.file) ?? []), cls]);
-const lines = [];
-for (const [file, classes] of [...byFile].sort()) {
-  const rows = classes.map((cls) => [cls, csClasses.get(cls).count, tsClasses.get(cls)?.count ?? 0]);
-  if (rows.some(([, cs, ts]) => cs !== ts))
-    for (const [cls, cs, ts] of rows) lines.push(`  ${file} ${cls}: C# ${cs}, TS ${ts}`);
+  const total = (m) => [...m.values()].reduce((sum, e) => sum + e.count, 0);
+  const csTotal = total(csClasses);
+  const tsTotal = total(tsClasses);
+  console.log(`${name}:`);
+  console.log(`  C# xUnit cases (each [Fact] and [InlineData] row): ${csTotal}`);
+  console.log(`  Ported vitest cases (each it and it.each row, without [web] tests):  ${tsTotal}`);
+  if (pendingCs.size > 0) console.log(`  Pending C# classes, not counted: ${[...pendingCs].join(', ')}`);
+
+  const byFile = new Map();
+  for (const [cls, e] of csClasses) byFile.set(e.file, [...(byFile.get(e.file) ?? []), cls]);
+  const lines = [];
+  for (const [file, classes] of [...byFile].sort()) {
+    const rows = classes.map((cls) => [cls, csClasses.get(cls).count, tsClasses.get(cls)?.count ?? 0]);
+    if (rows.some(([, cs, ts]) => cs !== ts))
+      for (const [cls, cs, ts] of rows) lines.push(`    ${file} ${cls}: C# ${cs}, TS ${ts}`);
+  }
+  for (const [cls, e] of tsClasses)
+    if (!csClasses.has(cls)) lines.push(`    (no C# class) ${cls} in ${[...e.files].join(', ')}: TS ${e.count}`);
+  if (lines.length > 0) {
+    console.log('  Differences:');
+    for (const l of lines) console.log(l);
+  }
+  console.log(`${name}: ${tsTotal}/${csTotal}`);
+  if (csTotal !== tsTotal) {
+    console.log(`FAIL: the ${name} totals differ.`);
+    return false;
+  }
+  if (lines.length > 0) {
+    console.log(`FAIL: the ${name} totals match, but some classes differ.`);
+    return false;
+  }
+  return true;
 }
-for (const [cls, e] of tsClasses)
-  if (!csClasses.has(cls)) lines.push(`  (no C# class) ${cls} in ${[...e.files].join(', ')}: TS ${e.count}`);
-if (lines.length > 0) {
-  console.log('Differences:');
-  for (const l of lines) console.log(l);
-}
-if (csTotal !== tsTotal) {
-  console.log('FAIL: the totals differ.');
-  process.exit(1);
-}
-if (lines.length > 0) {
-  console.log('FAIL: the totals match, but some classes differ.');
-  process.exit(1);
-}
+
+let ok = true;
+for (const project of PROJECTS) ok = compare(project) && ok;
+if (!ok) process.exit(1);
 console.log('OK: every C# test class is ported case for case.');
