@@ -49,12 +49,31 @@ function textSprite(text: string, color: Rgba): THREE.Sprite {
   return sprite;
 }
 
+/** Makes the view of one figure (a FigureView; tests pass a fake). */
+export type FigureViewFactory = (figure: Figure, card: UnitCard, ownerColor: Rgba) => FigureView;
+
+const newFigureView: FigureViewFactory = (f, card, color) => new FigureView(f, card, color);
+
+/** What a figure view was built for: a figure id with another unit, card or owner needs a new view. */
+type Built = { readonly unitId: string; readonly cardId: string; readonly owner: number };
+
+/** The table scene as FigureTable uses it. */
+export type FigureTableScene = Pick<TableScene, 'scene' | 'terrain'>;
+
 /**
- * Every figure on the table, as playback and the match screen see them. `sync(view)` stands the table exactly as a view
- * has it: new figures appear, gone ones are removed, the rest snap to their poses. Between syncs, playback moves them.
+ * Every figure on the table, as playback and the match screen see them. `sync(view, gameId)` stands the table exactly
+ * as a view has it: new figures appear, gone ones are removed, the rest snap to their poses. Figure ids start again at 1
+ * in every game, so a new game id clears every view, and a view whose figure now belongs to another unit, card or owner
+ * is rebuilt. Between syncs, playback moves them.
  */
 export class FigureTable implements TableActor {
   readonly views = new Map<number, FigureView>();
+  private readonly built = new Map<number, Built>();
+  /** Figures that played their death: standing one again returns it to idle. */
+  private readonly dead = new Set<number>();
+  /** Coffer pieces hidden as they broke open, shown again in a new game. */
+  private readonly openedCoffers: THREE.Object3D[] = [];
+  private gameId: number | null = null;
   private readonly root = new THREE.Group();
   private highlight_: Highlights | null = null;
   private highlightBoard: GameState['board'] | null = null;
@@ -64,24 +83,42 @@ export class FigureTable implements TableActor {
   private readonly shotGeometry = new THREE.SphereGeometry(SHOT_RADIUS, 12, 6);
   private readonly shotMaterial = new THREE.MeshBasicMaterial({ color: threeColor(SHOT_COLOR), toneMapped: false });
 
-  constructor(private readonly table: TableScene, private readonly cards: ReadonlyMap<string, UnitCard>) {
+  constructor(
+    private readonly table: FigureTableScene, private readonly cards: ReadonlyMap<string, UnitCard>,
+    private readonly makeView: FigureViewFactory = newFigureView,
+  ) {
     this.root.name = 'Figures';
     table.scene.add(this.root);
   }
 
-  /** Stands the table as `view` has it. */
-  sync(view: GameState): void {
+  /** Stands the table as `view` has it. A `gameId` other than the last one starts a new table: every view is rebuilt. */
+  sync(view: GameState, gameId?: number | null): void {
+    if (gameId !== undefined && gameId !== this.gameId) {
+      this.gameId = gameId;
+      this.clear();
+    }
     this.board = view.board;
     this.units = view.units;
     for (const [id, v] of this.views) {
-      if (view.figures.has(id)) continue;
-      v.dispose();
-      this.views.delete(id);
+      const f = view.figures.get(id);
+      const unit = f === undefined ? undefined : view.units.get(f.unitId);
+      const was = this.built.get(id);
+      if (f !== undefined && unit !== undefined && was !== undefined
+        && was.unitId === f.unitId && was.cardId === unit.cardId && was.owner === unit.owner) continue;
+      this.drop(id, v);
     }
     for (const f of view.figures.values()) {
       const v = this.views.get(f.id) ?? this.add(f);
       if (v !== null) this.stand(v, { hex: f.hex, tail: f.tail, facing: f.facing });
     }
+    this.highlight(null);
+  }
+
+  /** Takes every figure off and shows every coffer again: a new game. */
+  clear(): void {
+    for (const [id, v] of [...this.views]) this.drop(id, v);
+    for (const piece of this.openedCoffers) piece.visible = true;
+    this.openedCoffers.length = 0;
     this.highlight(null);
   }
 
@@ -92,6 +129,7 @@ export class FigureTable implements TableActor {
   dispose(): void {
     for (const v of this.views.values()) v.dispose();
     this.views.clear();
+    this.built.clear();
     this.highlight_?.dispose();
     this.highlight_ = null;
     this.root.removeFromParent();
@@ -174,7 +212,11 @@ export class FigureTable implements TableActor {
   }
 
   play(id: number, anim: 'idle' | 'walk' | 'hit' | 'death'): void {
-    this.views.get(id)?.play(anim);
+    const v = this.views.get(id);
+    if (v === undefined) return;
+    if (anim === 'death') this.dead.add(id);
+    else this.dead.delete(id);
+    v.play(anim);
   }
 
   flash(id: number, color: Rgba): void {
@@ -223,21 +265,24 @@ export class FigureTable implements TableActor {
   openCoffer(at: Hex): void {
     // The coffer piece on the hex goes (the terrain was built from a board where it was still sealed).
     const piece = this.table.terrain?.getObjectByName(`Coffer_${at.q}_${at.r}`);
-    if (piece !== undefined) piece.visible = false;
+    if (piece !== undefined) {
+      piece.visible = false;
+      this.openedCoffers.push(piece);
+    }
   }
 
-  raise(id: number, at: Hex): boolean {
-    if (this.views.has(id)) {
-      const v = this.views.get(id)!;
-      v.visible = true;
-      this.stand(v, { hex: at, tail: null, facing: 0 });
+  raise(id: number, at: Hex, facing: number): boolean {
+    const old = this.views.get(id);
+    if (old !== undefined) {
+      old.visible = true;
+      this.stand(old, { hex: at, tail: null, facing });
       return true;
     }
     const unit = [...this.units.values()].find((u) => u.figureIds.includes(id));
     if (unit === undefined) return false;
-    const v = this.add(figure(id, unit.id, at, 0, null, 0));
+    const v = this.add(figure(id, unit.id, at, 0, null, facing));
     if (v === null) return false;
-    this.stand(v, { hex: at, tail: null, facing: 0 });
+    this.stand(v, { hex: at, tail: null, facing });
     return true;
   }
 
@@ -252,11 +297,19 @@ export class FigureTable implements TableActor {
     const unit = this.units.get(f.unitId);
     const card = unit === undefined ? undefined : this.cards.get(unit.cardId);
     if (unit === undefined || card === undefined) return null;
-    const v = new FigureView(f, card, playerColor(unit.owner));
+    const v = this.makeView(f, card, playerColor(unit.owner));
     v.speed = this.speed;
     this.root.add(v);
     this.views.set(f.id, v);
+    this.built.set(f.id, { unitId: f.unitId, cardId: unit.cardId, owner: unit.owner });
     return v;
+  }
+
+  private drop(id: number, v: FigureView): void {
+    v.dispose();
+    this.views.delete(id);
+    this.built.delete(id);
+    this.dead.delete(id);
   }
 
   private stand(v: FigureView, pose: Pose): void {
@@ -267,5 +320,7 @@ export class FigureTable implements TableActor {
     v.model.rotation.z = 0;
     const y = this.spot(pose.hex, pose.tail).y;
     v.setPose(pose.hex, pose.tail, pose.facing, y);
+    // A figure that played its death holds its last frame: standing it again (raised, or a sync) returns it to idle.
+    if (this.dead.delete(v.figureId)) v.play('idle');
   }
 }

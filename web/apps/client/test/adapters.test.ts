@@ -1,0 +1,100 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { type Figure, type GameState, type UnitCard } from '@shackle/rules';
+import { flat, twoPlayer } from '../../../packages/rules/test/helpers/testGames';
+import { FigureTable } from '../src/playback/adapters';
+import { type FigureView } from '../src/table/figures';
+
+/** A figure view that records what it was built for and what it played. */
+type Fake = FigureView & { readonly built: { unitId: string; cardId: string; owner: string }; readonly played: string[]; gone: boolean };
+
+function fakes(): { made: Fake[]; factory: (f: Figure, card: UnitCard) => FigureView } {
+  const made: Fake[] = [];
+  const factory = (f: Figure, card: UnitCard): FigureView => {
+    const g = new THREE.Group() as unknown as Fake & { model: THREE.Group };
+    Object.assign(g, {
+      figureId: f.id, model: new THREE.Group(), speed: 1, large: f.tail !== null, height: 1, animated: true, deathSeconds: 1,
+      built: { unitId: f.unitId, cardId: card.id, owner: '' }, played: [] as string[], gone: false,
+      setPose: () => {}, faceToward: () => {}, flash: () => {}, setActive: () => {}, tick: () => {},
+      play(anim: string) { (this as unknown as Fake).played.push(anim); },
+      dispose() { (this as unknown as Fake).gone = true; (this as unknown as THREE.Group).removeFromParent(); },
+    });
+    made.push(g);
+    return g;
+  };
+  return { made, factory };
+}
+
+function table(terrain: THREE.Group | null = null) {
+  const { made, factory } = fakes();
+  const scene = { scene: new THREE.Scene(), terrain } as unknown as ConstructorParameters<typeof FigureTable>[0];
+  return { made, figures: new FigureTable(scene, twoPlayer(1n, flat(14, 10)).cards, factory) };
+}
+
+/** Game B: figure `id` now belongs to a unit of the other seat (figure ids start at 1 in every game). */
+function otherGame(s: GameState, id: number): GameState {
+  const f = s.figures.get(id)!;
+  const other = [...s.units.values()].find((u) => u.owner !== s.units.get(f.unitId)!.owner)!;
+  return { ...s, figures: new Map(s.figures).set(id, { ...f, unitId: other.id }) };
+}
+
+describe('FigureTable', () => {
+  it('builds a new view when a figure id comes back as another unit', () => {
+    const a = twoPlayer(1n, flat(14, 10));
+    const { made, figures } = table();
+    figures.sync(a);
+    const first = figures.views.get(1) as Fake;
+    expect(first.built.unitId).toBe(a.figures.get(1)!.unitId);
+    const b = otherGame(a, 1);
+    figures.sync(b);
+    const next = figures.views.get(1) as Fake;
+    expect(next).not.toBe(first);
+    expect(first.gone).toBe(true);
+    expect(next.built.unitId).toBe(b.figures.get(1)!.unitId);
+    // the other figures were left as they were
+    expect(made.filter((v) => v.gone)).toEqual([first]);
+  });
+
+  it('builds every view afresh for a new game id', () => {
+    const s = twoPlayer(1n, flat(14, 10));
+    const { figures } = table();
+    figures.sync(s, 7);
+    const old = [...figures.views.values()];
+    figures.sync(s, 7);
+    expect([...figures.views.values()]).toEqual(old);
+    figures.sync(s, 8);
+    for (const v of figures.views.values()) expect(old).not.toContain(v);
+    expect(old.every((v) => (v as Fake).gone)).toBe(true);
+  });
+
+  it('returns a figure that played its death to idle when it stands again', () => {
+    const s = twoPlayer(1n, flat(14, 10));
+    const { figures } = table();
+    figures.sync(s);
+    const v = figures.views.get(1) as Fake;
+    figures.play(1, 'death');
+    const f = s.figures.get(1)!;
+    figures.setPose(1, { hex: f.hex, tail: f.tail, facing: f.facing });
+    expect(v.played).toEqual(['death', 'idle']);
+    // standing a living figure doesn't interrupt what it plays
+    figures.play(1, 'walk');
+    figures.setPose(1, { hex: f.hex, tail: f.tail, facing: f.facing });
+    expect(v.played).toEqual(['death', 'idle', 'walk']);
+  });
+
+  it('shows the opened coffers again in a new game', () => {
+    const terrain = new THREE.Group();
+    const coffer = new THREE.Group();
+    coffer.name = 'Coffer_2_3';
+    terrain.add(coffer);
+    const s = twoPlayer(1n, flat(14, 10));
+    const { figures } = table(terrain);
+    figures.sync(s, 1);
+    figures.openCoffer({ q: 2, r: 3 });
+    expect(coffer.visible).toBe(false);
+    figures.sync(s, 1);
+    expect(coffer.visible).toBe(false);
+    figures.sync(s, 2);
+    expect(coffer.visible).toBe(true);
+  });
+});

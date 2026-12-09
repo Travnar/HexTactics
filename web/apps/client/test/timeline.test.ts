@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  type Figure, type GameEvent, type GameState, type Hex, DIRECTIONS, cardOf, flies, fromOffsetOddR, hexAdd,
+  type Figure, type GameEvent, type GameState, type Hex, DIRECTIONS, cardOf, flies, fromOffsetOddR, hexAdd, toward,
 } from '@shackle/rules';
 import { P, flat, place, twoPlayer } from '../../../packages/rules/test/helpers/testGames';
 import { PACING, paced, scaled } from '../src/playback/pacing';
@@ -158,6 +158,29 @@ describe('timeline', () => {
     expect(glides.map((g) => g.kind === 'glide' && g.phase)).toEqual(['up', 'across', 'across', 'down']);
     expect(kinds(steps)).not.toContain('hop');
     expect(glides.at(-1)!.sound).toBe('place');
+  });
+
+  it('a raised figure faces as the rules stand it, away from its raiser', () => {
+    const { s, mine, theirs } = setUp();
+    const at = hexAdd(mine.hex, DIRECTIONS[3]!);
+    const raise = timeline([{ type: 'FigureRaised', raiserId: mine.id, figureId: 99, unitId: theirs.unitId, at }], s, P(0))
+      .find((x) => x.kind === 'raise')!;
+    expect(raise.kind === 'raise' && raise.facing).toBe(toward(mine.hex, at));
+  });
+
+  it('writes no line for a figure that is not on the table, as Godot', () => {
+    const { s } = setUp();
+    const h = fromOffsetOddR(1, 1);
+    for (const e of [
+      { type: 'FigureDestroyed', figureId: 999 },
+      { type: 'FigurePulled', figureId: 999, from: h, to: h },
+      { type: 'FigureBlinked', figureId: 999, from: h, to: h },
+      { type: 'FigureCarried', carrierId: 999, figureId: 999, from: h, to: h },
+    ] as GameEvent[]) {
+      const steps = timeline([e], s, P(0));
+      expect(steps.length, e.type).toBeGreaterThan(0);
+      expect(steps.filter((x) => x.log !== undefined), e.type).toEqual([]);
+    }
   });
 
   it('durations halve at game speed 2', () => {

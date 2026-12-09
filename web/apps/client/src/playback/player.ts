@@ -69,8 +69,8 @@ export interface TableActor {
   highlight(area: readonly Hex[] | null): void;
   /** A sealed coffer on `at` has broken open. */
   openCoffer(at: Hex): void;
-  /** A fallen figure stands again on `at`; false if it can't be shown. */
-  raise(id: number, at: Hex): boolean;
+  /** A fallen figure stands again on `at`, facing `facing`; false if it can't be shown. */
+  raise(id: number, at: Hex, facing: number): boolean;
   /** The game speed the figures' own animations run at (0 while paused). */
   setSpeed(speed: number): void;
 }
@@ -317,7 +317,7 @@ export class Player {
     const live = (): boolean => gen === this.generation;
     const id = 'figureId' in step ? step.figureId : null;
 
-    if (step.kind === 'raise') table.raise(step.figureId, step.at);
+    if (step.kind === 'raise') table.raise(step.figureId, step.at, step.facing);
     if (step.log !== undefined) {
       hud.log({
         text: step.log, ...(step.logColor !== undefined ? { color: step.logColor } : {}), ...(step.logStrong ? { strong: true } : {}),

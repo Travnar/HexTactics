@@ -4,7 +4,7 @@
 // only thing tracked is where each figure stands as the events move it, so a strike knows whether it is a lunge or a shot.
 import {
   type CofferFace, type DieFace, type GameEvent, type GameState, type Hex, type PlayerId, type Unit,
-  cardOf, directionOf, distance, flies, hexEq, shrineOf,
+  cardOf, directionOf, distance, flies, hexEq, shrineOf, toward,
 } from '@shackle/rules';
 import {
   type Rgba, BLOCKED_COLOR, BURN_COLOR, COFFER_GLOW, MEND_COLOR, OMEN_COLOR, POWER_COLOR, SNARE_COLOR, WOUND_COLOR,
@@ -89,7 +89,7 @@ export type Step = StepBase & (
   /** A carried figure rides up off its hex, across and down beside its carrier, facing as it does. */
   | { readonly kind: 'carry'; readonly figureId: number; readonly carrierId: number; readonly from: Hex; readonly pose: Pose }
   /** A fallen figure stands again on `at`. */
-  | { readonly kind: 'raise'; readonly figureId: number; readonly at: Hex }
+  | { readonly kind: 'raise'; readonly figureId: number; readonly at: Hex; readonly facing: number }
   /** A figure heals by a coffer's salve. */
   | { readonly kind: 'heal'; readonly figureId: number }
   /** A healer mends a friend. */
@@ -321,7 +321,7 @@ export function timeline(events: readonly GameEvent[], before: GameState, me: Pl
       case 'FigureBlinked': {
         const t = tracked.get(e.figureId);
         const log = `${capitalize(name.figure(e.figureId))} slips the chain and steps out elsewhere.`;
-        if (t === undefined) { push({ kind: 'log', durationSec: 0, log, logColor: cssOf(POWER_COLOR) }); break; }
+        if (t === undefined) break; // Godot plays (and logs) a blink only for a figure on the table
         t.hex = e.to;
         push({ kind: 'blink', figureId: e.figureId, pose: pose(t), durationSec: PACING.BLINK * 2, flash: POWER_COLOR, log, logColor: cssOf(POWER_COLOR) });
         break;
@@ -329,7 +329,7 @@ export function timeline(events: readonly GameEvent[], before: GameState, me: Pl
       case 'FigureCarried': {
         const t = tracked.get(e.figureId);
         const log = `${capitalize(name.figure(e.carrierId))} carries ${name.figure(e.figureId)} along.`;
-        if (t === undefined) { push({ kind: 'log', durationSec: 0, log }); break; }
+        if (t === undefined) break; // as Godot: no figure, no line
         t.hex = e.to;
         // It ends facing as its carrier does.
         t.facing = tracked.get(e.carrierId)?.facing ?? t.facing;
@@ -339,12 +339,15 @@ export function timeline(events: readonly GameEvent[], before: GameState, me: Pl
       case 'FigureRaised': {
         const unit = before.units.get(e.unitId);
         const card = unit === undefined ? undefined : before.cards.get(unit.cardId);
+        // It stands facing away from its raiser, as the rules stand it (specialAttacks: toward(raiser, target)).
+        const raiser = tracked.get(e.raiserId);
+        const facing = raiser === undefined ? 0 : toward(raiser.hex, e.at);
         tracked.set(e.figureId, {
-          hex: e.at, tail: null, facing: 0, owner: unit?.owner ?? 0, unitId: e.unitId,
+          hex: e.at, tail: null, facing, owner: unit?.owner ?? 0, unitId: e.unitId,
           flier: card !== undefined && flies(card),
         });
         push({
-          kind: 'raise', figureId: e.figureId, at: e.at, durationSec: PACING.RAISE, sound: 'knock', flash: MEND_COLOR,
+          kind: 'raise', figureId: e.figureId, at: e.at, facing, durationSec: PACING.RAISE, sound: 'knock', flash: MEND_COLOR,
           float: { text: 'Risen', color: MEND_COLOR },
           log: `${capitalize(name.figure(e.raiserId))} calls a fallen figure back: ${name.figure(e.figureId)} stands again.`, logColor: cssOf(MEND_COLOR),
         });
@@ -359,7 +362,7 @@ export function timeline(events: readonly GameEvent[], before: GameState, me: Pl
       case 'FigurePulled': {
         const t = tracked.get(e.figureId);
         const log = `${name.figure(e.figureId)} is dragged down.`;
-        if (t === undefined) { push({ kind: 'log', durationSec: 0, log }); break; }
+        if (t === undefined) break; // as Godot: no figure, no line
         t.hex = e.to;
         push({ kind: 'pull', figureId: e.figureId, pose: pose(t), durationSec: PACING.PULL, log });
         break;
@@ -444,6 +447,7 @@ export function timeline(events: readonly GameEvent[], before: GameState, me: Pl
         });
         break;
       case 'FigureDestroyed': {
+        if (!tracked.has(e.figureId)) break; // as Godot: no figure, no line
         const hit: { figureId: number; from: Hex } | null = lastHit;
         push({
           kind: 'topple', figureId: e.figureId, from: hit !== null && hit.figureId === e.figureId ? hit.from : null,

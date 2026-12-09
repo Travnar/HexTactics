@@ -85,9 +85,19 @@ export function PlaybackPreview() {
     };
     const stop = drivePlayback(model, player, { table: figures, hud, dice, sound: soundBank }, {
       me: () => null,
-      onShown: (view: GameState) => figures.sync(view),
+      onShown: (view: GameState) => figures.sync(view, model.gameId),
     });
-    const offModel = model.subscribe(() => setTick((n) => n + 1));
+    // Subscribed after drivePlayback, so a new game's batch is already cancelled when the log is cleared here.
+    let shownGame = model.gameId;
+    const offModel = model.subscribe(() => {
+      if (model.gameId !== shownGame) {
+        shownGame = model.gameId;
+        dice.abort();
+        setLog([]);
+        setBanner(null);
+      }
+      setTick((n) => n + 1);
+    });
     const offFrame = table.onFrame((dt) => {
       controls.tick(dt);
       player.tick(dt);
@@ -132,12 +142,8 @@ export function PlaybackPreview() {
     if (scene.current !== null) scene.current.paused = p;
     setPaused(p);
   };
-  const restart = (): void => {
-    setLog([]);
-    setBanner(null);
-    tray?.abort();
-    room.restart(query.get('seed') !== null ? BigInt(query.get('seed')!) : randomSeed());
-  };
+  // The log and tray are cleared when the new game arrives (below), after playback has cancelled the old batch.
+  const restart = (): void => room.restart(query.get('seed') !== null ? BigInt(query.get('seed')!) : randomSeed());
 
   useEffect(() => {
     const key = (e: KeyboardEvent): void => {
