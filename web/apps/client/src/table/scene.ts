@@ -159,6 +159,15 @@ export class TableScene {
     return pickHex(board, this.raycaster.ray);
   }
 
+  /** The objects among `objects` under a pointer at client coordinates, nearest first (facing arrows, for picking). */
+  intersect(clientX: number, clientY: number, objects: readonly THREE.Object3D[]): THREE.Intersection[] {
+    if (objects.length === 0) return [];
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    this.raycaster.setFromCamera(ndc, this.rig.camera);
+    return this.raycaster.intersectObjects([...objects], true);
+  }
+
   /** The window's resize too (a ResizeObserver can wait for the next rendered frame), and a new pixel ratio. */
   private readonly onWindowResize = (): void => {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -184,6 +193,8 @@ export class TableScene {
     this.background.dispose();
     this.timer.dispose();
     this.renderer.dispose();
+    // Free the WebGL context now: the title, the match and the dice each make one, and browsers cap how many live.
+    this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
     this.frames.clear();
   }

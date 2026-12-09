@@ -1,4 +1,4 @@
-// The camera rig, after Godot CameraRig.cs: orbit (right-drag), pan (middle-drag or WASD), zoom (wheel), with the same
+// The camera rig, after Godot CameraRig.cs: orbit (right-drag), pan (middle-drag, the arrow keys or WASD), zoom (wheel), with the same
 // limits. A match starts behind the player's own start zone, as if they sat down on their side of the table. Holding E
 // drops the camera to a figure's eye level, looking along its facing; letting go restores the view.
 import * as THREE from 'three';
@@ -206,7 +206,7 @@ export class CameraRig {
 export type EyeTarget = () => { readonly world: Vec3; readonly facing: number } | null;
 
 export type CameraControls = {
-  /** Applies held WASD keys; call once a frame with the seconds since the last. */
+  /** Applies held pan keys (the arrows, or WASD); call once a frame with the seconds since the last. */
   tick(dt: number): void;
   /** Whether the player may move the camera (off on the title and draft screens). */
   enabled: boolean;
@@ -214,7 +214,8 @@ export type CameraControls = {
 };
 
 /**
- * Mouse and keyboard for a rig on `element`: right-drag orbits and tilts, middle-drag pans, the wheel zooms, WASD pans,
+ * Mouse and keyboard for a rig on `element`: right-drag orbits and tilts, middle-drag pans, the wheel zooms, the arrow
+ * keys (or WASD) pan,
  * and holding E looks from `eyeTarget`'s figure. Keys typed into a text field are left alone.
  */
 export function attachCameraControls(rig: CameraRig, element: HTMLElement, eyeTarget: EyeTarget): CameraControls {
@@ -267,6 +268,7 @@ export function attachCameraControls(rig: CameraRig, element: HTMLElement, eyeTa
     if (!controls.enabled || typing(e)) return;
     const k = e.key.toLowerCase();
     held.add(k);
+    if (k.startsWith('arrow')) e.preventDefault(); // pan the camera, not the page
     if (k === 'e' && !e.repeat) {
       const t = eyeTarget();
       if (t) rig.eyeLevel(t.world, t.facing, true);
@@ -284,10 +286,10 @@ export function attachCameraControls(rig: CameraRig, element: HTMLElement, eyeTa
   function tick(dt: number): void {
     if (!controls.enabled) return;
     let x = 0, z = 0;
-    if (held.has('w')) z -= 1;
-    if (held.has('s')) z += 1;
-    if (held.has('a')) x -= 1;
-    if (held.has('d')) x += 1;
+    if (held.has('w') || held.has('arrowup')) z -= 1;
+    if (held.has('s') || held.has('arrowdown')) z += 1;
+    if (held.has('a') || held.has('arrowleft')) x -= 1;
+    if (held.has('d') || held.has('arrowright')) x += 1;
     const len = Math.hypot(x, z);
     if (len > 0) rig.panBy((x / len) * PAN_SPEED * dt, (z / len) * PAN_SPEED * dt);
   }

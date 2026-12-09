@@ -1,6 +1,7 @@
 // The match HUD bar (Godot Hud.cs): the round and what is happening (assigning orders, or whose turn it is with the
 // order and unit, in the player's colour), the line under it (the computer thinking, why the rules refused your last
-// command, a room error, or a hint), and the buttons End activation and Undo selection (also Esc). The turn banner is a
+// command, a room error, or a hint), and the buttons End activation and Undo selection. Esc does the same as Undo selection,
+// but the app owns Esc (one press does one thing), so the HUD binds no key itself. The turn banner is a
 // large line on the open table, up for BANNER seconds at a time (useBanner).
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { type GameState, type PlayerId, activeOrderIndex, activePlayer } from '@shackle/rules';
@@ -52,21 +53,6 @@ export function statusLines(view: GameState, me: PlayerId | null): { round: stri
 export function Hud(props: HudProps) {
   const { view, layout } = props;
   const status = view === null ? null : statusLines(view, props.me);
-  const undo = useRef(props.onUndo);
-  undo.current = props.onUndo;
-  const canUndo = props.canUndo;
-
-  useEffect(() => {
-    if (!canUndo) return;
-    const key = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      e.preventDefault();
-      undo.current();
-    };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [canUndo]);
-
   // One line under the status: a failure first, then a refusal, then the computer thinking, then the hint.
   const note = props.error !== null ? { text: props.error, tone: 'problem' }
     : props.refusal !== null ? { text: props.refusal, tone: 'problem' }

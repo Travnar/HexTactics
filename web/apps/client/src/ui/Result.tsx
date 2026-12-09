@@ -1,0 +1,44 @@
+// The result screen over the final board (Godot GameOverPanel.cs, with MatchNaming.ResultTitle and ResultDetail):
+// Victory, Defeat or Draw (or "<Player> wins" when watching), the round the match ended in, each player's life left, and
+// Rematch (the same armies and map, a new seed) and Main menu.
+import { type GameState, type PlayerId, remainingLife, teamOf } from '@shackle/rules';
+import { Modal } from './Modal';
+import { seatCss } from './names';
+
+/** "Victory", "Defeat", "Draw", or (watching) the winner's name and "wins". */
+export function resultTitle(view: GameState, me: PlayerId | null, name: (p: PlayerId) => string): string {
+  if (view.isDraw || view.winningTeam === null) return 'Draw';
+  if (me === null) {
+    const winners = view.players.filter((p) => p.team === view.winningTeam).map((p) => name(p.id));
+    return `${winners.join(' and ')} ${winners.length === 1 ? 'wins' : 'win'}`;
+  }
+  return view.winningTeam === teamOf(view, me) ? 'Victory' : 'Defeat';
+}
+
+export type ResultProps = {
+  readonly view: GameState;
+  readonly me: PlayerId | null;
+  readonly playerName: (p: PlayerId) => string;
+  readonly onRematch: () => void;
+  readonly onMainMenu: () => void;
+};
+
+export function Result(props: ResultProps) {
+  const { view } = props;
+  const round = Math.min(view.round, view.rules.rounds);
+  return (
+    <Modal width={400} label="Result" class="result">
+      <h2 class="heading result-title">{resultTitle(view, props.me, props.playerName)}</h2>
+      <p class="modal-text center">Ended in round {round} of {view.rules.rounds}.</p>
+      <ul class="result-lives">
+        {view.players.map((p) => (
+          <li><span class="swatch" style={{ background: seatCss(p.id) }} /> {props.playerName(p.id)}: life {remainingLife(view, p.id)}</li>
+        ))}
+      </ul>
+      <div class="menu-column">
+        <button type="button" class="button menu-button" onClick={props.onRematch} autoFocus>Rematch</button>
+        <button type="button" class="button menu-button" onClick={props.onMainMenu}>Main menu</button>
+      </div>
+    </Modal>
+  );
+}

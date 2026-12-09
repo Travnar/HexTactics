@@ -6,9 +6,9 @@ import { oddsAgainst } from '@shackle/ai';
 import {
   type CardAbility, type CarriedFigure, type Command, type DiceModifier, type Figure, type GameState, type Hex,
   type MovePreview, type PlayerId,
-  ABILITY_IDS, DIRECTIONS, activePlayer, apply, attackDice, attackModifiers, cardAbility, cardOf, carryEligible,
+  ABILITY_IDS, DIRECTIONS, activePlayer, apply, areEnemies, attackDice, attackModifiers, cardAbility, cardOf, carryEligible,
   carryMaxFigures, defaultFacing, defenseDice, defenseModifiers, directionOf, figureAt, footprint, hasLeap, hexAdd, hexEq,
-  hexKey, landingFacings, legalCommandsForTurn, livingFiguresOfUnit, moveFigure, movePoints, preview, setDownHexes,
+  hexKey, landingFacings, legalCommandsForTurn, livingFiguresOfUnit, moveFigure, movePoints, ownerOf, preview, setDownHexes, sightBetween,
   specialArea, specialAttacksOf, specialVictims, useSpecialAttack,
 } from '@shackle/rules';
 
@@ -78,8 +78,13 @@ export type Highlights = {
   readonly facing: number | null;
   /** Figures the selected figure may attack. */
   readonly targets: readonly number[];
-  /** The line of sight of a hovered or previewed attack: attacker's hex, target's hex. */
+  /**
+   * The line of sight from the selected figure to a hovered or previewed enemy: attacker's hex, target's hex. Shown for
+   * any enemy, attackable or not, so a blocked line reads red.
+   */
   readonly los: [Hex, Hex] | null;
+  /** Whether that line is clear, as the rules see it (`sightBetween`); true for a legal target. turnIntent always sets it. */
+  readonly losClear?: boolean;
   /** Where an aimed special attack or power may go. */
   readonly specialTargets: readonly Hex[];
   /** The hexes the aimed special attack would hit. */
@@ -107,7 +112,7 @@ export type Intent = {
 };
 
 const NO_HIGHLIGHTS: Highlights = {
-  selected: [], ready: [], reachable: [], path: [], facings: [], facingAt: null, facing: null, targets: [], los: null,
+  selected: [], ready: [], reachable: [], path: [], facings: [], facingAt: null, facing: null, targets: [], los: null, losClear: true,
   specialTargets: [], area: [], carry: [], carried: [], setDown: [],
 };
 
@@ -115,10 +120,18 @@ export const NO_INTENT: Intent = {
   highlights: NO_HIGHLIGHTS, click: null, next: null, inspect: null, odds: null, move: null, specials: [], victims: [],
 };
 
-/** The human's legal commands: none unless it is their activation. */
+/** `legalCommandsForTurn` per view: hovering asks for it on every move of the pointer, and a view never changes. */
+const legalCache = new WeakMap<GameState, Command[]>();
+
+/** The human's legal commands: none unless it is their activation. Worked out once per view. */
 export function legalFor(view: GameState, me: PlayerId): Command[] {
   if (view.phase !== 'Turns' || view.current === null || activePlayer(view) !== me) return [];
-  return legalCommandsForTurn(view);
+  let legal = legalCache.get(view);
+  if (legal === undefined) {
+    legal = legalCommandsForTurn(view);
+    legalCache.set(view, legal);
+  }
+  return legal;
 }
 
 /** Whether a legal command moves, turns, attacks or uses a special attack with this figure. */
@@ -232,15 +245,19 @@ export function attackPreview(view: GameState, attackerId: number, targetId: num
 /** What a hovered figure means with `figureId` selected: an attack, another figure to select, or a card to show. */
 function figureClick(
   view: GameState, legal: readonly Command[], ready: readonly number[], selected: number | null, hf: Figure,
-): Pick<Intent, 'next' | 'inspect' | 'odds'> & { los: [Hex, Hex] | null } {
+): Pick<Intent, 'next' | 'inspect' | 'odds'> & Pick<Highlights, 'los' | 'losClear'> {
   if (selected !== null && attackTargets(legal, selected).includes(hf.id))
     return {
       next: { kind: 'attack', figureId: selected, targetId: hf.id }, inspect: null,
-      odds: attackPreview(view, selected, hf.id), los: [view.figures.get(selected)!.hex, hf.hex],
+      odds: attackPreview(view, selected, hf.id), los: [view.figures.get(selected)!.hex, hf.hex], losClear: true,
     };
-  if (hf.id === selected) return { next: null, inspect: null, odds: null, los: null };
-  if (ready.includes(hf.id)) return { next: { kind: 'figure', figureId: hf.id }, inspect: null, odds: null, los: null };
-  return { next: null, inspect: hf.id, odds: null, los: null };
+  if (hf.id === selected) return { next: null, inspect: null, odds: null, los: null, losClear: true };
+  if (ready.includes(hf.id)) return { next: { kind: 'figure', figureId: hf.id }, inspect: null, odds: null, los: null, losClear: true };
+  // An enemy it can't attack: still draw the line, coloured by whether the rules see it as clear.
+  const f = selected === null ? undefined : view.figures.get(selected);
+  if (f !== undefined && areEnemies(view, ownerOf(view, f), ownerOf(view, hf)))
+    return { next: null, inspect: hf.id, odds: null, los: [f.hex, hf.hex], losClear: sightBetween(view, f, hf) };
+  return { next: null, inspect: hf.id, odds: null, los: null, losClear: true };
 }
 
 /** The selected figure's usable specials, in card order. */
@@ -329,7 +346,7 @@ export function turnIntent(view: GameState, me: PlayerId, selection: Selection, 
   if (sel.kind === 'figure') {
     if (hf !== null) {
       const r = figureClick(view, legal, ready, f.id, hf);
-      return { ...intent, next: r.next, inspect: r.inspect, odds: r.odds, highlights: { ...base, los: r.los } };
+      return { ...intent, next: r.next, inspect: r.inspect, odds: r.odds, highlights: { ...base, los: r.los, losClear: r.losClear } };
     }
     if (hovered === null) return intent;
     const routes = moveRoutes(view, legal, f.id, hovered, null);
@@ -391,7 +408,7 @@ export function turnIntent(view: GameState, me: PlayerId, selection: Selection, 
   if (hf !== null) {
     if (hf.id === f.id) return { ...pinned, next: { kind: 'figure', figureId: f.id } };
     const r = figureClick(view, legal, ready, f.id, hf);
-    return { ...pinned, next: r.next, inspect: r.inspect, odds: r.odds, highlights: { ...highlights, los: r.los } };
+    return { ...pinned, next: r.next, inspect: r.inspect, odds: r.odds, highlights: { ...highlights, los: r.los, losClear: r.losClear } };
   }
   // 4. The destination again moves there; another blue hex pins that one instead.
   if (hexEq(hovered, sel.destination)) return { ...pinned, click: checked(view, legal, pinnedMove(me, sel, null)) };

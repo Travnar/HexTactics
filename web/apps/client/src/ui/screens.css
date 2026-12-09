@@ -1,0 +1,142 @@
+/*
+ * The screens around the match (title, match settings, draft, pause, settings, how to play, result) in the same look
+ * as theme.css: gunmetal panels with a gold pin line, iron buttons, Cinzel headings over EB Garamond.
+ */
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0a08; }
+
+.app {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  font-family: var(--body);
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--text);
+}
+.app .heading { margin: 0 0 6px; }
+.backdrop, .board-host { position: absolute; inset: 0; }
+.match-screen { position: absolute; inset: 0; }
+
+/* A centered panel over a dimmed screen (scoped, so the match's own .modal panels keep theme.css). */
+.screen-dim {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 4, 3, 0.55);
+  z-index: 50;
+  pointer-events: auto;
+}
+.screen-dim > .modal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: calc(100vh - 48px);
+  box-sizing: border-box;
+  padding: 26px 32px;
+  pointer-events: auto;
+}
+.screen-dim > .modal > .heading { text-align: center; font-size: 26px; }
+.modal-text { margin: 0; font-size: 16px; line-height: 1.35; }
+.modal-buttons { display: flex; justify-content: center; gap: 16px; margin-top: 6px; }
+.modal-buttons .button { min-width: 120px; padding: 8px 18px; }
+.menu-column { display: flex; flex-direction: column; gap: 8px; }
+.menu-button { width: 100%; padding: 10px 16px; font-size: 18px; }
+.menu-button .soon { display: block; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); }
+
+/* Title. */
+.title-screen { position: absolute; inset: 0; display: flex; justify-content: center; z-index: 10; }
+.vignette {
+  position: absolute; inset: 0; pointer-events: none;
+  background: url('/assets/ui/vignette.png') center / 100% 100% no-repeat;
+}
+.title-column { position: relative; display: flex; flex-direction: column; align-items: center; padding-top: 24px; }
+.logo { width: min(900px, 80vw); height: auto; pointer-events: none; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6)); }
+.menu { display: flex; flex-direction: column; gap: 8px; width: 320px; padding: 22px 26px; }
+
+/* Match settings and settings. */
+.match-settings { width: 600px; }
+.setting-row { display: flex; align-items: center; gap: 10px; }
+.setting-caption { width: 170px; flex: none; font-family: var(--display); font-weight: 700; font-size: 16px; }
+.setting-value { min-width: 60px; text-align: center; font-family: var(--display); font-size: 18px; color: var(--accent); }
+.stepper { width: 40px; padding: 4px 0; font-size: 20px; }
+.choice-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.choice { padding: 6px 12px; font-size: 14px; }
+.choice.chosen, .chip.chosen { color: var(--accent); box-shadow: 0 0 0 2px var(--gold) inset; }
+.setting-note { margin: -4px 0 2px 180px; font-size: 14px; font-style: italic; color: #cfc2a6; }
+.slider { width: 220px; accent-color: var(--gold); }
+
+/* How to play. */
+.how-to-play { max-width: calc(100vw - 48px); }
+.rules-text { overflow-y: auto; max-height: min(560px, calc(100vh - 200px)); padding-right: 10px; font-size: 16px; line-height: 1.4; }
+.rules-text h3 { margin: 12px 0 2px; font-family: var(--display); font-size: 16px; color: var(--accent); }
+.rules-text p { margin: 0; }
+
+/* Result. */
+.result-title { font-size: 44px !important; }
+.result-lives { list-style: none; margin: 0 0 6px; padding: 0; text-align: center; font-size: 16px; }
+.result-lives li { display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+/* Draft. */
+.draft-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 18px;
+  box-sizing: border-box;
+  background: linear-gradient(rgba(10, 7, 5, 0.82), rgba(10, 7, 5, 0.9));
+}
+.draft-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.draft-bar .search {
+  width: 240px; padding: 6px 10px; font: inherit; font-size: 15px; color: var(--text);
+  background: #1b1612; border: 1px solid var(--bronze);
+}
+.chip { padding: 4px 10px; font-size: 13px; }
+.bar-gap { width: 6px; }
+.bar-label { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.bar-label select { font: inherit; font-size: 14px; color: var(--text); background: #1b1612; border: 1px solid var(--bronze); padding: 3px 6px; }
+.bar-count { font-size: 14px; color: #bfbfc6; }
+.turn-strip { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; font-size: 15px; }
+.turn-seat { opacity: 0.75; font-family: var(--display); }
+.turn-seat.now { opacity: 1; font-size: 17px; }
+.turn-seat.done { opacity: 0.4; }
+.turn-line { margin-left: 12px; color: #bfbfc6; font-size: 16px; }
+.turn-line.mine { color: var(--accent); }
+.draft-problem { color: var(--problem); font-size: 15px; }
+.draft-row-line { flex: 1; min-height: 0; display: flex; align-items: center; gap: 6px; }
+.arrow { flex: none; width: 36px; height: 80px; font-size: 28px; padding: 0; }
+.draft-row {
+  flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 14px;
+  overflow-x: auto; overflow-y: hidden; padding: 0 6px 6px; scrollbar-width: thin;
+}
+.draft-card { flex: none; display: flex; flex-direction: column; }
+.draft-card .card { cursor: pointer; }
+.draft-tag { height: 22px; font-family: var(--display); font-size: 13px; text-align: center; }
+.in-army { color: var(--accent); }
+.draft-empty { margin: auto; text-align: center; }
+.army-band { border-top: 1px solid rgba(201, 162, 92, 0.4); padding-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+.army-head { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.army-head .heading { font-size: 20px; margin: 0; }
+.army-totals { font-size: 16px; white-space: nowrap; }
+.army-reason { flex: 1; min-width: 0; color: var(--problem); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.presets { display: flex; gap: 8px; }
+.presets .button { padding: 6px 12px; font-size: 14px; }
+.army-line { display: flex; align-items: flex-end; gap: 12px; }
+.army-cards { flex: 1; min-width: 0; display: flex; gap: 14px; overflow-x: auto; padding: 12px 12px 4px 4px; min-height: 140px; }
+.army-card { position: relative; flex: none; }
+.army-card .remove {
+  position: absolute; right: -10px; top: -10px; width: 26px; height: 26px; padding: 0; font-size: 13px; z-index: 2;
+}
+.army-line .start { flex: none; min-width: 160px; padding: 12px 18px; font-size: 22px; }
+.army-line .back { flex: none; padding: 10px 16px; }
+
+/* The match's move panel. */
+.move-panel { padding: 10px 14px; font-size: 15px; line-height: 1.3; display: flex; flex-direction: column; gap: 6px; }
+.move-warning { color: var(--problem); }
+.move-buttons { display: flex; align-items: center; gap: 12px; justify-content: flex-end; }
+.move-buttons .button { padding: 4px 16px; }
+.leap { display: flex; align-items: center; gap: 6px; font-size: 14px; }

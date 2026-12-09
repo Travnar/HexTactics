@@ -290,7 +290,7 @@ export function timeline(events: readonly GameEvent[], before: GameState, me: Pl
       case 'ShrineClaimed':
         push({
           kind: 'shrine', figureId: e.figureId, durationSec: 0,
-          log: `${name.figure(e.figureId)} holds the ${shrineName(e.shrine)}.`, logColor: cssOf(shrineColor(e.shrine)),
+          log: `${capitalize(name.figure(e.figureId))} holds the ${shrineName(e.shrine)}.`, logColor: cssOf(shrineColor(e.shrine)),
         });
         break;
       case 'CofferOpened': {
@@ -368,7 +368,7 @@ export function timeline(events: readonly GameEvent[], before: GameState, me: Pl
         break;
       }
       case 'AttackResolved': {
-        const title = `${name.figure(e.attackerId)} attacks ${name.figure(e.targetId)}`;
+        const title = `${capitalize(name.figure(e.attackerId))} attacks ${name.figure(e.targetId)}`;
         strike(e.attackerId, e.targetId, false);
         combat(title, e.attackFaces, e.defenseFaces, e.wounds, e.targetId);
         result(e.targetId, e.wounds, `${title}: ${wounds(e.wounds)}.`);
@@ -451,7 +451,7 @@ export function timeline(events: readonly GameEvent[], before: GameState, me: Pl
         const hit: { figureId: number; from: Hex } | null = lastHit;
         push({
           kind: 'topple', figureId: e.figureId, from: hit !== null && hit.figureId === e.figureId ? hit.from : null,
-          durationSec: PACING.TOPPLE * 2, sound: 'wood', log: `${name.figure(e.figureId)} is destroyed.`, logColor: DESTROYED_LOG,
+          durationSec: PACING.TOPPLE * 2, sound: 'wood', log: `${capitalize(name.figure(e.figureId))} is destroyed.`, logColor: DESTROYED_LOG,
         });
         tracked.delete(e.figureId);
         break;

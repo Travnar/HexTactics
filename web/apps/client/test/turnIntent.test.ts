@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { oddsAgainst } from '@shackle/ai';
 import {
   type Command, type GameState, type Hex, DIRECTIONS, apply, attackDice, cardOf, carryEligible, defenseDice, distance, hexAdd, hexKey,
-  landingFacings, legalCommandsForTurn, preview, reachable, specialAttacksOf, specialTargets, viewFor,
+  landingFacings, legalCommandsForTurn, preview, reachable, sightBetween, specialAttacksOf, specialTargets, viewFor,
 } from '@shackle/rules';
 import { allOrders, endUntilActive, three } from '../../../packages/rules/test/helpers/driver';
 import { largeReady } from '../../../packages/rules/test/helpers/largeFigure';
 import { blinkPower, carryReady, powerReady } from '../../../packages/rules/test/helpers/specials';
 import { P, faceToward, flat, place, twoPlayer } from '../../../packages/rules/test/helpers/testGames';
-import { type Selection, NO_SELECTION, confirmCommand, facingCommand, turnIntent } from '../src/match/turnIntent';
+import { type Selection, NO_SELECTION, confirmCommand, facingCommand, legalFor, turnIntent } from '../src/match/turnIntent';
 
 /** Seat 0 acting with Warden Halveth (figure 1) on a flat board. */
 function halvethActing(): GameState {
@@ -191,6 +191,30 @@ describe('turnIntent', () => {
     const go = turnIntent(v, 1, sel, dest).click;
     expect(go).toMatchObject({ type: 'MoveFigure', figureId: 6, carried: [{ figureId: 8, setDown: lit[0] }] });
     expect(ok(v, go)).toBe(true);
+  });
+
+  it('shows the line of sight to an enemy it cannot attack, red when the rules say it is blocked', () => {
+    // Vell (7) two hexes behind Orra (2): out of reach, and Orra stands in the line.
+    let s = duel();
+    s = place(s, 7, 5, 7);
+    s = place(s, 2, 5, 6);
+    const v = viewFor(s, 0);
+    const h1 = v.figures.get(1)!, h7 = v.figures.get(7)!;
+    const onVell = turnIntent(v, 0, figure(1), h7.hex);
+    expect(onVell.highlights.targets).not.toContain(7);
+    expect(onVell.highlights.los).toEqual([h1.hex, h7.hex]);
+    expect(onVell.highlights.losClear).toBe(sightBetween(v, h1, h7));
+    expect(onVell.highlights.losClear).toBe(false);
+    // A legal target's line is clear; a friend gets no line at all.
+    const onKesh = turnIntent(v, 0, figure(1), v.figures.get(6)!.hex);
+    expect(onKesh.highlights.losClear).toBe(true);
+    expect(turnIntent(v, 0, figure(1), v.figures.get(2)!.hex).highlights.los).toBeNull();
+  });
+
+  it('works out the legal commands once per view, not on every hover', () => {
+    const v = viewFor(halvethActing(), 0);
+    expect(legalFor(v, 0)).toBe(legalFor(v, 0));
+    expect(legalFor(v, 1)).toEqual([]);
   });
 
   it('offers nothing when it is not your activation', () => {

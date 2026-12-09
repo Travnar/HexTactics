@@ -56,7 +56,6 @@
 .table-ui .panel,
 .table-ui .card,
 .table-ui .player-column,
-.table-ui .your-row .row-cards,
 .table-ui button {
   pointer-events: auto;
 }
