@@ -1,9 +1,10 @@
 // Compares the xUnit cases of each C# test project with its ported vitest cases: tests/Tactics.Rules.Tests with
-// web/packages/rules/test, and tests/Tactics.Ai.Tests with web/packages/ai/test.
+// web/packages/rules/test, and tests/Tactics.Ai.Tests with web/packages/ai/test, and the LobbyTests of tests/Tactics.Net.Tests with web/packages/lobby/test
+// (its other classes are `notApplicable`: printed with their reason and left out of both totals).
 //
 // C#: each [Fact] counts 1 and each [InlineData] row counts 1, attributed to the enclosing test class.
 // TS: each `it(` counts 1 and each `it.each([...])` counts one per row of its table, attributed to the enclosing
-// top-level `describe('<C# class>')`. Not counted: tests or describes named with the `[web] ` prefix (tests this port
+// top-level `describe('<C# class>')`. An `it.todo` (a case waiting on a later task) counts as a ported case. Not counted: tests or describes named with the `[web] ` prefix (tests this port
 // adds), and each project's excluded files below, which are not ports of C# test classes.
 //
 // Prints both totals per project and, for each C# file whose counts differ, the per-class comparison. Exits 1 if, in
@@ -33,6 +34,19 @@ const PROJECTS = [
     excludedTs: new Set(['aiReplay.test.ts']),
     /** C# classes not ported yet, left out of both totals and listed as pending (each must be a class in the C# project). */
     pendingCs: new Set(),
+  },
+  {
+    name: 'Tactics.Net.Tests',
+    csDir: join(repo, 'tests', 'Tactics.Net.Tests'),
+    tsDir: join(here, '..', 'packages', 'lobby', 'test'),
+    excludedTs: new Set(),
+    pendingCs: new Set(),
+    /** C# classes with no port, each with why: printed as "not ported: <reason>" and left out of both totals. */
+    notApplicable: new Map([
+      ['HashTests', 'lockstep wire replaced by the server-held design (spec §5)'],
+      ['WireTests', 'lockstep wire replaced by the server-held design (spec §5)'],
+      ['SessionTests', 'the host/client lockstep session is replaced by apps/server; the cases that still apply are ported as named server tests in Tasks 3–7'],
+    ]),
   },
 ];
 
@@ -115,7 +129,7 @@ function countTs(tsDir, excludedTs) {
 
   for (const file of readdirSync(tsDir).filter((f) => f.endsWith('.test.ts') && !excludedTs.has(f)).sort()) {
     const src = readFileSync(join(tsDir, file), 'utf8');
-    const token = /^(\s*)(describe|it\.each|it)\(/gm;
+    const token = /^(\s*)(describe|it\.each|it\.todo|it)\(/gm;
     let describeName = null;
     let m;
     while ((m = token.exec(src)) !== null) {
@@ -141,8 +155,13 @@ function countTs(tsDir, excludedTs) {
 // ---------- compare ----------
 
 /** Prints one project's comparison; returns true if it matches class for class. */
-function compare({ name, csDir, tsDir, excludedTs, pendingCs }) {
+function compare({ name, csDir, tsDir, excludedTs, pendingCs, notApplicable = new Map() }) {
   const csClasses = countCs(csDir);
+  for (const [cls, reason] of notApplicable) {
+    if (!csClasses.has(cls)) throw new Error(`${name}: notApplicable names '${cls}', which is not a class in ${csDir}`);
+    csClasses.delete(cls);
+    console.log(`${name}: ${cls}: not ported: ${reason}`);
+  }
   for (const cls of pendingCs) {
     if (!csClasses.has(cls)) throw new Error(`${name}: pendingCs names '${cls}', which is not a class in ${csDir}`);
     csClasses.delete(cls);

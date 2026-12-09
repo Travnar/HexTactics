@@ -3,6 +3,7 @@
   "references": [
     { "path": "packages/rules" },
     { "path": "packages/ai" },
+    { "path": "packages/lobby" },
     { "path": "packages/protocol" },
     { "path": "apps/client" },
     { "path": "scripts" }
