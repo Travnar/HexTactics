@@ -14,7 +14,7 @@ import {
 } from '@shackle/rules';
 import { soundBank } from '../audio/soundBank';
 import { type GameMap, type MapId } from '../data';
-import { CardView } from './CardView';
+import { PortraitCardView } from './CardView';
 import { CARD_ASPECT } from './layout';
 import { Confirm } from './Modal';
 import { seatCss } from './names';
@@ -259,7 +259,7 @@ export function Draft(props: DraftProps) {
                   {takenBy !== null ? <span style={{ color: seatCss(takenBy) }}>Taken by {turn!.seatName(takenBy)}</span>
                     : n > 0 ? <span class="in-army">{n > 1 ? `In army ×${n}` : 'In army'}</span> : null}
                 </div>
-                <CardView card={card} size="large" width={cardWidth} {...fresh(card)} wounds={0} markers={[]} active={false}
+                <PortraitCardView card={card} owner={mySeat} size="large" width={cardWidth} {...fresh(card)} wounds={0} markers={[]} active={false}
                   fallen={false} dimmed={dimmed} onPin={() => clickCard(card)} />
               </div>
             );
@@ -293,7 +293,7 @@ export function Draft(props: DraftProps) {
               const card = cards.get(id)!;
               return (
                 <div class="army-card" key={`${id}:${i}`}>
-                  <CardView card={card} size="small" width={ARMY_CARD_WIDTH} {...fresh(card)} wounds={0} markers={[]} active={false} fallen={false} />
+                  <PortraitCardView card={card} owner={mySeat} size="small" width={ARMY_CARD_WIDTH} {...fresh(card)} wounds={0} markers={[]} active={false} fallen={false} />
                   {turn === null && (
                     <button type="button" class="button remove" onClick={() => takeOut(id)}
                       aria-label={card.unique ? `Take ${card.name} out` : `Take one ${card.name} out`}

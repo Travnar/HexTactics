@@ -11,6 +11,7 @@ import { type MarkerToken } from './cardMarkers';
 import { CARD_ASPECT, LARGE_CARD_WIDTH } from './layout';
 import { css } from './names';
 import { registerDropTarget } from './orderDrag';
+import { usePortrait } from './portraits';
 
 export type CardSize = 'small' | 'large';
 
@@ -50,6 +51,8 @@ export type CardViewProps = {
   /** The large card: a button per special attack usable now, under the abilities. */
   readonly specials?: readonly { readonly id: string; readonly name: string }[];
   readonly onSpecial?: (id: string) => void;
+  /** A picture of the unit's miniature (ui/portraits.ts), over the art box's shade; the shade alone until it is made. */
+  readonly portrait?: string | null;
 };
 
 const INSET = hexColor('120f0c');
@@ -137,7 +140,8 @@ export function CardView(props: CardViewProps) {
   const style: Record<string, string> = {
     '--cw': `${w}px`,
     '--edge': css(edge),
-    '--art': `radial-gradient(ellipse at 50% 30%, ${css(glow)}, ${css(INSET)} 85%)`,
+    '--art': `${props.portrait ? `url("${props.portrait}") center 40% / cover no-repeat, ` : ''}`
+      + `radial-gradient(ellipse at 50% 30%, ${css(glow)}, ${css(INSET)} 85%)`,
     width: `${w}px`,
   };
   if (large) {
@@ -217,4 +221,10 @@ export function CardView(props: CardViewProps) {
       {props.fallen && <div class="card-fallen"><span>FALLEN</span></div>}
     </div>
   );
+}
+
+/** A card with its miniature's portrait in `owner`'s colour, once the app's portrait studio has made it. */
+export function PortraitCardView(props: CardViewProps & { readonly owner: number }) {
+  const portrait = usePortrait(props.card, props.owner);
+  return <CardView {...props} portrait={portrait} />;
 }

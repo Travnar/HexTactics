@@ -10,8 +10,8 @@ import { type VisualCatalog, visualCatalog } from './visualCatalog';
 
 /** WorldDressing.cs: the sun's rotation (degrees) and energy, the sky light's energy. */
 const SUN_ROTATION = { x: -48, y: -40 } as const;
-const SUN_INTENSITY = 2.6;
-const SKY_LIGHT_INTENSITY = 1.4;
+export const SUN_INTENSITY = 2.6;
+export const SKY_LIGHT_INTENSITY = 1.4;
 
 /** The direction the sun shines, from Godot's light rotation (a light shines along its -Z). */
 export function sunDirection(): THREE.Vector3 {

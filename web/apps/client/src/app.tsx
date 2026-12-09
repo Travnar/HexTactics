@@ -14,11 +14,13 @@ import { type AiRunner, WorkerAiRunner } from './room/aiRunner';
 import { type LocalRoomPacing } from './room/localRoom';
 import { randomSeed } from './room/seed';
 import { type Settings, type SettingsStore, browserStore, loadSettings, saveSettings } from './settings';
+import { PortraitStudio } from './table/portraits';
 import { Draft } from './ui/Draft';
 import { HowToPlay } from './ui/HowToPlay';
 import { MatchScreen } from './ui/MatchScreen';
 import { MAX_OPPONENTS, MatchSettings } from './ui/MatchSettings';
 import { type PauseAsk, PauseMenu } from './ui/PauseMenu';
+import { PortraitContext } from './ui/portraits';
 import { SettingsPanel } from './ui/SettingsPanel';
 import { Title } from './ui/Title';
 import './ui/theme.css';
@@ -48,6 +50,8 @@ export type AppOptions = {
   readonly onRestart?: (session: MatchSession) => void;
   /** Told when a match's session closes (Main menu, leaving a turn draft, the app going away). */
   readonly onSessionEnd?: (session: MatchSession) => void;
+  /** The cards' portrait maker (one offscreen renderer for the app by default; a no-op without WebGL). */
+  readonly makePortraits?: () => PortraitStudio;
   /** Autoplay (src/dev/autoplay.ts): open straight onto a match with every seat a computer, at this game speed. */
   readonly autoplay?: AutoplayStart;
 };
@@ -193,6 +197,10 @@ export function App(props: { readonly options?: AppOptions }) {
     return () => window.removeEventListener('keydown', key);
   }, []);
 
+  // One portrait studio for the app's life: its renderer and pictures go when the app unmounts.
+  const portraits = useMemo(() => (o.makePortraits ?? (() => new PortraitStudio()))(), []);
+  useEffect(() => () => portraits.dispose(), [portraits]);
+
   // A session dropped (Main menu, Back from the turn draft) or the app going away ends its match: the room stops and the
   // AI worker goes with it.
   useEffect(() => () => {
@@ -221,6 +229,7 @@ export function App(props: { readonly options?: AppOptions }) {
   const backdrop = screen !== 'match';
 
   return (
+    <PortraitContext.Provider value={portraits}>
     <div class="app">
       {backdrop && <Backdrop mapId={mapId} make={makeBackdrop} />}
       {screen === 'title' && overlay === null && (
@@ -264,5 +273,6 @@ export function App(props: { readonly options?: AppOptions }) {
       {overlay === 'settings' && <SettingsPanel settings={settings} onChange={changeSettings} onClose={closeOverlay} />}
       {overlay === 'howto' && <HowToPlay onClose={closeOverlay} />}
     </div>
+    </PortraitContext.Provider>
   );
 }

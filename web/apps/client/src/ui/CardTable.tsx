@@ -9,7 +9,7 @@ import { type GameState, type PlayerId, type Unit, areEnemies, remainingLife } f
 import { type OrderDraft } from '../match/orders';
 import { type MarkerReveal } from '../match/matchModel';
 import { FACE_DOWN, cardTokens, hiddenMarkers, unitMarkers } from './cardMarkers';
-import { CardView, Coin } from './CardView';
+import { Coin, PortraitCardView } from './CardView';
 import { type Layout, type Rect, ACTIVE_LIFT, CARD_ASPECT, ROW_LABEL } from './layout';
 import { seatCss, unitCardName } from './names';
 import { cancelCoinDrag, startCoinDrag } from './orderDrag';
@@ -76,9 +76,10 @@ export function CardTable(props: CardTableProps) {
     const own = me !== null && unit.owner === me;
     const takes = props.ordersOpen && own && !tokens.fallen;
     return (
-      <CardView
+      <PortraitCardView
         key={`${size}:${unit.id}`}
         card={view.cards.get(unit.cardId)!}
+        owner={unit.owner}
         size={size}
         width={width}
         maxHeight={maxHeight}
