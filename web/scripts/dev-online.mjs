@@ -43,4 +43,8 @@ for (const { name, proc } of children) {
 
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => stopAll(0));
 
-console.log('\nPlay online locally: open http://localhost:5173 (the room server is on port 8787). Ctrl+C stops both.\n');
+console.log(
+  '\nPlay online locally: open the Local URL Vite prints below (normally http://localhost:5173); it proxies /ws to the\n' +
+    'room server on port 8787. Port 8787 itself serves the last production build (npm run build), not this dev code.\n' +
+    'Ctrl+C stops both.\n',
+);

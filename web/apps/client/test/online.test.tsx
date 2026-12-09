@@ -463,8 +463,41 @@ describe('online play through the app', () => {
     await waitFor(() => expect(location.pathname).toBe('/r/ZZ2345'));
     click('Leave room');
     expect(ScriptedSocket.last().sent.at(-1)).toEqual({ kind: 'leaveRoom' });
+    await waitFor(() => expect(location.pathname).toBe('/'));
     expect(screen.getByRole('dialog', { name: 'Play online' })).toBeTruthy();
+  });
+
+  it('leaving a room entered from the title leaves no room address behind Back', async () => {
+    const l = twoSeats();
+    answer = (m, s) => { if (m.kind === 'createRoom' || m.kind === 'joinRoom') s.receive({ kind: 'room', room: roomInfo(l, 0) }); };
+    history.pushState(null, '', '/'); // the page's own entry, with another '/' behind it
+    startApp();
+    const before = history.length;
+    click('Play online');
+    fireEvent.input(screen.getByLabelText('Your name'), { target: { value: 'Ana' } });
+    click('Create room');
+    await waitFor(() => expect(location.pathname).toBe(`/r/${CODE}`));
+    click('Leave room');
+    await waitFor(() => expect(location.pathname).toBe('/'));
+    await new Promise((r) => setTimeout(r, 20)); // our own step back has been handled
+    expect(screen.getByRole('dialog', { name: 'Play online' })).toBeTruthy(); // still on the panel
+    expect(history.length).toBe(before + 1); // the room's entry is now ahead, not behind
+
+    history.back(); // the browser's Back
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Play against the computer' })).toBeTruthy());
     expect(location.pathname).toBe('/');
+    expect(ScriptedSocket.last().sent.filter((m) => m.kind === 'joinRoom')).toEqual([]);
+  });
+
+  it('leaving a room opened from its link replaces the address with the base', async () => {
+    history.pushState(null, '', `/r/${CODE}`);
+    answer = (m, s) => { if (m.kind === 'joinRoom') s.receive({ kind: 'room', room: roomInfo(twoSeats(), 1) }); };
+    startApp({}, memory({ [NAME_KEY]: 'Ben' }));
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Lobby' })).toBeTruthy());
+    const before = history.length;
+    click('Leave room');
+    expect(location.pathname).toBe('/');
+    expect(history.length).toBe(before);
   });
 });
 

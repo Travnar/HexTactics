@@ -32,14 +32,13 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npm test
+      # npm run build also checks the bundle has no dev-only ?token= handling (scripts/check-no-dev-token.mjs).
       - name: Build for the repository's Pages subfolder
         run: npm run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
           # GitHub Pages has no game server: build without online play.
           VITE_ONLINE: '0'
-      - name: Check the bundle has no dev-only ?token= handling
-        run: node scripts/check-no-dev-token.mjs
       # Pages has no fallback for a single-page app: it serves 404.html for an unknown path, with the address kept. A
       # copy of index.html there loads the game for a room link (/<repo>/r/CODE), which says online play isn't here.
       - name: Serve the game for unknown paths too

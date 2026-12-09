@@ -3,7 +3,8 @@
 // shows what the client says: the room the server describes, its refusals and notices, "reconnecting" while the
 // connection comes back, and a goodbye, which ends the visit (never reconnected on our own). The address follows the
 // room: `<base>r/<CODE>` while in one, pushed on entering from the panel (so Back returns to the title) and replaced
-// when New link changes it; the site's base after. Back or Forward to a room's address opens that room; to the base,
+// when New link changes it; the site's base after, stepping back over our own entry (else replacing the address) so
+// Back never lands on a room you left. Back or Forward to a room's address opens that room; to the base,
 // leaves online play.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { type Lobby as LobbyState, zoneOf } from '@shackle/lobby';
@@ -133,10 +134,32 @@ export function OnlineFlow(props: OnlineFlowProps) {
   // The address follows the room's code: a new entry on entering a room, replaced when New link changes the code.
   const code = room?.code ?? null;
   const shownCode = useRef<string | null>(null);
+  /** The room's address is an entry this flow pushed (on entering from the panel), right after the page's own. */
+  const pushedEntry = useRef(false);
+  /** The next popstate is our own `history.back()`: not the browser's Back. */
+  const ownBack = useRef(false);
   useEffect(() => {
-    if (code !== null) showPath(roomPath(code), shownCode.current !== null);
+    if (code !== null) {
+      const entering = shownCode.current === null;
+      if (entering && location.pathname !== roomPath(code)) pushedEntry.current = true;
+      showPath(roomPath(code), !entering);
+    }
     shownCode.current = code;
   }, [code]);
+  /**
+   * Back to the site's base on leaving, without leaving a room's address behind Back (which would join it again): our
+   * own entry is stepped back over; otherwise the address is replaced.
+   */
+  const toBase = (): void => {
+    if (pushedEntry.current && parseRoute(location.pathname).kind === 'room') {
+      pushedEntry.current = false;
+      ownBack.current = true;
+      history.back();
+    } else {
+      pushedEntry.current = false;
+      showPath(basePath(), true);
+    }
+  };
 
   // The match screen: opened when a match starts (one model through rematches), again if a watcher is given a seat,
   // and closed (staying in the room) when the host takes everyone back to the lobby.
@@ -191,12 +214,12 @@ export function OnlineFlow(props: OnlineFlowProps) {
   const leave = (): void => {
     leaveRoom();
     setCodeHint('');
-    showPath(basePath());
+    toBase();
   };
   const exit = (): void => {
     if (client.room !== null) client.leaveRoom();
     client.close();
-    showPath(basePath());
+    toBase();
     props.onExit();
   };
 
@@ -204,6 +227,8 @@ export function OnlineFlow(props: OnlineFlowProps) {
   // another room's, leave this one and open that (joining at once with a kept name, else the panel with its code).
   const onPop = useRef<() => void>(() => {});
   onPop.current = (): void => {
+    if (ownBack.current) { ownBack.current = false; return; }
+    pushedEntry.current = false;
     const action = popAction(parseRoute(location.pathname), client.room?.code ?? null);
     switch (action.kind) {
       case 'stay':
