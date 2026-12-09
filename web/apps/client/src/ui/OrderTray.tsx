@@ -2,12 +2,12 @@
 // the Feint, which is never revealed, then Confirm orders. Drag a coin onto one of your cards, or click it to pick it
 // up and then click a card or a figure. Placed coins dim; the picked one glows. Confirm is enabled once every coin is
 // placed. The tray only edits an OrderDraft: `onChange` gets each new draft, `onConfirm` the finished one.
-import { useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { type GameState } from '@shackle/rules';
 import { FEINT_SLOT, type OrderDraft, markerLabel } from '../match/orders';
 import { type Rect } from './layout';
 import { numeral } from './names';
-import { startCoinDrag } from './orderDrag';
+import { cancelCoinDrag, startCoinDrag } from './orderDrag';
 
 export type OrderTrayProps = {
   readonly draft: OrderDraft;
@@ -32,6 +32,7 @@ export function OrderTray(props: OrderTrayProps) {
   const { draft } = props;
   const latest = useRef(draft);
   latest.current = draft;
+  useLayoutEffect(() => cancelCoinDrag, []); // the tray closing (orders sent, a new phase) drops a drag in progress
   const style = props.rect === undefined ? undefined : {
     position: 'absolute', left: `${props.rect.left}px`, top: `${props.rect.top}px`, width: `${props.rect.width}px`, height: `${props.rect.height}px`,
   };

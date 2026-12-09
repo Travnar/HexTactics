@@ -105,7 +105,7 @@ export function CardsPreview() {
     return () => window.removeEventListener('resize', resize);
   }, []);
 
-  // The dice tray: its own panel on the open table, or bare inside the initiative panel.
+  // The dice tray: its own panel on the open table, or bare inside the initiative panel (which makes it bare).
   useEffect(() => {
     const t = new DiceTray(host.current!);
     if (t.element) t.element.style.zIndex = '20';
@@ -117,7 +117,6 @@ export function CardsPreview() {
   useEffect(() => {
     if (tray === null) return;
     const initiative = trayState?.mode === 'initiative' && trayState.visible;
-    tray.setBare(initiative);
     tray.setRect(initiative ? initiativeStageRect(layout.initiative) : layout.dice);
   }, [tray, trayState?.mode, trayState?.visible, layout]);
 
@@ -211,7 +210,7 @@ export function CardsPreview() {
             }} onCancel={() => setAttack(false)} />
         )}
         {trayState && tray && (
-          <InitiativePanel state={trayState} rect={layout.initiative} onRoll={() => tray.pressRoll()} onBegin={() => tray.pressBegin()} />
+          <InitiativePanel state={trayState} rect={layout.initiative} tray={tray} onRoll={() => tray.pressRoll()} onBegin={() => tray.pressBegin()} />
         )}
         <div class="dev-tools" style={{
           position: 'absolute', left: `${layout.board.left + 8}px`, top: `${layout.banner.top + layout.banner.height + 8}px`,

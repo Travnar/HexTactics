@@ -2,8 +2,8 @@
 // hole where the dice tray's stage shows the d20s (the tray draws them; this panel never does), one row per player in
 // their colour with the value as their die lands, Roll for initiative, then the turn order and Begin. It is drawn from
 // the tray's state and presses the tray's buttons, so the tray stays the one place the roll happens. While it is up,
-// place the tray bare (`tray.setBare(true)`) at `initiativeStageRect(rect)`.
-import { useEffect, useRef } from 'preact/hooks';
+// place the tray at `initiativeStageRect(rect)`; given `tray`, the panel makes it bare and gives it back.
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { type TrayRect, type TrayState } from '../dice/diceTray';
 import { type Rect, stageHeight } from './layout';
 import { css } from './names';
@@ -17,6 +17,8 @@ export type InitiativePanelProps = {
   readonly onRoll: () => void;
   /** tray.pressBegin() */
   readonly onBegin: () => void;
+  /** The dice tray: made bare while the panel shows, and given back its own panel when it closes or goes away. */
+  readonly tray?: { setBare(bare: boolean): void };
 };
 
 const PADDING = 16;
@@ -41,6 +43,12 @@ export function InitiativePanel(props: InitiativePanelProps) {
   const roll = useRef<HTMLButtonElement>(null);
   const begin = useRef<HTMLButtonElement>(null);
   const shown = state.visible && state.mode === 'initiative';
+  const tray = props.tray;
+  useLayoutEffect(() => {
+    if (!shown || tray === undefined) return;
+    tray.setBare(true);
+    return () => tray.setBare(false);
+  }, [shown, tray]);
   useEffect(() => {
     if (state.waiting === 'roll') roll.current?.focus({ preventScroll: true });
     if (state.waiting === 'begin') begin.current?.focus({ preventScroll: true });

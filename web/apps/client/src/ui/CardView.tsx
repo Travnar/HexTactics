@@ -3,7 +3,7 @@
 // faction and climb. Small cards keep to the name, art box and stat numbers; the large card shows everything. Order
 // markers lie down the card's left edge. States drawn over it: active (lifted, glowing), dimmed (with the reason as its
 // tooltip) and fallen. The card only shows these; its owner decides them. Everything scales with the card's width.
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { type UnitCard } from '@shackle/rules';
 import { CARD_PREVIEW_DELAY } from '../playback/pacing';
 import { cardEdgeColor, hexColor } from '../table/visualCatalog';
@@ -121,8 +121,15 @@ export function CardView(props: CardViewProps) {
       props.onPreview?.(false);
     }
   };
-  useEffect(() => () => {
+  const onPreview = useRef(props.onPreview);
+  onPreview.current = props.onPreview;
+  useLayoutEffect(() => () => {
     if (timer.current !== null) clearTimeout(timer.current);
+    // A card taken off the table while its large card shows: the preview ends with it.
+    if (previewing.current) {
+      previewing.current = false;
+      onPreview.current?.(false);
+    }
   }, []);
 
   const edge = cardEdgeColor(card.faction);

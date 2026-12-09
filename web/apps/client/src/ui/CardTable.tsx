@@ -4,14 +4,14 @@
 // Hovering a card for CARD_PREVIEW_DELAY shows it large in the large-card spot; a click pins it there (✕ puts it away).
 // While you place orders, your living units' cards take dropped markers, and your markers on them can be dragged to
 // another card, dragged off to take them back, or clicked to pick them up. Placed absolutely at the layout's rects.
-import { useState } from 'preact/hooks';
+import { useLayoutEffect, useState } from 'preact/hooks';
 import { type GameState, type PlayerId, type Unit, areEnemies, remainingLife } from '@shackle/rules';
 import { type OrderDraft } from '../match/orders';
 import { FACE_DOWN, cardTokens, hiddenMarkers, unitMarkers } from './cardMarkers';
 import { CardView, Coin } from './CardView';
 import { type Layout, type Rect, ACTIVE_LIFT, CARD_ASPECT, ROW_LABEL } from './layout';
 import { seatCss, unitCardName } from './names';
-import { startCoinDrag } from './orderDrag';
+import { cancelCoinDrag, startCoinDrag } from './orderDrag';
 
 export type CardTableProps = {
   readonly view: GameState;
@@ -58,6 +58,9 @@ function unitsOf(view: GameState, p: PlayerId): Unit[] {
 export function CardTable(props: CardTableProps) {
   const { view, me, layout } = props;
   const [preview, setPreview] = useState<string | null>(null);
+  // Leaving the table, or orders closing, drops a marker still being dragged.
+  useLayoutEffect(() => { if (!props.ordersOpen) cancelCoinDrag(); }, [props.ordersOpen]);
+  useLayoutEffect(() => cancelCoinDrag, []);
   const viewer = me ?? 0;
   const activeUnit = view.phase === 'Turns' ? (view.current?.unitId ?? null) : null;
 

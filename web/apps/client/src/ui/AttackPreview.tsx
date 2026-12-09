@@ -25,6 +25,14 @@ function describe(m: OddsModifier, first: boolean): string {
   return base ? `${m.name} ${m.dice}` : `${m.name} ${signed(m.dice)}`;
 }
 
+/** A chance as a whole percent that never claims a sure thing (100) or no chance (0) unless it is one. */
+export function percent(chance: number): number {
+  const n = Math.round(chance * 100);
+  if (n >= 100 && chance < 1) return 99;
+  if (n <= 0 && chance > 0) return 1;
+  return n;
+}
+
 /** The preview's lines, as AttackPanel.Open words them. */
 export function previewLines(p: Preview, attacker: string, target: string): {
   title: string; attack: string[]; defense: string[]; odds: string;
@@ -35,7 +43,7 @@ export function previewLines(p: Preview, attacker: string, target: string): {
     title: `${capitalize(attacker)} attacks ${target}`,
     attack: [`Attack dice: ${p.attackDice}`, ...side('attack')],
     defense: [`Defense dice: ${Math.max(0, p.defenseDice)}`, ...side('defense')],
-    odds: `Expected wounds ${p.expectedWounds.toFixed(1)} · ${Math.round(p.killChance * 100)}% to destroy`,
+    odds: `Expected wounds ${p.expectedWounds.toFixed(1)} · ${percent(p.killChance)}% to destroy`,
   };
 }
 

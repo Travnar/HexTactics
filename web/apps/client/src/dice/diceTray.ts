@@ -695,6 +695,7 @@ export class DiceTray {
       for (const node of Object.values(d)) node.style.display = 'none';
       return;
     }
+    d.title.style.display = ''; // the rest show or hide above; the title always shows unless bare
     if (s.waiting === 'roll') (d.roll as HTMLButtonElement).focus({ preventScroll: true });
     if (s.waiting === 'begin') (d.begin as HTMLButtonElement).focus({ preventScroll: true });
   }

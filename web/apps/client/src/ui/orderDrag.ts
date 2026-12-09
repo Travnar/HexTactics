@@ -31,21 +31,54 @@ export type CoinDrag = {
   readonly onMiss?: () => void;
 };
 
+/** Stops the click a browser sends right after a pointerup, if it lands on a card; later clicks pass. */
+function swallowNextCardClick(doc: Document): void {
+  const stop = (): void => doc.removeEventListener('click', swallow, { capture: true });
+  const swallow = (c: Event): void => {
+    stop();
+    if (c.target instanceof Element && c.target.closest('.card') !== null) { c.stopPropagation(); c.preventDefault(); }
+  };
+  doc.addEventListener('click', swallow, { capture: true });
+  setTimeout(stop, 0);
+}
+
+/** Cancels the drag in progress, if any (the caller is going away, or Esc). */
+let cancelActive: (() => void) | null = null;
+
+/** Drops the drag in progress without dropping its coin anywhere: the ghost goes, and nothing changes. */
+export function cancelCoinDrag(): void {
+  cancelActive?.();
+}
+
 /**
- * Starts following a press on a coin showing `face` for order `slot`. Call from the coin's pointerdown. The pointerup
- * lands on the element under the pointer (the ghost lets pointer events through), which is where the coin drops.
+ * Starts following a press on a coin showing `face` for order `slot`. Call from the coin's pointerdown. The pointer is
+ * captured by the coin (touch captures it anyway), so where it is over is read from the point, not the event's target:
+ * the card under the pointer when it is let go takes the coin. Esc cancels the drag.
  */
 export function startCoinDrag(e: PointerEvent, slot: number, face: string, handlers: CoinDrag = {}): void {
   if (e.button !== 0) return;
+  cancelCoinDrag();
   e.preventDefault(); // no text selection while dragging
   e.stopPropagation();
-  const doc = (e.currentTarget instanceof Node ? e.currentTarget.ownerDocument : null) ?? document;
+  const origin = e.currentTarget instanceof Element ? e.currentTarget : null;
+  /** A press on a marker lying on a card: the click that follows it lands on that card. */
+  const onCard = origin?.closest('.card') != null;
+  const doc = origin?.ownerDocument ?? document;
+  const pointerId = e.pointerId;
+  try {
+    origin?.setPointerCapture?.(pointerId);
+  } catch {
+    // A pointer the browser doesn't know (a synthetic event): the document listeners still follow it.
+  }
   const x0 = e.clientX;
   const y0 = e.clientY;
   let moved = false;
   let ghost: HTMLElement | null = null;
   let hover: Element | null = null;
 
+  /** The element under the pointer: the point decides, since a captured pointer's events all go to the coin. */
+  const under = (ev: PointerEvent): EventTarget | null =>
+    typeof doc.elementFromPoint === 'function' ? doc.elementFromPoint(ev.clientX, ev.clientY) : ev.target;
   const setHover = (el: Element | null): void => {
     if (el === hover) return;
     hover?.classList.remove('drop-hover');
@@ -68,39 +101,46 @@ export function startCoinDrag(e: PointerEvent, slot: number, face: string, handl
   const end = (): void => {
     doc.removeEventListener('pointermove', move);
     doc.removeEventListener('pointerup', up);
-    doc.removeEventListener('pointercancel', cancel);
+    doc.removeEventListener('pointercancel', end);
+    doc.removeEventListener('keydown', key);
+    try {
+      if (origin?.hasPointerCapture?.(pointerId)) origin.releasePointerCapture(pointerId);
+    } catch {
+      // already released
+    }
     ghost?.remove();
     ghost = null;
     setHover(null);
+    if (cancelActive === end) cancelActive = null;
+  };
+  const key = (k: KeyboardEvent): void => {
+    if (k.key !== 'Escape') return;
+    k.preventDefault(); // Esc dropped the drag; it undoes nothing else
+    end();
   };
   const move = (m: PointerEvent): void => {
+    if (m.pointerId !== pointerId) return;
     if (!moved && !far(m)) return;
     moved = true;
     place(m);
-    setHover(targetAt(m.target));
+    setHover(targetAt(under(m)));
   };
   const up = (u: PointerEvent): void => {
+    if (u.pointerId !== pointerId) return;
     if (!moved && far(u)) moved = true;
+    const target = moved ? targetAt(under(u)) : null;
     end();
-    if (!moved) {
-      handlers.onClick?.();
-      return;
-    }
-    // The click a drop would also make on a card must not pick or pin it.
-    // A browser sends that click right after the pointerup, in the same task; anything later is a real click.
-    const stop = (): void => doc.removeEventListener('click', swallow, { capture: true });
-    const swallow = (c: Event): void => {
-      stop();
-      if (c.target instanceof Element && c.target.closest('.card') !== null) { c.stopPropagation(); c.preventDefault(); }
-    };
-    doc.addEventListener('click', swallow, { capture: true });
-    setTimeout(stop, 0);
-    const target = targetAt(u.target);
-    if (target !== null) targets.get(target)!(slot);
+    // The click that follows a press on a card's marker must not pin or place on that card: the press already did its
+    // work (picked the coin up, or moved it). A browser sends that click right after the pointerup, in the same task;
+    // anything later is a real click. A press in the tray is followed by a click on the tray, which does nothing.
+    if (onCard) swallowNextCardClick(doc);
+    if (!moved) handlers.onClick?.();
+    else if (target !== null) targets.get(target)!(slot);
     else handlers.onMiss?.();
   };
-  const cancel = (): void => end();
   doc.addEventListener('pointermove', move);
   doc.addEventListener('pointerup', up);
-  doc.addEventListener('pointercancel', cancel);
+  doc.addEventListener('pointercancel', end);
+  doc.addEventListener('keydown', key);
+  cancelActive = end;
 }

@@ -9,7 +9,10 @@ import { loadGameData } from '../src/data';
 import { OrderDraft } from '../src/match/orders';
 import { CardTable } from '../src/ui/CardTable';
 import { CardView } from '../src/ui/CardView';
-import { OrderTray } from '../src/ui/OrderTray';
+import { OrderTray, placeOnCard } from '../src/ui/OrderTray';
+import { previewLines } from '../src/ui/AttackPreview';
+import { InitiativePanel } from '../src/ui/InitiativePanel';
+import { DiceTray, type TrayState } from '../src/dice/diceTray';
 import { tableLayout } from '../src/ui/layout';
 
 afterEach(cleanup);
@@ -216,5 +219,142 @@ describe('orders on the card table', () => {
     );
     const squad = container.querySelector('[data-unit-id="0:gaol_sentinels"]')!;
     expect([...squad.querySelectorAll('.coin')].map((c) => c.textContent)).toEqual(['I', 'II']);
+  });
+});
+
+describe('review fixes', () => {
+  const start = (): GameState => viewFor(twoPlayer(1n, flat(14, 10)), 0);
+
+  /** The table with the tray, wired the way the match screen wires it; `onPin` and the draft are watched. */
+  function harness(view: GameState, first: OrderDraft) {
+    const state = { draft: first };
+    const onPin = vi.fn();
+    function Table() {
+      const [draft, setDraft] = useState(first);
+      state.draft = draft;
+      return (
+        <div>
+          <OrderTray draft={draft} round={view.round} enabled unitName={(id) => id} onChange={setDraft} onConfirm={() => {}} />
+          <CardTable view={view} me={0} layout={layout} orders={draft} ordersOpen playerName={name} pinned={null} onPin={onPin}
+            onUnitClick={(unitId) => setDraft((d) => placeOnCard(d, view, unitId))}
+            onDropOrder={(slot, unitId) => setDraft((d) => d.placeOnUnit(view, slot, unitId))}
+            onPickMarker={(slot) => setDraft((d) => d.pick(slot))} onMarkerOff={(slot) => setDraft((d) => d.remove(slot))} />
+        </div>
+      );
+    }
+    return { state, onPin, ...render(<Table />) };
+  }
+
+  it('clicking a marker on a card picks it up, and neither pins the card nor places a coin', () => {
+    const view = start();
+    const { state, onPin, container } = harness(view, OrderDraft.empty(0).placeOn(view, 1).placeOn(view, 2));
+    const coin = container.querySelector('[data-unit-id="0:warden_halveth"] .coin[data-slot="0"]')!;
+    fireEvent.pointerDown(coin, { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(coin, { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
+    // The click a browser sends after the press goes to the card (the picked coin is already off it).
+    fireEvent.click(container.querySelector('[data-unit-id="0:warden_halveth"]')!);
+    expect(state.draft.picked).toBe(0);
+    expect(state.draft.slots).toEqual([null, { unitId: '0:chainspeaker_orra', figureId: 2 }, null, null]);
+    expect(onPin).not.toHaveBeenCalled();
+  });
+
+  it('a touch drag drops on the card under the finger, though its events stay on the coin', () => {
+    const view = start();
+    const { state, container } = harness(view, OrderDraft.empty(0));
+    const card = container.querySelector('[data-unit-id="0:gaol_sentinels"]')!;
+    const coin = container.querySelector('.order-tray [aria-label="Order II"]')!;
+    // Touch captures the pointer: every event goes to the coin, and only the point says where the finger is.
+    const at = vi.fn((x: number) => (x > 100 ? card : coin));
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: at });
+    try {
+      fireEvent.pointerDown(coin, { button: 0, pointerId: 1, clientX: 10, clientY: 10, pointerType: 'touch' });
+      fireEvent.pointerMove(coin, { pointerId: 1, clientX: 200, clientY: 300, pointerType: 'touch' });
+      expect(card.classList.contains('drop-hover')).toBe(true);
+      fireEvent.pointerUp(coin, { button: 0, pointerId: 1, clientX: 200, clientY: 300, pointerType: 'touch' });
+    } finally {
+      delete (document as { elementFromPoint?: unknown }).elementFromPoint;
+    }
+    expect(state.draft.at(1)).toEqual({ unitId: '0:gaol_sentinels', figureId: 3 });
+  });
+
+  it('Esc or an unmount cancels a drag: the ghost goes and nothing is dropped', () => {
+    const view = start();
+    const { state, container, unmount } = harness(view, OrderDraft.empty(0));
+    const card = container.querySelector('[data-unit-id="0:gaol_sentinels"]')!;
+    const coin = container.querySelector('.order-tray [aria-label="Order I"]')!;
+    fireEvent.pointerDown(coin, { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(card, { pointerId: 1, clientX: 200, clientY: 300 });
+    expect(document.querySelector('.coin.ghost')).not.toBeNull();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(document.querySelector('.coin.ghost')).toBeNull();
+    fireEvent.pointerUp(card, { button: 0, pointerId: 1, clientX: 200, clientY: 300 });
+    expect(state.draft.at(0)).toBeNull();
+
+    fireEvent.pointerDown(coin, { button: 0, pointerId: 2, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(card, { pointerId: 2, clientX: 200, clientY: 300 });
+    expect(document.querySelector('.coin.ghost')).not.toBeNull();
+    unmount();
+    expect(document.querySelector('.coin.ghost')).toBeNull();
+    expect(card.classList.contains('drop-hover')).toBe(false);
+  });
+
+  it('a card taken away while its large card shows ends the preview', () => {
+    vi.useFakeTimers();
+    try {
+      const onPreview = vi.fn();
+      const { container, unmount } = render(
+        <CardView card={card('warden_halveth')} size="small" life={[5, 5]} wounds={0} figures={[1, 1]} markers={[]}
+          active={false} fallen={false} onPreview={onPreview} />,
+      );
+      fireEvent.pointerEnter(container.querySelector('.card')!);
+      vi.advanceTimersByTime(400);
+      expect(onPreview).toHaveBeenLastCalledWith(true);
+      unmount();
+      expect(onPreview).toHaveBeenLastCalledWith(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('setBare shows only the stage, and the initiative panel lets go of it when it closes', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {}); // no WebGL in jsdom
+    try {
+      const host = document.createElement('div');
+      document.body.appendChild(host);
+      const tray = new DiceTray(host, { frames: null });
+      const panel = tray.element!;
+      const title = panel.firstElementChild as HTMLElement;
+      tray.setBare(true);
+      expect(tray.isBare).toBe(true);
+      expect(panel.style.boxShadow).toBe('none');
+      expect(title.style.display).toBe('none');
+      tray.setBare(false);
+      expect(panel.style.boxShadow).not.toBe('none');
+      expect(title.style.display).not.toBe('none');
+
+      const fake = { setBare: vi.fn() };
+      const state: TrayState = {
+        visible: true, mode: 'initiative', title: 'Initiative', attackLine: '', defenseLine: '', result: null,
+        rows: [], order: null, waiting: 'roll',
+      };
+      const r = render(<InitiativePanel state={state} rect={layout.initiative} tray={fake} onRoll={() => {}} onBegin={() => {}} />);
+      expect(fake.setBare).toHaveBeenLastCalledWith(true);
+      r.unmount();
+      expect(fake.setBare).toHaveBeenLastCalledWith(false);
+      tray.dispose();
+      host.remove();
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  it('never rounds a kill chance to a sure thing or to none', () => {
+    const base = { attackerId: 1, targetId: 6, attackDice: 3, defenseDice: 2, expectedWounds: 1, modifiers: [] };
+    const pct = (killChance: number): string => previewLines({ ...base, killChance }, 'a', 'b').odds.split(' · ')[1]!;
+    expect(pct(1)).toBe('100% to destroy');
+    expect(pct(0.997)).toBe('99% to destroy');
+    expect(pct(0)).toBe('0% to destroy');
+    expect(pct(0.002)).toBe('1% to destroy');
+    expect(pct(0.5)).toBe('50% to destroy');
   });
 });
