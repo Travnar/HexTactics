@@ -26,3 +26,8 @@ export const DIE_STAGGER = 0.06;
 export const INITIATIVE_DIE_STAGGER = 0.08;
 /** How long a roll's result stays up before playback moves on, in seconds at game speed 1 (Pacing.cs `ResultHold`). */
 export const RESULT_HOLD = 1.2;
+
+/** Seconds the pointer rests on a small card before the large card shows (Pacing.cs `CardPreviewDelay`; not scaled). */
+export const CARD_PREVIEW_DELAY = 0.3;
+/** How long a turn banner stays up, in seconds at game speed 1 (Pacing.cs `Banner`). */
+export const BANNER = 1.2;

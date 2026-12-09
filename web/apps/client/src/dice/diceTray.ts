@@ -144,6 +144,8 @@ export class DiceTray {
   private looping = false;
   private lastFrame = 0;
   private disposed = false;
+  /** Only the stage shows: another panel (the initiative panel) draws the text and buttons around it. */
+  private bare = false;
 
   constructor(host: HTMLElement | null, options: DiceTrayOptions = {}) {
     this.catalog = options.catalog ?? visualCatalog;
@@ -262,6 +264,20 @@ export class DiceTray {
   /** Presses Begin after the initiative roll. False when nothing waits for it. */
   pressBegin(): boolean {
     return this.press('begin');
+  }
+
+  /**
+   * Shows only the stage, on no panel: the initiative panel (ui/InitiativePanel) draws the title, rows and buttons
+   * around it from `state`. Off again for combat and omen rolls.
+   */
+  setBare(bare: boolean): void {
+    if (this.bare === bare) return;
+    this.bare = bare;
+    this.renderPanel();
+  }
+
+  get isBare(): boolean {
+    return this.bare;
   }
 
   /** Autoplay: never wait for a click (Roll defense, Roll for initiative, Begin are pressed at once). */
@@ -672,6 +688,13 @@ export class DiceTray {
     d.result.textContent = s.result?.text ?? '';
     d.result.style.color = s.result?.tone === 'wounds' ? css(c.DICE_WOUNDS_TEXT)
       : s.result?.tone === 'omen' ? css(c.OMEN_COLOR) : css(c.DICE_PANEL_TEXT);
+    Object.assign(el.style, this.bare
+      ? { background: 'transparent', border: 'none', boxShadow: 'none' }
+      : { background: css(c.DICE_PANEL), border: '1px solid rgba(234, 223, 200, 0.25)', boxShadow: '0 6px 24px rgba(0,0,0,0.5)' });
+    if (this.bare) {
+      for (const node of Object.values(d)) node.style.display = 'none';
+      return;
+    }
     if (s.waiting === 'roll') (d.roll as HTMLButtonElement).focus({ preventScroll: true });
     if (s.waiting === 'begin') (d.begin as HTMLButtonElement).focus({ preventScroll: true });
   }

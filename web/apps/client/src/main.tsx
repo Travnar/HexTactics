@@ -60,6 +60,9 @@ if (devPage === 'board') {
 } else if (devPage === 'dice') {
   // Dev page: the dice tray (src/dev/dicePreview.tsx), loaded on its own like the board preview.
   void import('./dev/dicePreview').then(({ DicePreview }) => render(<DicePreview />, root));
+} else if (devPage === 'cards') {
+  // Dev page: the card table, order tray, HUD, log and attack preview over a real game (src/dev/cardsPreview.tsx).
+  void import('./dev/cardsPreview').then(({ CardsPreview }) => render(<CardsPreview />, root));
 } else {
   render(<App />, root);
 }

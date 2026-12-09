@@ -21,7 +21,9 @@
   "devDependencies": {
     "@babel/core": "^7.28.0",
     "@preact/preset-vite": "^2.10.6",
+    "@testing-library/preact": "^3.2.6",
     "@types/three": "^0.187.0",
+    "jsdom": "^31.0.1",
     "vite": "^8.4.2"
   }
 }
