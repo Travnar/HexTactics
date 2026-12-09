@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "outDir": "dist/src", "rootDir": "src", "tsBuildInfoFile": "dist/src.tsbuildinfo", "types": ["node"] },
+  "include": ["src"],
+  "references": [
+    { "path": "../../packages/rules/tsconfig.src.json" },
+    { "path": "../../packages/lobby/tsconfig.src.json" },
+    { "path": "../../packages/protocol/tsconfig.src.json" }
+  ]
+}

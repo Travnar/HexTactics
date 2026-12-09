@@ -1,0 +1,143 @@
+// One browser's WebSocket: hello, the size limit, the room-code rate limit, and dispatch of its messages.
+import { type OnlineServerMessage, PROTOCOL_VERSION, decode, encode } from '@shackle/protocol';
+import type { WebSocket } from 'ws';
+import { findMap } from './data';
+import type { Member, Room } from './room';
+import type { RoomRegistry } from './rooms';
+
+/** Frames over this are refused, and the connection closes. */
+export const MAX_MESSAGE_BYTES = 256 * 1024;
+/** At most this many failed room lookups per `CODE_WINDOW_MS`; the next one closes the connection. */
+export const MAX_WRONG_CODES = 5;
+export const CODE_WINDOW_MS = 60_000;
+export const MAX_NAME_LENGTH = 20;
+
+export const SAY_HELLO = 'Say hello first.';
+export const OUT_OF_DATE = 'This page is out of date: reload it.';
+export const BAD_NAME = 'Enter a name of 1 to 20 characters.';
+export const BAD_TOKEN = "That browser id isn't valid.";
+export const TOO_LARGE = 'Message too large.';
+export const TOO_MANY_CODES = 'Too many wrong room codes.';
+export const NOT_UNDERSTOOD = "That message wasn't understood.";
+export const NO_ROOM = 'No room has that code.';
+export const NO_MAP = 'No map has that id.';
+export const IN_MATCH = 'That room is playing a match.';
+
+const TOKEN = /^[0-9a-f]{32}$/;
+
+type Msg = Record<string, unknown> & { kind: string };
+
+export type ConnectionContext = { readonly registry: RoomRegistry; readonly now: () => number; readonly nextId: () => number };
+
+export class Connection {
+  private member: Member | null = null;
+  private room: Room | null = null;
+  private wrongCodes: number[] = [];
+  private closed = false;
+
+  constructor(
+    private readonly ws: WebSocket,
+    private readonly ctx: ConnectionContext,
+  ) {
+    ws.on('message', (data, isBinary) => this.onFrame(data as Buffer | ArrayBuffer | Buffer[], isBinary));
+    ws.on('close', () => this.onClose());
+    ws.on('error', () => this.onClose());
+  }
+
+  private send(m: OnlineServerMessage): void {
+    if (!this.closed && this.ws.readyState === this.ws.OPEN) this.ws.send(encode(m));
+  }
+
+  private goodbye(reason: string): void {
+    this.send({ kind: 'goodbye', reason });
+    this.onClose();
+    this.ws.close(1000);
+  }
+
+  private refuse(reason: string): void {
+    this.send({ kind: 'lobbyRefused', reason });
+  }
+
+  private onFrame(data: Buffer | ArrayBuffer | Buffer[], isBinary: boolean): void {
+    if (this.closed) return;
+    const bytes = Array.isArray(data) ? Buffer.concat(data) : Buffer.from(data as ArrayBuffer);
+    if (bytes.length > MAX_MESSAGE_BYTES) return this.goodbye(TOO_LARGE);
+    const m = isBinary ? null : parse(bytes.toString('utf8'));
+    if (this.member === null) return this.onHello(m);
+    if (m === null) return this.refuse(NOT_UNDERSTOOD);
+    switch (m.kind) {
+      case 'createRoom':
+        return this.onCreateRoom(m);
+      case 'joinRoom':
+        return this.onJoinRoom(m);
+      case 'leaveRoom':
+        return this.onLeaveRoom();
+      default:
+        return this.refuse(NOT_UNDERSTOOD);
+    }
+  }
+
+  private onHello(m: Msg | null): void {
+    if (m === null || m.kind !== 'hello') return this.goodbye(SAY_HELLO);
+    if (m.protocol !== PROTOCOL_VERSION) return this.goodbye(OUT_OF_DATE);
+    const name = typeof m.name === 'string' ? m.name.trim() : '';
+    if (name.length < 1 || name.length > MAX_NAME_LENGTH) return this.goodbye(BAD_NAME);
+    if (typeof m.token !== 'string' || !TOKEN.test(m.token)) return this.goodbye(BAD_TOKEN);
+    this.member = { id: this.ctx.nextId(), name, token: m.token, send: (msg) => this.send(msg) };
+    this.send({ kind: 'welcome' });
+  }
+
+  private onCreateRoom(m: Msg): void {
+    if (this.room !== null || typeof m.mapId !== 'string') return this.refuse(NOT_UNDERSTOOD);
+    if (findMap(m.mapId) === undefined) return this.refuse(NO_MAP);
+    this.room = this.ctx.registry.create(this.member as Member, m.mapId);
+  }
+
+  private onJoinRoom(m: Msg): void {
+    if (this.room !== null || typeof m.code !== 'string') return this.refuse(NOT_UNDERSTOOD);
+    const room = this.ctx.registry.find(m.code);
+    if (room === undefined) {
+      const now = this.ctx.now();
+      this.wrongCodes = this.wrongCodes.filter((t) => now - t < CODE_WINDOW_MS);
+      if (this.wrongCodes.length >= MAX_WRONG_CODES) return this.goodbye(TOO_MANY_CODES);
+      this.wrongCodes.push(now);
+      return this.refuse(NO_ROOM);
+    }
+    // Task 7: a browser whose token holds a seat in the match may come back in.
+    if (room.inMatch) return this.refuse(IN_MATCH);
+    const why = room.join(this.member as Member);
+    if (why !== null) return this.refuse(why);
+    this.room = room;
+  }
+
+  private onLeaveRoom(): void {
+    if (this.room === null) return this.refuse(NOT_UNDERSTOOD);
+    this.leaveRoom();
+  }
+
+  private leaveRoom(): void {
+    const room = this.room;
+    if (room === null || this.member === null) return;
+    this.room = null;
+    room.leave(this.member);
+    if (!room.hasHumans) this.ctx.registry.delete(room);
+  }
+
+  private onClose(): void {
+    if (this.closed) return;
+    this.closed = true;
+    this.leaveRoom();
+  }
+}
+
+/** The decoded message if it is an object with a string `kind`, else null. Never throws. */
+function parse(text: string): Msg | null {
+  try {
+    const v = decode<unknown>(text);
+    if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
+    const kind = (v as Record<string, unknown>).kind;
+    return typeof kind === 'string' ? (v as Msg) : null;
+  } catch {
+    return null;
+  }
+}

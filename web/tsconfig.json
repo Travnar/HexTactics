@@ -6,6 +6,7 @@
     { "path": "packages/lobby" },
     { "path": "packages/protocol" },
     { "path": "apps/client" },
+    { "path": "apps/server" },
     { "path": "scripts" }
   ]
 }

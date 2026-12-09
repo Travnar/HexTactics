@@ -1,0 +1,65 @@
+// Every room, by code: fresh codes, lookups (case-insensitive) and the idle sweep.
+import * as lobby from '@shackle/lobby';
+import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, isRoomCode, normalizeRoomCode } from '@shackle/protocol';
+import { findMap } from './data';
+import { type Member, Room } from './room';
+
+/** A room with nobody connected for this long is deleted. */
+export const ROOM_IDLE_MS = 30 * 60_000;
+
+/** A uniform random in [0, 1) from `crypto.getRandomValues`. */
+export function cryptoRandom(): number {
+  const a = new Uint32Array(1);
+  crypto.getRandomValues(a);
+  return (a[0] as number) / 2 ** 32;
+}
+
+export class RoomRegistry {
+  private readonly rooms = new Map<string, Room>();
+
+  constructor(
+    private readonly now: () => number = Date.now,
+    private readonly random: () => number = cryptoRandom,
+  ) {}
+
+  /** A new room on `mapId` with `host` in seat 0, under a code no other room has. Throws for an unknown map. */
+  create(host: Member, mapId: string): Room {
+    const map = findMap(mapId);
+    if (map === undefined) throw new Error(`No map has the id ${mapId}.`);
+    let code: string;
+    do code = this.newCode();
+    while (this.rooms.has(code));
+    const room = new Room(code, lobby.create(host.name, map.id, map.name, map.json), this.now);
+    this.rooms.set(code, room);
+    room.seatHost(host);
+    return room;
+  }
+
+  /** The room with this code, in any case and with spaces around it; undefined if none. */
+  find(code: string): Room | undefined {
+    return isRoomCode(code) ? this.rooms.get(normalizeRoomCode(code)) : undefined;
+  }
+
+  /** Deletes the room (when its last human left). */
+  delete(room: Room): void {
+    if (this.rooms.get(room.code) === room) this.rooms.delete(room.code);
+  }
+
+  /** Deletes every room with nobody connected for `ROOM_IDLE_MS`. */
+  sweep(): void {
+    for (const room of [...this.rooms.values()]) if (room.idleFor(ROOM_IDLE_MS)) this.delete(room);
+  }
+
+  get size(): number {
+    return this.rooms.size;
+  }
+
+  private newCode(): string {
+    let code = '';
+    for (let i = 0; i < ROOM_CODE_LENGTH; i++) {
+      const k = Math.min(Math.floor(this.random() * ROOM_CODE_ALPHABET.length), ROOM_CODE_ALPHABET.length - 1);
+      code += ROOM_CODE_ALPHABET[k];
+    }
+    return code;
+  }
+}
