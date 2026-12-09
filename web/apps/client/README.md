@@ -13,6 +13,8 @@ The browser table: Vite, Preact and Three.js over `@shackle/rules`, `@shackle/ai
 | `/?dev=dice` | The dice tray on its own |
 | `/?dev=cards` | The card table, order tray, HUD, log and attack preview over a real game |
 | `/?dev=playback` | An all-computer match on the playback layer alone (no app screens), with Pause, Skip and Restart |
+| `/r/<CODE>` | Online play: joins the room with that code (or asks for a name first). Needs the room server (`npm run dev:online`, or `npm start`) |
+| `?token=<32 hex digits>` | Dev builds only: this tab plays as that browser id instead of the stored one, and never stores it, so two tabs can be two players. Production builds ignore it (`npm run build`, then `node scripts/check-no-dev-token.mjs` from `web/` checks) |
 
 `?autoplay=1` options:
 

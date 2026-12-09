@@ -86,6 +86,23 @@ export function App(props: { readonly options?: AppOptions }) {
   // A room link (`<base>r/<CODE>`) opens online play at once, or says why it can't.
   const [route, setRoute] = useState<Route>(() => (auto === null ? parseRoute(location.pathname) : { kind: 'none' }));
   const [screen, setScreen] = useState<ScreenId>(auto !== null ? 'match' : route.kind !== 'none' ? 'online' : 'title');
+  // Back or Forward onto a room's address from the title or the match settings opens online play for it (online play
+  // itself handles Back and Forward while it is open; an offline draft or match is never torn down by them).
+  const screenNow = useRef(screen);
+  screenNow.current = screen;
+  useEffect(() => {
+    if (auto !== null) return;
+    const pop = (): void => {
+      if (screenNow.current !== 'title' && screenNow.current !== 'setup') return;
+      const r = parseRoute(location.pathname);
+      if (r.kind === 'none') return;
+      setRoute(r);
+      setOverlay(null);
+      setScreen('online');
+    };
+    window.addEventListener('popstate', pop);
+    return () => window.removeEventListener('popstate', pop);
+  }, []);
   const onlineEscape = useRef<(() => void) | null>(null);
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [settings, setSettings] = useState<Settings>(() => {

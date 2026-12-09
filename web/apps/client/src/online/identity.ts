@@ -1,6 +1,8 @@
 // Who this browser is online: a random 128-bit token the server knows a returning player by (in a room), and the name
 // the player last typed. Both live in localStorage; where it can't be reached (private browsing, tests) the token lives
 // in memory for the page's life, so a reconnect still says the same one. The token is a secret: never log or show it.
+// Dev builds only: `?token=<32 hex>` in the address stands in for the stored token (never stored), so two tabs of one
+// browser can be two players. Production builds drop that code (`import.meta.env.DEV` is false there).
 
 /** The part of `Storage` identity uses (tests pass a map). */
 export type IdentityStore = Pick<Storage, 'getItem' | 'setItem'>;
@@ -49,8 +51,25 @@ function write(store: IdentityStore | null, key: string, value: string): boolean
   }
 }
 
-/** This browser's token: the stored one, or a new one (stored) if there is none or it isn't 32 lower-case hex digits. */
+/**
+ * The `?token=` of a dev build's address, if it is 32 lower-case hex digits; null otherwise, and always null when `dev`
+ * is false. Only `getToken` calls it, and only under `import.meta.env.DEV`.
+ */
+export function devTokenOverride(search: string, dev: boolean): string | null {
+  if (!dev) return null;
+  const token = new URLSearchParams(search).get('token');
+  return token !== null && TOKEN.test(token) ? token : null;
+}
+
+/**
+ * This browser's token: the stored one, or a new one (stored) if there is none or it isn't 32 lower-case hex digits. In a
+ * dev build, a valid `?token=` in the address comes first and is never stored.
+ */
 export function getToken(store: IdentityStore | null = identityStore()): string {
+  if (import.meta.env.DEV && typeof location !== 'undefined') {
+    const override = devTokenOverride(location.search, true);
+    if (override !== null) return override;
+  }
   const stored = read(store, TOKEN_KEY);
   if (stored !== null && TOKEN.test(stored)) return stored;
   // No storage, or one that refuses to keep it: one token for the page's life.

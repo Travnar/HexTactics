@@ -24,6 +24,8 @@ export type TestClient = {
   next<K extends Kind>(kind: K, timeoutMs?: number): Promise<Of<K>>;
   /** Every message received so far, in order. */
   all(): readonly OnlineServerMessage[];
+  /** Every frame received so far, as the text that came over the wire. */
+  frames(): readonly string[];
   /** Calls `handler` with every message received from now on; returns the unsubscribe function. */
   onMessage(handler: (m: OnlineServerMessage) => void): () => void;
   /** Resolves when the socket has closed. */
@@ -134,11 +136,14 @@ export async function startTestServer(opts: TestServerOptions = {}): Promise<Tes
 function openClient(url: string): Promise<TestClient> {
   const ws = new WebSocket(url);
   const received: OnlineServerMessage[] = [];
+  const frames: string[] = [];
   const taken = new Set<number>();
   const waiters: (() => void)[] = [];
   const handlers = new Set<(m: OnlineServerMessage) => void>();
   ws.on('message', (data) => {
-    const m = decode<OnlineServerMessage>(data.toString());
+    const text = data.toString();
+    frames.push(text);
+    const m = decode<OnlineServerMessage>(text);
     received.push(m);
     for (const h of [...handlers]) h(m);
     for (const w of waiters.splice(0)) w();
@@ -153,6 +158,7 @@ function openClient(url: string): Promise<TestClient> {
     send: (m) => ws.send(encode(m)),
     sendRaw: (text) => ws.send(text),
     all: () => received,
+    frames: () => frames,
     onMessage: (h) => {
       handlers.add(h);
       return () => void handlers.delete(h);
@@ -185,9 +191,35 @@ function openClient(url: string): Promise<TestClient> {
 }
 
 /**
- * Headless players: each client answers its own seat with a `GreedyAgent` decided from its own `view`, and sends
- * `playbackDone` for every `match` message. Call it before the match starts. Resolves once every client has been sent
- * a Game over view; rejects on an `error` message or after `timeoutMs`.
+ * One headless player: it answers its own seat with a `GreedyAgent` decided from its own `view`, and sends
+ * `playbackDone` for every `match` message. The seat comes from each `matchStart` (a rejoin's or a rematch's too).
+ * `onGameOver` is called on each Game over view, `onError` on an `error` message. Returns the stop function.
+ */
+export function autoPlay(c: TestClient, on: { onGameOver?: () => void; onError?: (message: string) => void } = {}): () => void {
+  let seat: PlayerId | null = null;
+  let agent: GreedyAgent | null = null;
+  return c.onMessage((m) => {
+    if (m.kind === 'matchStart') {
+      seat = m.yourSeat;
+      agent = new GreedyAgent(BigInt(m.gameId) * 10n + BigInt(seat ?? 0));
+      return;
+    }
+    if (m.kind === 'error') return on.onError?.(m.message);
+    if (m.kind !== 'match') return;
+    c.send({ kind: 'playbackDone', gameId: m.gameId });
+    const v = m.view;
+    if (v.phase === 'GameOver') return on.onGameOver?.();
+    if (seat === null || agent === null) return;
+    const mine = v.phase === 'AssignOrders'
+      ? !isEliminated(v, seat) && !v.orders.has(seat)
+      : seatToAct(v) === seat;
+    if (mine) c.send({ kind: 'command', gameId: m.gameId, command: agent.decide(v, seat) });
+  });
+}
+
+/**
+ * Headless players (`autoPlay` for each client). Call it before the match starts. Resolves once every client has been
+ * sent a Game over view; rejects on an `error` message or after `timeoutMs`.
  */
 export function playToEnd(clients: readonly TestClient[], timeoutMs = 60_000): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -201,29 +233,13 @@ export function playToEnd(clients: readonly TestClient[], timeoutMs = 60_000): P
     };
     const timer = setTimeout(() => finish(new Error(`no Game over within ${timeoutMs} ms`)), timeoutMs);
     for (const c of clients) {
-      let seat: PlayerId | null = null;
-      let agent: GreedyAgent | null = null;
-      stops.push(c.onMessage((m) => {
-        if (m.kind === 'matchStart') {
-          seat = m.yourSeat;
-          agent = new GreedyAgent(BigInt(m.gameId) * 10n + BigInt(seat ?? 0));
-          done.delete(c);
-          return;
-        }
-        if (m.kind === 'error') return finish(new Error(`error message: ${m.message}`));
-        if (m.kind !== 'match') return;
-        c.send({ kind: 'playbackDone', gameId: m.gameId });
-        const v = m.view;
-        if (v.phase === 'GameOver') {
+      stops.push(c.onMessage((m) => { if (m.kind === 'matchStart') done.delete(c); }));
+      stops.push(autoPlay(c, {
+        onError: (message) => finish(new Error(`error message: ${message}`)),
+        onGameOver: () => {
           done.add(c);
           if (clients.every((x) => done.has(x))) finish();
-          return;
-        }
-        if (seat === null || agent === null) return;
-        const mine = v.phase === 'AssignOrders'
-          ? !isEliminated(v, seat) && !v.orders.has(seat)
-          : seatToAct(v) === seat;
-        if (mine) c.send({ kind: 'command', gameId: m.gameId, command: agent.decide(v, seat) });
+        },
       }));
     }
   });

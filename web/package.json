@@ -13,6 +13,8 @@
     "dev": "npm run dev -w @shackle/client",
     "build": "npm run build -w @shackle/client",
     "server": "npm run dev -w @shackle/server",
+    "dev:online": "node scripts/dev-online.mjs",
+    "start": "npm run build && npm run start -w @shackle/server",
     "test": "vitest run && node scripts/count-ported-tests.mjs",
     "count-tests": "node scripts/count-ported-tests.mjs",
     "typecheck": "tsc -b",

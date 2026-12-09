@@ -14,9 +14,9 @@ import { flat, twoPlayer } from '../../../packages/rules/test/helpers/testGames'
 import { type AppOptions, App } from '../src/app';
 import { loadGameData } from '../src/data';
 import { type OnlineSession } from '../src/match/session';
-import { NAME_KEY } from '../src/online/identity';
+import { NAME_KEY, TOKEN_KEY, devTokenOverride, getToken } from '../src/online/identity';
 import { OnlineClient, type SocketCtor, type SocketLike } from '../src/online/onlineClient';
-import { inviteLink, onlineEnabled, parseRoute, roomPath } from '../src/online/route';
+import { inviteLink, onlineEnabled, parseRoute, popAction, roomPath, showPath } from '../src/online/route';
 import { Lobby, type LobbyProps } from '../src/ui/Lobby';
 import { Result } from '../src/ui/Result';
 import { BAD_LINK, RECONNECTING, UNAVAILABLE } from '../src/ui/OnlineFlow';
@@ -121,6 +121,82 @@ describe('room links', () => {
     expect(inviteLink(CODE, 'https://friends.example', '/HexTactics/')).toBe('https://friends.example/HexTactics/r/K7MPQR');
     expect(inviteLink(CODE, 'http://localhost:5173', '/')).toBe('http://localhost:5173/r/K7MPQR');
     expect(inviteLink(CODE, 'http://localhost:5173', '/sub')).toBe('http://localhost:5173/sub/r/K7MPQR');
+  });
+});
+
+describe('Back and Forward', () => {
+  it('the base leaves online play, another room opens it, the same room stays, a bad link says so', () => {
+    expect(popAction({ kind: 'none' }, CODE)).toEqual({ kind: 'exit' });
+    expect(popAction({ kind: 'none' }, null)).toEqual({ kind: 'exit' });
+    expect(popAction({ kind: 'room', code: CODE }, CODE)).toEqual({ kind: 'stay' });
+    expect(popAction({ kind: 'room', code: CODE }, null)).toEqual({ kind: 'join', code: CODE });
+    expect(popAction({ kind: 'room', code: CODE }, 'ZZ2345')).toEqual({ kind: 'join', code: CODE });
+    expect(popAction({ kind: 'badRoom' }, CODE)).toEqual({ kind: 'badLink' });
+  });
+
+  it('showPath keeps the query string', () => {
+    history.replaceState(null, '', '/?token=x');
+    showPath(roomPath(CODE));
+    expect(`${location.pathname}${location.search}`).toBe(`/r/${CODE}?token=x`);
+  });
+
+  it('entering a room from the title adds a history entry: Back returns to the title, Forward joins the room again', async () => {
+    const l = twoSeats();
+    answer = (m, s) => {
+      if (m.kind === 'createRoom' || m.kind === 'joinRoom') s.receive({ kind: 'room', room: roomInfo(l, 0) });
+    };
+    startApp();
+    const before = history.length;
+    click('Play online');
+    fireEvent.input(screen.getByLabelText('Your name'), { target: { value: 'Ana' } });
+    click('Create room');
+    await waitFor(() => expect(location.pathname).toBe(`/r/${CODE}`));
+    expect(history.length).toBe(before + 1);
+
+    history.back();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Play against the computer' })).toBeTruthy());
+    expect(location.pathname).toBe('/');
+    expect(ScriptedSocket.last().sent.at(-1)).toEqual({ kind: 'leaveRoom' });
+
+    history.forward();
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Lobby' })).toBeTruthy());
+    expect(location.pathname).toBe(`/r/${CODE}`);
+    expect(ScriptedSocket.last().sent.filter((m) => m.kind === 'joinRoom')).toEqual([{ kind: 'joinRoom', code: CODE }]);
+  });
+
+  it('Back to another room\'s address while in a room leaves it and joins that one', async () => {
+    const l = twoSeats();
+    answer = (m, s) => {
+      if (m.kind === 'joinRoom') s.receive({ kind: 'room', room: roomInfo(l, 1, { code: m.code }) });
+    };
+    history.replaceState(null, '', '/r/ZZ2345');
+    history.pushState(null, '', `/r/${CODE}`);
+    startApp({}, memory({ [NAME_KEY]: 'Ben' }));
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Lobby' })).toBeTruthy());
+    history.back();
+    await waitFor(() => expect(ScriptedSocket.last().sent.filter((m) => m.kind === 'joinRoom')).toHaveLength(2));
+    const kinds = ScriptedSocket.last().sent.map((m) => (m.kind === 'joinRoom' ? `join ${m.code}` : m.kind));
+    expect(kinds).toEqual(['hello', `join ${CODE}`, 'leaveRoom', 'join ZZ2345']);
+    await waitFor(() => expect((screen.getByLabelText('Room link') as HTMLInputElement).value).toBe(`${location.origin}/r/ZZ2345`));
+  });
+});
+
+describe('the dev-only ?token=', () => {
+  const T = '0123456789abcdef0123456789abcdef';
+  it('is honoured only in a dev build, only as 32 lower-case hex digits', () => {
+    expect(devTokenOverride(`?token=${T}`, true)).toBe(T);
+    expect(devTokenOverride(`?token=${T}`, false)).toBeNull();
+    for (const bad of ['?token=test2', `?token=${T.toUpperCase()}`, `?token=${T}0`, '?token=', '']) expect(devTokenOverride(bad, true)).toBeNull();
+  });
+
+  it('stands in for the stored token in this (dev) test build and is never stored', () => {
+    const store = memory();
+    history.replaceState(null, '', `/?token=${T}`);
+    expect(getToken(store)).toBe(T);
+    expect(store.getItem(TOKEN_KEY)).toBeNull();
+    history.replaceState(null, '', '/?token=nope');
+    expect(getToken(store)).not.toBe(T);
+    expect(store.getItem(TOKEN_KEY)).toMatch(/^[0-9a-f]{32}$/);
   });
 });
 
@@ -334,6 +410,23 @@ describe('online play through the app', () => {
     // Ana drops out: the computer plays her seat.
     socket.receive({ kind: 'room', room: roomInfo(twoSeats(), 1, { inMatch: true, gameId: 7, away: [0] }) });
     await waitFor(() => expect(document.querySelector('.column-name')?.textContent).toBe('Ana (computer)'));
+  });
+
+  it('a match starting while you were on the army screen brings you back to the lobby after it', async () => {
+    const { socket, sessions } = await asGuest();
+    click('Your army');
+    expect(screen.getByRole('button', { name: 'Use this army' })).toBeTruthy();
+    const state = twoPlayer(1n, flat(14, 10));
+    socket.receive({ kind: 'room', room: roomInfo(twoSeats(), 1, { inMatch: true, gameId: 7 }) });
+    socket.receive({
+      kind: 'matchStart', gameId: 7, mapId: 'ridge', yourSeat: 1,
+      seats: [{ seat: 0, name: 'Ana', team: 0, computer: false }, { seat: 1, name: 'Ben', team: 1, computer: false }],
+    });
+    socket.receive({ kind: 'match', gameId: 7, seat: 1, view: viewFor(state, 1), events: [] });
+    await waitFor(() => expect(sessions[0]?.model.view ?? null).not.toBeNull());
+    socket.receive({ kind: 'room', room: roomInfo(twoSeats(), 1) }); // the host takes everyone back to the lobby
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Lobby' })).toBeTruthy());
+    expect(screen.queryByRole('button', { name: 'Use this army' })).toBeNull();
   });
 
   it('a goodbye shows its reason with the way back to the title, and never reconnects', async () => {

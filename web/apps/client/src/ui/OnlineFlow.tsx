@@ -2,7 +2,9 @@
 // panel, the lobby, your army or the turn draft, and the match through RemoteRoom. It owns this visit's OnlineClient and
 // shows what the client says: the room the server describes, its refusals and notices, "reconnecting" while the
 // connection comes back, and a goodbye, which ends the visit (never reconnected on our own). The address follows the
-// room: `<base>r/<CODE>` while in one (New link changes it), the site's base after.
+// room: `<base>r/<CODE>` while in one, pushed on entering from the panel (so Back returns to the title) and replaced
+// when New link changes it; the site's base after. Back or Forward to a room's address opens that room; to the base,
+// leaves online play.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { type Lobby as LobbyState, zoneOf } from '@shackle/lobby';
 import { type PlayerId, draftTurn } from '@shackle/rules';
@@ -13,7 +15,7 @@ import { type OnlineSession, closeOnlineSession, onlineSeatNames, openOnlineSess
 import { type IdentityStore, getName, setName } from '../online/identity';
 import { type OnlineClient } from '../online/onlineClient';
 import { LOBBY_DRAFT_ID, RemoteRoom } from '../online/remoteRoom';
-import { type Route, basePath, inviteLink, parseRoute, roomPath, showPath } from '../online/route';
+import { type Route, basePath, inviteLink, parseRoute, popAction, roomPath, showPath } from '../online/route';
 import { type LocalRoomPacing } from '../room/localRoom';
 import { type Settings } from '../settings';
 import { Backdrop } from './Backdrop';
@@ -79,6 +81,8 @@ export function OnlineFlow(props: OnlineFlowProps) {
   const matchEscape = useRef<(() => boolean) | null>(null);
   /** The code the panel starts with: the room link's, until you leave a room. */
   const [codeHint, setCodeHint] = useState(props.route.kind === 'room' ? props.route.code : '');
+  /** The address is a room link that can't be right (at start, or after Back or Forward). */
+  const [badLink, setBadLink] = useState(props.route.kind === 'badRoom');
 
   // Every change of the client re-renders (the room, canAct, mayAct and away seats are read again).
   useEffect(() => client.subscribe(() => setTick((n) => n + 1)), [client]);
@@ -126,10 +130,12 @@ export function OnlineFlow(props: OnlineFlowProps) {
     }
   }, [room, view, client.status]);
 
-  // The address follows the room's code (New link changes it).
+  // The address follows the room's code: a new entry on entering a room, replaced when New link changes the code.
   const code = room?.code ?? null;
+  const shownCode = useRef<string | null>(null);
   useEffect(() => {
-    if (code !== null) showPath(roomPath(code), true);
+    if (code !== null) showPath(roomPath(code), shownCode.current !== null);
+    shownCode.current = code;
   }, [code]);
 
   // The match screen: opened when a match starts (one model through rematches), again if a watcher is given a seat,
@@ -148,6 +154,8 @@ export function OnlineFlow(props: OnlineFlowProps) {
     }
     if (session !== null && session.spectator === watching) return;
     if (session !== null) closeOnlineSession(session, false);
+    // A new match: whoever was on the army or draft screen comes back from it to the lobby (the draft model goes).
+    else setView('room');
     const s = openOnlineSession(client, data.cards);
     setSession(s);
     setSessionKey((k) => k + 1);
@@ -169,15 +177,19 @@ export function OnlineFlow(props: OnlineFlowProps) {
     };
   }, [draftModel]);
 
-  const leave = (): void => {
+  /** Leaves the room (if in one) and goes back to the panel; the address is left as it is. */
+  const leaveRoom = (): void => {
     if (session !== null) {
       closeOnlineSession(session, true);
       setSession(null);
-    } else client.leaveRoom();
+    } else if (client.room !== null) client.leaveRoom();
     setPaused(false);
     setPauseAsk(null);
     setView('panel');
     setProblem(null);
+  };
+  const leave = (): void => {
+    leaveRoom();
     setCodeHint('');
     showPath(basePath());
   };
@@ -188,11 +200,33 @@ export function OnlineFlow(props: OnlineFlowProps) {
     props.onExit();
   };
 
-  // The browser's Back to an address that isn't a room's leaves online play, as the panel's Back does.
-  const exitRef = useRef(exit);
-  exitRef.current = exit;
+  // The browser's Back or Forward: to an address that isn't a room's, leave online play as the panel's Back does; to
+  // another room's, leave this one and open that (joining at once with a kept name, else the panel with its code).
+  const onPop = useRef<() => void>(() => {});
+  onPop.current = (): void => {
+    const action = popAction(parseRoute(location.pathname), client.room?.code ?? null);
+    switch (action.kind) {
+      case 'stay':
+        return;
+      case 'exit':
+        exit();
+        return;
+      case 'badLink':
+        leaveRoom();
+        setBadLink(true);
+        return;
+      case 'join': {
+        leaveRoom();
+        setBadLink(false);
+        setCodeHint(action.code);
+        const name = props.enabled ? getName(props.store) : null;
+        if (name !== null) join(name, action.code);
+        return;
+      }
+    }
+  };
   useEffect(() => {
-    const pop = (): void => { if (parseRoute(location.pathname).kind === 'none') exitRef.current(); };
+    const pop = (): void => onPop.current();
     window.addEventListener('popstate', pop);
     return () => window.removeEventListener('popstate', pop);
   }, []);
@@ -200,7 +234,7 @@ export function OnlineFlow(props: OnlineFlowProps) {
   // Esc: the pause menu's question, the pause, the match's own back-out, then pausing; the draft screens go back to the
   // lobby; the panel and the messages go back to the title. The lobby stays (leaving is a button).
   props.escape.current = (): void => {
-    if (goodbye !== null || !props.enabled || props.route.kind === 'badRoom') { exit(); return; }
+    if (goodbye !== null || !props.enabled || badLink) { exit(); return; }
     if (inMatch && session !== null) {
       if (pauseAsk !== null) setPauseAsk(null);
       else if (paused) setPaused(false);
@@ -218,7 +252,7 @@ export function OnlineFlow(props: OnlineFlowProps) {
 
   // ---------- messages that end the visit ----------
 
-  if (!props.enabled || props.route.kind === 'badRoom' || goodbye !== null) {
+  if (!props.enabled || badLink || goodbye !== null) {
     const [title, text] = !props.enabled ? ['Play online', UNAVAILABLE]
       : goodbye !== null ? ['Left the room', goodbye] : ['Room link', BAD_LINK];
     return (
@@ -347,7 +381,7 @@ export function OnlineFlow(props: OnlineFlowProps) {
   return (
     <>
       {backdrop}
-      <OnlinePanel name={getName(props.store) ?? ''} code={codeHint} maps={data.maps} busy={busy} problem={problem}
+      <OnlinePanel key={codeHint} name={getName(props.store) ?? ''} code={codeHint} maps={data.maps} busy={busy} problem={problem}
         onCreate={create} onJoin={join} onBack={exit} />
       {reconnecting}
     </>

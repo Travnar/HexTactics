@@ -38,6 +38,12 @@ jobs:
           BASE_PATH: /${{ github.event.repository.name }}/
           # GitHub Pages has no game server: build without online play.
           VITE_ONLINE: '0'
+      - name: Check the bundle has no dev-only ?token= handling
+        run: node scripts/check-no-dev-token.mjs
+      # Pages has no fallback for a single-page app: it serves 404.html for an unknown path, with the address kept. A
+      # copy of index.html there loads the game for a room link (/<repo>/r/CODE), which says online play isn't here.
+      - name: Serve the game for unknown paths too
+        run: cp apps/client/dist/index.html apps/client/dist/404.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/apps/client/dist
