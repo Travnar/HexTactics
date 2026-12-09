@@ -49,6 +49,32 @@ describe('wire', () => {
     expect(encode({ $x: 1 })).toBe('{"$$x":1}');
   });
 
+  it('rejects input nested too deeply', () => {
+    expect(() => decode('['.repeat(1000) + ']'.repeat(1000))).toThrow(WireError);
+    expect(() => decode('{"a":'.repeat(1000) + '1' + '}'.repeat(1000))).toThrow(WireError);
+    expect(() => decode('['.repeat(200_000))).toThrow(WireError);
+    let deep: unknown = 1;
+    for (let i = 0; i < 1000; i++) deep = [deep];
+    expect(() => encode(deep)).toThrow(WireError);
+  });
+
+  it('rejects prototype-polluting keys', () => {
+    for (const bad of ['{"__proto__":{"x":1}}', '{"a":{"constructor":1}}', '{"prototype":1}', '{"$$__proto__":1}'])
+      expect(() => decode(bad), bad).toThrow(WireError);
+    expect(({} as { x?: number }).x).toBeUndefined();
+  });
+
+  it('refuses to encode values JSON cannot carry', () => {
+    for (const bad of [NaN, Infinity, -Infinity, new Date(0), { d: new Date(0) }, new (class A {})()])
+      expect(() => encode(bad)).toThrow(WireError);
+    expect(decode(encode([1, undefined]))).toEqual([1, null]);
+  });
+
+  it('round-trips a Map inside a Set and a Set inside a Map', () => {
+    const v = { a: new Set([new Map([[1, 'x']])]), b: new Map([['k', new Set([1n, 2n])]]) };
+    expect(decode(encode(v))).toEqual(v);
+  });
+
   it('decode rejects malformed input with WireError', () => {
     for (const bad of ['{', '{"$big":"x"}', '{"$map":5}', '{"$set":1}', '{"$map":[[1]]}', '{"$what":1}'])
       expect(() => decode(bad), bad).toThrow(WireError);
