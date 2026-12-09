@@ -47,12 +47,8 @@ const PROJECTS = [
       ['WireTests', 'lockstep wire replaced by the server-held design (spec section 5)'],
       ['SessionTests', 'the host/client lockstep session is replaced by apps/server; the cases that still apply are ported as named server tests in Tasks 3-7'],
     ]),
-    /** it.todo names allowed to stay pending, with why. Task 2 empties this. */
-    pendingTodo: new Map([
-      ['LobbyMessages_RoundTrip', 'wire codec arrives in Task 2'],
-      ['Lobby_RoundTripsRules', 'wire codec arrives in Task 2'],
-      ['Lobby_RoundTripsTurnDraft', 'wire codec arrives in Task 2'],
-    ]),
+    /** it.todo names allowed to stay pending, with why. */
+    pendingTodo: new Map(),
   },
 ];
 

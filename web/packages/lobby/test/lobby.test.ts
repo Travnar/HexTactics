@@ -1,4 +1,4 @@
-// Ported from tests/Tactics.Net.Tests/LobbyTests.cs (the wire round-trips wait for the protocol codec: it.todo).
+// Ported from tests/Tactics.Net.Tests/LobbyTests.cs (the wire round-trips go through @shackle/protocol's codec).
 import {
   type MatchRules,
   ARMY_POINT_BUDGET,
@@ -11,11 +11,12 @@ import {
   validateDraft,
   validateMatchRules,
 } from '@shackle/rules';
+import { type OnlineClientMessage, decode, encode } from '@shackle/protocol';
 import { describe, expect, it } from 'vitest';
 import { readData } from '../../rules/test/helpers/testData';
 import { cards as loadCards } from '../../rules/test/helpers/testGames';
 import * as lobby from '../src/index';
-import { type Lobby, type LobbyResult, type SeatKind } from '../src/index';
+import { type Lobby, type LobbyResult, type LobbyView, type SeatKind } from '../src/index';
 
 const cards = loadCards();
 const ridgeJson = readData('maps', 'ridge.json');
@@ -37,6 +38,9 @@ const ok = ([l, error]: LobbyResult): Lobby => {
 };
 const fails = (r: LobbyResult, error: string): void => expect(r[1]).toBe(error);
 const kind = (l: Lobby, seat: number, k: SeatKind): Lobby => ok(lobby.setKind(l, seat, k));
+
+/** A message that carries a lobby view, sent through the wire codec. */
+const roundTrip = <T = { lobby: LobbyView; yourSeat: number }>(m: unknown): T => decode<T>(encode(m));
 
 const turnRules: MatchRules = { rounds: 12, armyPoints: 300, draftStyle: 'OnePerMatch' };
 
@@ -170,7 +174,24 @@ describe('LobbyTests', () => {
     expect([...shown.seats[0]!.army]).toEqual(small);
   });
 
-  it.todo('LobbyMessages_RoundTrip'); // needs encode/decode from @shackle/protocol (Task 2)
+  it('LobbyMessages_RoundTrip', () => {
+    const l = ok(lobby.setArmy(ok(lobby.join(fresh(), 'Mara', 5)), 0, small, cards));
+    const back = roundTrip({ lobby: lobby.viewFor(l, 0), yourSeat: 0 });
+    expect(back.yourSeat).toBe(0);
+    const b = back.lobby.lobby;
+    expect([b.mapId, b.mapName, b.boardJson, b.armiesShown]).toEqual([l.mapId, l.mapName, l.boardJson, l.armiesShown]);
+    expect([...b.zoneSizes]).toEqual([...l.zoneSizes]);
+    for (let i = 0; i < l.seats.length; i++) {
+      expect({ ...b.seats[i]!, army: [] }).toEqual({ ...l.seats[i]!, army: [] });
+      expect([...b.seats[i]!.army]).toEqual([...l.seats[i]!.army]);
+    }
+    const takeSeat = roundTrip<OnlineClientMessage>({ kind: 'lobby', action: { kind: 'takeSeat', seat: 3 } });
+    expect(takeSeat).toEqual({ kind: 'lobby', action: { kind: 'takeSeat', seat: 3 } });
+    const setArmy = roundTrip<OnlineClientMessage>({ kind: 'lobby', action: { kind: 'setArmy', cardIds: small } });
+    expect(setArmy.kind === 'lobby' && setArmy.action.kind === 'setArmy' && setArmy.action.cardIds).toEqual(small);
+    const setReady = roundTrip<OnlineClientMessage>({ kind: 'lobby', action: { kind: 'setReady', ready: true } });
+    expect(setReady.kind === 'lobby' && setReady.action.kind === 'setReady' && setReady.action.ready).toBe(true);
+  });
 
   it('SetRules_ClearsReady', () => {
     let l = ok(lobby.setReady(ok(lobby.setArmy(fresh(), 0, small, cards)), 0, true, cards));
@@ -227,7 +248,11 @@ describe('LobbyTests', () => {
     expect(lobby.whyNotStart(l, cards)).toBe('Computer: Army costs 220, budget is 200.');
   });
 
-  it.todo('Lobby_RoundTripsRules'); // needs encode/decode from @shackle/protocol (Task 2)
+  it('Lobby_RoundTripsRules', () => {
+    const l = ok(lobby.setRules(fresh(), { rounds: 9, armyPoints: 450, draftStyle: 'OnePerArmy' }));
+    const back = roundTrip({ lobby: lobby.viewFor(l, 0), yourSeat: 0 });
+    expect(back.lobby.lobby.rules).toEqual(l.rules);
+  });
 
   it('StartTurnDraft_NeedsOnePerMatchAndSettledSeats', () => {
     expect(lobby.startTurnDraft(ok(lobby.join(fresh(), 'Mara', 5)), cards, 1n)[1]).toContain('one per match');
@@ -282,7 +307,24 @@ describe('LobbyTests', () => {
     expect(lobby.viewFor(l, 1).lobby.seats[0]!.army.length).toBeGreaterThan(0);
   });
 
-  it.todo('Lobby_RoundTripsTurnDraft'); // needs encode/decode from @shackle/protocol (Task 2)
+  it('Lobby_RoundTripsTurnDraft', () => {
+    let l = ok(lobby.startTurnDraft(turnLobby(), cards, 6n));
+    for (let i = 0; i < 3; i++) {
+      const seat = draftTurn(l.turnDraft!) as number;
+      const options = draftOptions(l.turnDraft!, seat);
+      l = ok(lobby.turnDraftPick(l, seat, options[options.length - 1]!, cards));
+    }
+    const back = roundTrip({ lobby: lobby.viewFor(l, 1), yourSeat: 1 }).lobby.lobby.turnDraft!;
+    expect(draftTurn(back)).toBe(draftTurn(l.turnDraft!));
+    const byKey = (m: ReadonlyMap<string, number>) => [...m].sort(([a], [b]) => (a < b ? -1 : 1));
+    expect(byKey(back.taken)).toEqual(byKey(l.turnDraft!.taken));
+    for (const seat of [0, 1]) expect([...picksOf(back, seat)]).toEqual([...picksOf(l.turnDraft!, seat)]);
+    expect(roundTrip({ lobby: lobby.viewFor(turnLobby(), 0), yourSeat: 0 }).lobby.lobby.turnDraft).toBeNull();
+    const pick = roundTrip<OnlineClientMessage>({ kind: 'draftPick', gameId: 1, cardId: 'c1' });
+    expect(pick.kind === 'draftPick' && pick.cardId).toBe('c1');
+    const pass = roundTrip<OnlineClientMessage>({ kind: 'draftPick', gameId: 1, cardId: null });
+    expect(pass.kind === 'draftPick' && pass.cardId).toBeNull();
+  });
 
   it("[web] viewFor never carries the turn draft's seed", () => {
     const l = ok(lobby.startTurnDraft(turnLobby(), cards, 6n));

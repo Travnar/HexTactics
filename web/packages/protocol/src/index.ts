@@ -4,7 +4,11 @@ import {
   type Command, type DraftSession, type GameEvent, type GameState, type PlayerId, activePlayer, isEliminated,
 } from '@shackle/rules';
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
+
+export * from './wire';
+export * from './roomCode';
+export * from './online';
 
 /** What the room tells a client. Every message carries the id of the game it belongs to. */
 export type ServerMessage =
