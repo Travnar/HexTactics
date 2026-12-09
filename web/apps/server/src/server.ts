@@ -37,7 +37,13 @@ export type ServerOptions = {
   };
 };
 
-export type RunningServer = { readonly port: number; close(): Promise<void>; readonly registry: RoomRegistry };
+export type RunningServer = {
+  readonly port: number;
+  close(): Promise<void>;
+  readonly registry: RoomRegistry;
+  /** One heartbeat tick now (what the `heartbeatMs` interval runs): cut off sockets silent since the last, ping the rest. */
+  beat(): void;
+};
 
 export const SWEEP_INTERVAL_MS = 60_000;
 /**
@@ -83,7 +89,9 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
   // Frames a little over the limit still arrive, so the connection can say goodbye; far larger ones are cut off by ws.
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * MAX_MESSAGE_BYTES });
   let ids = 0;
-  const ctx = { registry, now, nextId: () => ++ids, helloTimeoutMs: opts.helloTimeoutMs ?? HELLO_TIMEOUT_MS };
+  const ctx = {
+    registry, now, nextId: () => ++ids, helloTimeoutMs: opts.helloTimeoutMs ?? HELLO_TIMEOUT_MS, after: env.timers.after,
+  };
   const alive = new WeakMap<WebSocket, boolean>();
   wss.on('connection', (ws) => {
     alive.set(ws, true);
@@ -98,20 +106,19 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
   const interval = opts.sweepIntervalMs ?? SWEEP_INTERVAL_MS;
   const timer = interval > 0 ? setInterval(() => registry.sweep(), interval) : null;
   timer?.unref();
-  const beat = opts.heartbeatMs ?? HEARTBEAT_MS;
-  const heartbeat = beat > 0
-    ? setInterval(() => {
-      for (const ws of wss.clients) {
-        // `terminate` fires `close`, so the connection leaves (or drops out of a match) the usual way.
-        if (alive.get(ws) === false) {
-          ws.terminate();
-          continue;
-        }
-        alive.set(ws, false);
-        ws.ping();
+  const beat = (): void => {
+    for (const ws of wss.clients) {
+      // `terminate` fires `close`, so the connection leaves (or drops out of a match) the usual way.
+      if (alive.get(ws) === false) {
+        ws.terminate();
+        continue;
       }
-    }, beat)
-    : null;
+      alive.set(ws, false);
+      ws.ping();
+    }
+  };
+  const beatMs = opts.heartbeatMs ?? HEARTBEAT_MS;
+  const heartbeat = beatMs > 0 ? setInterval(beat, beatMs) : null;
   heartbeat?.unref();
 
   await new Promise<void>((ok, fail) => {
@@ -129,7 +136,7 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
     http.closeAllConnections();
     await new Promise<void>((ok) => http.close(() => ok()));
   };
-  return { port, close, registry };
+  return { port, close, registry, beat };
 }
 
 function serveStatic(dir: string | null, req: IncomingMessage, res: ServerResponse): void {

@@ -21,6 +21,9 @@ export const NO_REQUEST = 'No such request.';
 export const DECLINED = 'The host declined.';
 export const droppedOut = (name: string): string => `${name} dropped out; the computer plays their seat.`;
 export const isBack = (name: string): string => `${name} is back.`;
+export const takesOver = (name: string, old: string): string => `${name} takes over ${old}'s seat.`;
+/** The old socket of a browser that joined again (same token) from another tab or after a network blip. */
+export const REPLACED = 'You joined from somewhere else.';
 const NO_SEAT = 'No such seat.';
 const NO_MAP = 'No map has that id.';
 const NOT_UNDERSTOOD = "That message wasn't understood.";
@@ -131,11 +134,10 @@ export class Room {
 
   /**
    * The host's lobby seat. The host stays host until they leave or drop out; then it is the lowest-indexed seat held by
-   * a connected human (0 if there is none, which only happens while the room is about to go).
+   * a connected human. Null while no seated human is connected (then nobody is host).
    */
-  get hostSeat(): number {
-    const host = this.hostId === null ? null : lobby.seatOf(this.current, this.hostId);
-    return host ?? this.lowestConnectedSeat()?.index ?? 0;
+  get hostSeat(): number | null {
+    return this.hostId === null ? null : lobby.seatOf(this.current, this.hostId);
   }
 
   /** Whether `m` is the host. */
@@ -248,7 +250,7 @@ export class Room {
     if (!this.isHost(m)) return NOT_HOST;
     switch (action.kind) {
       case 'setKind':
-        return this.apply((l) => lobby.setKind(l, action.seat, action.seatKind, this.hostSeat));
+        return this.apply((l) => lobby.setKind(l, action.seat, action.seatKind, this.hostSeat ?? -1));
       case 'setTeam':
         return this.apply((l) => lobby.setTeam(l, action.seat, action.team));
       case 'setMap': {
@@ -286,9 +288,17 @@ export class Room {
     if (this.inMatch) {
       if (!s.away || s.peer !== null) return KICK_IN_MATCH;
       const token = this.awayTokens.get(seat);
-      if (token !== undefined) this.blocked.add(token);
       this.awayTokens.delete(seat);
+      // Its browser may be here without a seat (it came back in another way): it goes too.
+      const watchers = token === undefined ? [] : this.members.filter((x) => x.token === token);
+      if (token !== undefined) this.blocked.add(token);
+      for (const x of watchers) {
+        this.unlink(x);
+        this.dropRequests((r) => r.memberId === x.id);
+      }
+      if (watchers.length > 0) this.host?.viewersChanged();
       this.broadcast();
+      for (const x of watchers) x.goodbye(KICKED);
       return null;
     }
     if (s.kind !== 'Human') return NOT_A_PLAYER;
@@ -407,6 +417,8 @@ export class Room {
     if (!this.isHost(m)) return NOT_HOST;
     if (this.host === null) return NOT_STARTED;
     this.endMatch();
+    // Players who came back while the computer finished their activation keep their seats; the other away seats open.
+    for (const index of this.rejoining) this.current = lobby.replace(this.current, { ...(this.current.seats[index] as lobby.Seat), away: false });
     this.awayTokens.clear();
     this.rejoining.clear();
     this.requests = [];
@@ -417,8 +429,32 @@ export class Room {
         ? { ...s, kind: 'Open', name: null, peer: null, army: [], ready: false, away: false }
         : { ...s, ready: false }),
     };
+    this.electHost();
     this.broadcast();
     return null;
+  }
+
+  /**
+   * A browser joins again with the token of a member seated here (a second tab, or a reconnect before the old socket
+   * was found dead): the new connection takes the seat over, and the old one is told and closed without dropping out.
+   * Whether it did. In a match the new one gets `matchStart` and a snapshot, as a rejoin does.
+   */
+  takeOver(m: Member): boolean {
+    const old = this.members.find((x) => x.token === m.token && lobby.seatOf(this.current, x.id) !== null);
+    if (old === undefined) return false;
+    const s = this.current.seats[lobby.seatOf(this.current, old.id) as number] as lobby.Seat;
+    const i = this.members.indexOf(old);
+    this.members.splice(i, 1, m);
+    this.current = lobby.replace(this.current, { ...s, peer: m.id });
+    if (this.hostId === old.id) this.hostId = m.id;
+    this.broadcast();
+    if (this.host !== null) {
+      this.sendMatchStart(m);
+      this.host.snapshot(this.viewerOf(m));
+      this.host.viewersChanged(); // forgets the old socket's acks; the new one owes one for its snapshot
+    }
+    old.goodbye(REPLACED); // it is no member any more, so its close changes nothing
+    return true;
   }
 
   // ---------- dropping out and getting back in ----------
@@ -478,7 +514,7 @@ export class Room {
       if (!approve) member?.send({ kind: 'notice', text: DECLINED });
       return approve ? NO_REQUEST : null;
     }
-    this.takeBack(member, index);
+    this.takeBack(member, index, true);
     return null;
   }
 
@@ -487,14 +523,14 @@ export class Room {
    * browser's. If the computer is in the middle of that seat's activation, the seat stays away (the computer plays) until
    * the activation ends (`handBack`). The browser gets `room`, `matchStart` and a fresh snapshot; everyone is told.
    */
-  private takeBack(m: Member, index: number): void {
+  private takeBack(m: Member, index: number, rename = false): void {
     const host = this.host as MatchHost;
     const s = this.current.seats[index] as lobby.Seat;
     const seat = this.matchSeatOfLobby(index) as PlayerId;
     this.awayTokens.delete(index);
     this.dropRequests((r) => r.seat === seat || r.memberId === m.id);
     const midActivation = host.state.phase === 'Turns' && activePlayer(host.state) === seat;
-    this.current = lobby.replace(this.current, { ...s, peer: m.id, away: midActivation });
+    this.current = lobby.replace(this.current, { ...s, peer: m.id, away: midActivation, ...(rename ? { name: m.name } : {}) });
     if (midActivation) this.rejoining.add(index);
     if (!this.members.includes(m)) this.attach(m);
     this.electHost();
@@ -502,7 +538,7 @@ export class Room {
     this.sendMatchStart(m);
     host.snapshot(this.viewerOf(m));
     host.viewersChanged(); // the snapshot is owed an ack, and the seat may have changed hands
-    this.tell(isBack(s.name ?? m.name));
+    this.tell(rename ? takesOver(m.name, s.name ?? '') : isBack(s.name ?? m.name));
   }
 
   /**

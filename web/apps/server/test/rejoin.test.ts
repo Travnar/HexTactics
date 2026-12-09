@@ -252,7 +252,10 @@ describe('dropping out and rejoining', () => {
     expect(room(t.host).requests).toEqual([]);
     expect(last(of(bea, 'matchStart'))).toMatchObject({ gameId, yourSeat: 1 });
     expect(last(of(bea, 'match'))).toMatchObject({ gameId, seat: 1, events: [] });
-    expect(last(notices(t.host))).toBe(back('Ben'));
+    // The seat is Bea's now, under her name.
+    expect(last(notices(t.host))).toBe("Bea takes over Ben's seat.");
+    expect(room(t.host).lobby.lobby.seats[1]).toMatchObject({ name: 'Bea', away: false });
+    expect(last(of(bea, 'matchStart')).seats[1]!.name).toBe('Bea');
     bea.send({ kind: 'command', gameId, command: orders(1) });
     await settle();
     expect(stateOf(s, t.code).orders.has(1)).toBe(true);
@@ -278,7 +281,9 @@ describe('dropping out and rejoining', () => {
   });
 
   it('a new name mid-match without a request is not seated', async () => {
-    // NewNameMidMatch_IsRefused
+    // NewNameMidMatch_IsRefused. A difference from the C# twin, which always refuses a new name: here it is refused only
+    // while every match seat is a connected human's (or 8 people are connected); otherwise it joins without a seat, to
+    // watch and ask for an away seat. Either way it is never seated by its name.
     const s = await start({ manualTimers: true });
     const t = await table(s, { guests: 1, computers: 0 });
     const [first] = await startMatch(t);
@@ -343,27 +348,41 @@ describe('dropping out and rejoining', () => {
 
 describe('Task 7 carry-forwards', () => {
   it('a socket that stops answering pings is dropped, and its seat goes away', async () => {
-    const s = await start({ heartbeatMs: 40 });
+    const s = await start({ manualTimers: true, helloTimeoutMs: 0 });
     const t = await table(s, { guests: 1, computers: 0 });
     await startMatch(t);
     await settle();
     const [ben] = t.guests as [TestClient];
+    s.beat(); // everyone is pinged; both answer
+    await settle();
+    s.beat();
+    await settle();
+    expect(ben.isOpen()).toBe(true);
     ben.ws.pause(); // a half-open connection: it reads nothing, so it never answers a ping
-    expect((await t.host.next('notice', 2000)).text).toBe(dropped('Ben'));
+    s.beat();
+    await settle();
+    expect(notices(t.host)).toEqual([]);
+    s.beat(); // no answer since the last ping: cut off, and dropped out the usual way
+    expect((await t.host.next('notice')).text).toBe(dropped('Ben'));
     expect(room(t.host).away).toEqual([1]);
-    // Ana answers every ping and stays.
-    await new Promise((r) => setTimeout(r, 200));
-    expect(t.host.isOpen()).toBe(true);
+    s.beat();
+    await settle();
+    expect(t.host.isOpen()).toBe(true); // Ana answers every ping and stays
     ben.ws.resume();
   });
 
   it('a socket that never says hello is closed', async () => {
-    const s = await start({ helloTimeoutMs: 50 });
+    const s = await start({ manualTimers: true, helloTimeoutMs: 50 });
     const quiet = await s.open();
-    expect((await quiet.next('goodbye', 1000)).reason).toBe('Say hello first.');
-    await quiet.closed;
     const ana = await s.connect('Ana');
-    await new Promise((r) => setTimeout(r, 150));
+    s.clock.advance(49);
+    await settle();
+    expect(quiet.isOpen()).toBe(true);
+    s.clock.advance(1);
+    expect((await quiet.next('goodbye')).reason).toBe('Say hello first.');
+    await quiet.closed;
+    s.clock.advance(10_000);
+    await settle();
     expect(ana.isOpen()).toBe(true);
   });
 
@@ -483,5 +502,130 @@ describe('Task 7 carry-forwards', () => {
     s.registry.sweep();
     expect(s.registry.find(t.code)).toBeUndefined();
     expect(s.clock.pending()).toBe(0);
+  });
+});
+
+describe('Task 7 review fixes', () => {
+  it('back to the lobby keeps the seat of a player who came back during their activation', async () => {
+    const s = await start({ manualTimers: true });
+    const t = await table(s, { guests: 1, computers: 0 });
+    const [first] = await startMatch(t);
+    const gameId = first!.gameId;
+    await settle();
+    const token = t.guests[0]!.token;
+    await playUntil(s, t, gameId, (st) => st.phase === 'Turns' && activePlayer(st) === 1);
+    t.guests[0]!.ws.terminate();
+    await settle();
+    const ben = await rejoin(s, 'Ben', token, t.code);
+    expect(room(ben)).toMatchObject({ yourSeat: 1, away: [1] }); // waiting for the computer to end the activation
+    t.host.send({ kind: 'backToLobby' });
+    await settle();
+    expect(room(ben)).toMatchObject({ yourSeat: 1, inMatch: false, away: [], hostSeat: 0 });
+    expect(room(t.host).lobby.lobby.seats[1]).toMatchObject({ kind: 'Human', name: 'Ben', away: false });
+    expect(s.registry.find(t.code)!.lobby.seats[1]!.peer).not.toBeNull();
+  });
+
+  it('the same browser joining again mid-match takes its seat over from the old socket', async () => {
+    const s = await start({ manualTimers: true });
+    const t = await table(s, { guests: 1, computers: 0 });
+    const [first] = await startMatch(t);
+    const gameId = first!.gameId;
+    await settle();
+    const [old] = t.guests as [TestClient];
+    // The old socket is still open (a wifi blip the server hasn't noticed yet) when the browser comes back.
+    const ben = await s.connect('Ben', old.token);
+    ben.send({ kind: 'joinRoom', code: t.code });
+    expect((await old.next('goodbye')).reason).toBe('You joined from somewhere else.');
+    await old.closed;
+    await ben.next('match');
+    await settle();
+    expect(room(ben)).toMatchObject({ yourSeat: 1, away: [] });
+    expect(of(ben, 'matchStart')[0]).toMatchObject({ gameId, yourSeat: 1 });
+    expect(of(ben, 'match')[0]).toMatchObject({ gameId, seat: 1, events: [] });
+    expect(notices(t.host)).toEqual([]);
+    expect(room(t.host).away).toEqual([]);
+    const r = s.registry.find(t.code)!;
+    expect(r.members).toHaveLength(2);
+    expect(r.lobby.seats.filter((x) => x.name === 'Ben')).toHaveLength(1);
+    // One viewer for the seat: Ben's command is applied, and pacing waits on him alone.
+    ben.send({ kind: 'command', gameId, command: orders(1) });
+    await settle();
+    expect(stateOf(s, t.code).orders.has(1)).toBe(true);
+    expect(of(ben, 'refused')).toEqual([]);
+  });
+
+  it('the same browser joining again in the lobby takes its seat over from the old socket', async () => {
+    const s = await start();
+    const t = await table(s, { guests: 1, computers: 0, ready: false });
+    const [old] = t.guests as [TestClient];
+    const ben = await s.connect('Ben', old.token);
+    ben.send({ kind: 'joinRoom', code: t.code });
+    expect((await old.next('goodbye')).reason).toBe('You joined from somewhere else.');
+    await settle();
+    expect(room(ben)).toMatchObject({ yourSeat: 1, inMatch: false });
+    const r = s.registry.find(t.code)!;
+    expect(r.members).toHaveLength(2);
+    expect(r.lobby.seats.filter((x) => x.kind === 'Human').map((x) => x.name)).toEqual(['Ana', 'Ben']);
+    expect(notices(t.host)).toEqual([]);
+    ben.send({ kind: 'lobby', action: { kind: 'setReady', ready: false } });
+    await settle();
+    expect(of(ben, 'lobbyRefused')).toEqual([]);
+    // The host doing it keeps the host.
+    const ana = await s.connect('Ana', t.host.token);
+    ana.send({ kind: 'joinRoom', code: t.code });
+    expect((await t.host.next('goodbye')).reason).toBe('You joined from somewhere else.');
+    await settle();
+    expect(room(ana)).toMatchObject({ yourSeat: 0, hostSeat: 0 });
+    ana.send({ kind: 'lobby', action: { kind: 'setKind', seat: 3, seatKind: 'Open' } });
+    await settle();
+    expect(of(ana, 'lobbyRefused')).toEqual([]);
+  });
+
+  it('hostSeat is null while nobody is host', async () => {
+    const s = await start({ manualTimers: true });
+    const t = await table(s, { guests: 0, computers: 1 });
+    await startMatch(t);
+    await settle();
+    t.host.ws.terminate();
+    await settle();
+    expect(s.registry.find(t.code)!.hostSeat).toBeNull();
+    const bea = await s.connect('Bea'); // in as a watcher: the computer seat and Ana's away seat can't be all humans
+    bea.send({ kind: 'joinRoom', code: t.code });
+    await bea.next('match');
+    await settle();
+    expect(room(bea)).toMatchObject({ yourSeat: null, hostSeat: null, away: [0] });
+  });
+
+  it("kicking an away seat also removes its browser if it is here without a seat", async () => {
+    // Unreachable over sockets today (a browser with a seat's token always takes that seat back or over), so the room is
+    // driven directly: the kick must still remove every connection of the blocked browser.
+    const s = await start({ manualTimers: true });
+    const sent = new Map<number, { kind: string; reason?: string }[]>();
+    const member = (id: number, name: string, token: string): Member => {
+      sent.set(id, []);
+      return {
+        id, name, token,
+        send: (m) => void sent.get(id)!.push(m as { kind: string }),
+        goodbye: (reason) => void sent.get(id)!.push({ kind: 'goodbye', reason }),
+      };
+    };
+    const ana = member(911, 'Ana', 'a'.repeat(32));
+    const ben = member(912, 'Ben', 'b'.repeat(32));
+    const r = s.registry.create(ana, 'ridge');
+    for (let i = 1; i < 8; i++) r.act(ana, { kind: 'setKind', seat: i, seatKind: i === 1 ? 'Open' : 'Closed' });
+    expect(r.join(ben)).toBeNull();
+    for (const m of [ana, ben]) {
+      expect(r.act(m, { kind: 'setArmy', cardIds: ['warden_halveth', 'chainspeaker_orra'] })).toBeNull();
+      expect(r.act(m, { kind: 'setReady', ready: true })).toBeNull();
+    }
+    expect(r.act(ana, { kind: 'startMatch' })).toBeNull();
+    r.leave(ben);
+    const watcher = member(913, 'Ben', ben.token);
+    r.members.push(watcher); // the same browser, here without a seat
+    expect(r.act(ana, { kind: 'kick', seat: 1 })).toBeNull();
+    expect(r.members).toEqual([ana]);
+    expect(sent.get(913)!.filter((m) => m.kind === 'goodbye')).toEqual([{ kind: 'goodbye', reason: 'The host removed you from the lobby.' }]);
+    expect(r.isBlocked(ben.token)).toBe(true);
+    r.close();
   });
 });

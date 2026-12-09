@@ -37,6 +37,8 @@ export type ConnectionContext = {
   readonly nextId: () => number;
   /** How long the socket may go without saying hello (HELLO_TIMEOUT_MS by default); 0: no limit. */
   readonly helloTimeoutMs?: number;
+  /** A one-shot timer (`setTimeout` by default); returns its cancel function. */
+  readonly after?: (ms: number, fn: () => void) => () => void;
 };
 
 export class Connection {
@@ -44,7 +46,7 @@ export class Connection {
   private room: Room | null = null;
   private wrongCodes: number[] = [];
   private closed = false;
-  private helloTimer: ReturnType<typeof setTimeout> | null = null;
+  private cancelHello: (() => void) | null = null;
 
   constructor(
     private readonly ws: WebSocket,
@@ -54,10 +56,14 @@ export class Connection {
     ws.on('close', () => this.onClose());
     ws.on('error', () => this.onClose());
     const ms = ctx.helloTimeoutMs ?? HELLO_TIMEOUT_MS;
-    if (ms > 0) this.helloTimer = setTimeout(() => {
-      this.helloTimer = null;
-      if (this.member === null) this.goodbye(SAY_HELLO);
-    }, ms);
+    const after = ctx.after ?? ((t, fn) => {
+      const timer = setTimeout(fn, t);
+      return () => clearTimeout(timer);
+    });
+    if (ms > 0) this.cancelHello = after(ms, () => {
+      this.cancelHello = null;
+      if (this.member === null && !this.closed) this.goodbye(SAY_HELLO);
+    });
   }
 
   private send(m: OnlineServerMessage): void {
@@ -146,6 +152,11 @@ export class Connection {
       return this.refuse(NO_ROOM);
     }
     if (room.isBlocked((this.member as Member).token)) return this.refuse(BLOCKED);
+    // The same browser again (another tab, or back before its old socket was found dead): it takes its seat over.
+    if (room.takeOver(this.member as Member)) {
+      this.room = room;
+      return;
+    }
     // During a match: back into the seat its token holds, or in without a seat (or refused).
     const why = room.inMatch ? room.joinMatch(this.member as Member) : room.join(this.member as Member);
     if (why !== null) return this.refuse(why);
@@ -212,8 +223,8 @@ export class Connection {
   }
 
   private clearHelloTimer(): void {
-    if (this.helloTimer !== null) clearTimeout(this.helloTimer);
-    this.helloTimer = null;
+    this.cancelHello?.();
+    this.cancelHello = null;
   }
 }
 

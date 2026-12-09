@@ -6,7 +6,8 @@ import type { ClientMessage, ServerMessage } from './index';
 export type SeatRequest = { readonly id: number; readonly name: string; readonly seat: number };
 export type RoomInfo = {
   readonly code: string;
-  readonly hostSeat: number;
+  /** null while nobody is host (no seated human is connected). */
+  readonly hostSeat: number | null;
   /** null: joined but not seated (asking for a seat back). */
   readonly yourSeat: number | null;
   /** lobby.viewFor(yourSeat ?? -1) */

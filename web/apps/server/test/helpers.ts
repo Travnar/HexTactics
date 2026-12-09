@@ -45,6 +45,8 @@ export type TestServer = {
   open(): Promise<TestClient>;
   /** A socket that said hello as `name` (with `token`, or a fresh random one) and got `welcome`. */
   connect(name: string, token?: string): Promise<TestClient>;
+  /** One server heartbeat tick, by hand. */
+  beat(): void;
   close(): Promise<void>;
 };
 
@@ -126,7 +128,7 @@ export async function startTestServer(opts: TestServerOptions = {}): Promise<Tes
     await Promise.all(clients.map((c) => c.closed));
     await server.close();
   };
-  return { port: server.port, url, registry: server.registry, clock, open, connect, close };
+  return { port: server.port, url, registry: server.registry, clock, open, connect, beat: server.beat, close };
 }
 
 function openClient(url: string): Promise<TestClient> {
