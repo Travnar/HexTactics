@@ -457,7 +457,7 @@ export function timeline(events: readonly GameEvent[], before: GameState, me: Pl
         break;
       }
       case 'InitiativeRolled':
-        push({ kind: 'log', durationSec: 0, log: `Initiative: ${e.turnOrder.map((p) => `${name.tag(p)} (${e.rolls.get(p)})`).join(', ')}` });
+        // The line follows the roll (Godot logged it first, which told you the result before you rolled).
         push({
           kind: 'dice', durationSec: 0,
           dice: {
@@ -465,6 +465,7 @@ export function timeline(events: readonly GameEvent[], before: GameState, me: Pl
             rolls: [...e.rolls].sort(([a], [b]) => a - b).map(([player, value]) => ({ player, value, name: name.player(player) })),
           },
         });
+        push({ kind: 'log', durationSec: 0, log: `Initiative: ${e.turnOrder.map((p) => `${name.tag(p)} (${e.rolls.get(p)})`).join(', ')}` });
         break;
       case 'TurnStarted':
         push({ kind: 'log', durationSec: 0, log: `${name.tag(e.player)} reveals Order ${numeral(e.orderIndex)}.` });

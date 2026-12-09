@@ -75,7 +75,9 @@ export const threeTable: TableFactory = ({ host, overlay, board, cards, eyeTarge
       let facing: number | null = null;
       for (let o = arrow?.object ?? null; o !== null && facing === null; o = o.parent)
         if (typeof o.userData.facing === 'number') facing = o.userData.facing as number;
-      return { hex: scene.pick(x, y), facing };
+      // A figure under the pointer means its own hex; only then the board (whose ray finds the hex behind a tall figure).
+      const onFigure = figures.pickedHex(scene.intersect(x, y, figures.pickables()));
+      return { hex: onFigure ?? scene.pick(x, y), facing };
     },
     onFrame: (cb) => scene.onFrame(cb),
     setPaused: (p) => {

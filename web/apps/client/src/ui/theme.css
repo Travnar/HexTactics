@@ -430,6 +430,8 @@
   align-items: center;
   gap: 6px;
 }
+/* The ellipsis needs a box of its own: a bare text node in the flex row is clipped mid-word. */
+.hud-turn-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .swatch { width: 10px; height: 10px; border: 1px solid #000; flex: none; }
 .hud-note { flex: 1; min-width: 140px; font-size: 15px; line-height: 1.2; text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .hud-note.problem { color: var(--problem); }

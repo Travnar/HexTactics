@@ -39,6 +39,22 @@ function otherGame(s: GameState, id: number): GameState {
 }
 
 describe('FigureTable', () => {
+  it('a pointer on a figure picks the hex it stands on, not the hex behind it', () => {
+    const s = twoPlayer(1n, flat(14, 10));
+    const { figures } = table();
+    figures.sync(s);
+    const view = figures.views.get(2)!;
+    const body = new THREE.Mesh();
+    view.add(body);
+    const hit = (object: THREE.Object3D) => ({ object, distance: 1, point: new THREE.Vector3() }) as THREE.Intersection;
+    expect(figures.pickables().length).toBeGreaterThan(0);
+    expect(figures.pickedHex([hit(body)])).toEqual(s.figures.get(2)!.hex);
+    // a hit on something that isn't a figure, or on a figure taken off the table, picks nothing
+    expect(figures.pickedHex([hit(new THREE.Mesh())])).toBeNull();
+    figures.hide(2);
+    expect(figures.pickedHex([hit(body)])).toBeNull();
+  });
+
   it('builds a new view when a figure id comes back as another unit', () => {
     const a = twoPlayer(1n, flat(14, 10));
     const { made, figures } = table();

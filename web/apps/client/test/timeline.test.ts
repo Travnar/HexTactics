@@ -133,6 +133,8 @@ describe('timeline', () => {
     expect(timeline([sample.TurnStarted], s, P(0)).map((x) => x.log).filter(Boolean)).toEqual(['P1 reveals Order I.']);
     expect(timeline([sample.RoundEnded], s, P(0)).find((x) => x.log)!.log).toBe('Round 2 ends.');
     expect(timeline([sample.InitiativeRolled], s, P(0)).find((x) => x.log)!.log).toBe('Initiative: P1 (12), P2 (5)');
+    // the initiative line waits for the roll, so it doesn't tell you the result before you roll
+    expect(kinds(timeline([sample.InitiativeRolled], s, P(0)))).toEqual(['dice', 'log']);
     expect(timeline([sample.GameEnded], s, P(0)).find((x) => x.kind === 'banner')!.sound).toBe('victory');
     expect(timeline([sample.GameEnded], s, P(1)).find((x) => x.kind === 'banner')!.sound).toBe('defeat');
   });

@@ -79,6 +79,8 @@ export class FigureTable implements TableActor {
   private highlightBoard: GameState['board'] | null = null;
   private board: GameState['board'] | null = null;
   private units: GameState['units'] = new Map();
+  /** Where each figure stood in the last synced view, for picking a figure under the pointer. */
+  private standing: GameState['figures'] = new Map();
   private speed = 1;
   private readonly shotGeometry = new THREE.SphereGeometry(SHOT_RADIUS, 12, 6);
   private readonly shotMaterial = new THREE.MeshBasicMaterial({ color: threeColor(SHOT_COLOR), toneMapped: false });
@@ -99,6 +101,7 @@ export class FigureTable implements TableActor {
     }
     this.board = view.board;
     this.units = view.units;
+    this.standing = view.figures;
     for (const [id, v] of this.views) {
       const f = view.figures.get(id);
       const unit = f === undefined ? undefined : view.units.get(f.unitId);
@@ -112,6 +115,31 @@ export class FigureTable implements TableActor {
       if (v !== null) this.stand(v, { hex: f.hex, tail: f.tail, facing: f.facing });
     }
     this.highlight(null);
+  }
+
+  /** What a pointer ray is tested against to find a figure under it (FigureView.cs gives each figure a pick capsule). */
+  pickables(): readonly THREE.Object3D[] {
+    return [this.root];
+  }
+
+  /**
+   * The hex of the first figure on the table among `hits` (from a ray against `pickables`), as the last synced view has
+   * it, or null. A tall miniature covers the hex behind it on screen, so a click on its body must mean its own hex.
+   */
+  pickedHex(hits: readonly THREE.Intersection[]): Hex | null {
+    for (const hit of hits) {
+      let id: number | null = null;
+      let shown = true;
+      for (let o: THREE.Object3D | null = hit.object; o !== null; o = o.parent) {
+        if (!o.visible) shown = false;
+        const fid = (o as Partial<FigureView>).figureId;
+        if (typeof fid === 'number' && this.views.get(fid) === o) { id = fid; break; }
+      }
+      if (id === null || !shown) continue;
+      const f = this.standing.get(id);
+      if (f !== undefined) return f.hex;
+    }
+    return null;
   }
 
   /** Takes every figure off and shows every coffer again: a new game. */

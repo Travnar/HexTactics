@@ -1,8 +1,8 @@
 // The match HUD bar (Godot Hud.cs): the round and what is happening (assigning orders, or whose turn it is with the
 // order and unit, in the player's colour), the line under it (the computer thinking, why the rules refused your last
-// command, a room error, or a hint), and the buttons End activation and Undo selection. Esc does the same as Undo selection,
-// but the app owns Esc (one press does one thing), so the HUD binds no key itself. The turn banner is a
-// large line on the open table, up for BANNER seconds at a time (useBanner).
+// command, a room error, or a hint), and the buttons End activation and Undo selection (left out when watching an
+// all-computer match). Esc does the same as Undo selection, but the app owns Esc (one press does one thing), so the HUD
+// binds no key itself. The turn banner is a large line on the open table, up for BANNER seconds at a time (useBanner).
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { type GameState, type PlayerId, activeOrderIndex, activePlayer } from '@shackle/rules';
 import { BANNER } from '../playback/pacing';
@@ -68,17 +68,17 @@ export function Hud(props: HudProps) {
           {status && status.line && (
             <div class="hud-turn" style={status.color ? { color: status.color } : undefined}>
               {status.color && <span class="swatch" style={{ background: status.color }} />}
-              {status.line}
+              <span class="hud-turn-text" title={status.line}>{status.line}</span>
             </div>
           )}
         </div>
         <div class={`hud-note ${note?.tone ?? ''}`} role={note?.tone === 'problem' ? 'alert' : 'status'}>{note?.text ?? ''}</div>
-        <div class="hud-buttons">
+        {props.me !== null && (<div class="hud-buttons">
           <button type="button" class="button" disabled={!props.canUndo} title="Undo selection (Esc)" onClick={() => props.onUndo()}>
             Undo selection
           </button>
           <button type="button" class="button" disabled={!props.canEnd} onClick={() => props.onEnd()}>End activation</button>
-        </div>
+        </div>)}
       </div>
       {props.banner !== null && (
         <div class="banner-spot" style={at(layout.banner)}>

@@ -26,6 +26,10 @@ export const ZOOM_OUT = 1.1;
 /** The eye-level view: how far above the hex top a figure's eyes are, and how far below level it looks (degrees). */
 export const EYE_HEIGHT = 0.75;
 export const EYE_LOOK_DOWN = 6;
+/** With the figure's height known, its eyes are this share of the way up it. */
+export const EYE_SHARE = 0.88;
+/** How far in front of the figure's centre the eye sits along its facing: past its own head and base, so they don't fill the view. */
+export const EYE_FORWARD = 0.7;
 
 const DEG = Math.PI / 180;
 
@@ -269,8 +273,9 @@ export class CameraRig {
   /**
    * With `on`, puts the camera at the eyes of a figure standing at `figureWorld` (its hex top), looking along `facing`
    * and a little down; the orbit pose is kept and orbit, tilt, pan and zoom wait. With `on` false, restores that pose.
+   * Given the figure's `height`, the eye sits at EYE_SHARE of it, EYE_FORWARD in front of the figure (not inside it).
    */
-  eyeLevel(figureWorld: Vec3, facing: number, on: boolean): void {
+  eyeLevel(figureWorld: Vec3, facing: number, on: boolean, height?: number): void {
     if (!on) {
       if (!this.saved) return;
       const p = this.saved;
@@ -280,7 +285,10 @@ export class CameraRig {
     }
     this.saved ??= this.pose;
     const dir = directionVector(facing);
-    const eye = new THREE.Vector3(figureWorld.x, figureWorld.y + EYE_HEIGHT, figureWorld.z);
+    const ahead = height === undefined ? 0 : EYE_FORWARD;
+    const eye = new THREE.Vector3(
+      figureWorld.x + dir.x * ahead, figureWorld.y + (height === undefined ? EYE_HEIGHT : height * EYE_SHARE), figureWorld.z + dir.z * ahead,
+    );
     const down = Math.tan(EYE_LOOK_DOWN * DEG);
     this.camera.position.copy(eye);
     this.camera.up.set(0, 1, 0);
@@ -299,7 +307,7 @@ export class CameraRig {
 }
 
 /** What E looks through: a figure's hex top and facing, or null when no figure is selected. */
-export type EyeTarget = () => { readonly world: Vec3; readonly facing: number } | null;
+export type EyeTarget = () => { readonly world: Vec3; readonly facing: number; readonly height?: number } | null;
 
 export type CameraControls = {
   /** Applies held pan keys (the arrows, or WASD); call once a frame with the seconds since the last. */
@@ -367,7 +375,7 @@ export function attachCameraControls(rig: CameraRig, element: HTMLElement, eyeTa
     if (k.startsWith('arrow')) e.preventDefault(); // pan the camera, not the page
     if (k === 'e' && !e.repeat) {
       const t = eyeTarget();
-      if (t) rig.eyeLevel(t.world, t.facing, true);
+      if (t) rig.eyeLevel(t.world, t.facing, true, t.height);
     }
   }
   function onKeyUp(e: KeyboardEvent): void {

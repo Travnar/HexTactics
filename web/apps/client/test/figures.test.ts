@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { type Figure, type UnitCard, figure, hex } from '@shackle/rules';
 import { loadGameData, mapById } from '../src/data';
 import { ACTIVE_RING_PULSE } from '../src/playback/pacing';
-import { FigureView, KAYKIT_DIR, modelFor, notchAngle } from '../src/table/figures';
+import { FIGURE_SCALE, FigureView, KAYKIT_DIR, modelFor, notchAngle } from '../src/table/figures';
 import { Highlights, facingArrowSpot } from '../src/table/highlights';
 import { directionVector, hexToWorld, topCenter } from '../src/table/hexMath';
 import { type VisualCatalog, playerColor, visualCatalog } from '../src/table/visualCatalog';
@@ -147,16 +147,16 @@ describe('FigureView', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const missing = { ...visualCatalog, KAYKIT_DIR: 'no/such/folder/' } as unknown as VisualCatalog;
     const view = new FigureView(figure(8, 'brannoc_unbowed', hex(0, 0), 0), card('brannoc_unbowed'), playerColor(0), missing);
-    expect(view.radius).toBeCloseTo(0.38); // the KayKit hero's base, while loading
+    expect(view.radius).toBeCloseTo(0.38 * FIGURE_SCALE); // the KayKit hero's base, while loading
     view.flash({ r: 1, g: 0, b: 0, a: 1 }); // mid-flash when the fallback arrives
     await view.ready;
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
     expect(view.animated).toBe(false);
-    expect(view.radius).toBeCloseTo(0.36); // FigureModels.cs GenericHero
-    expect(view.height).toBeCloseTo(0.065 + 1.05);
+    expect(view.radius).toBeCloseTo(0.36 * FIGURE_SCALE); // FigureModels.cs GenericHero, at the web's figure scale
+    expect(view.height).toBeCloseTo((0.065 + 1.05) * FIGURE_SCALE);
     const top = named(view, 'BaseTop')[0] as THREE.Mesh;
-    expect((top.geometry as THREE.CylinderGeometry).parameters.radiusTop).toBeCloseTo(0.36 - 0.04);
+    expect((top.geometry as THREE.CylinderGeometry).parameters.radiusTop).toBeCloseTo(0.36 * FIGURE_SCALE - 0.04);
     view.tick(10); // the flash has faded: every material is back to its own color, not the flash's
     const own = new THREE.Color().setRGB(playerColor(0).r, playerColor(0).g, playerColor(0).b, THREE.SRGBColorSpace);
     expect((top.material as THREE.MeshStandardMaterial).color.getHex()).toBe(own.getHex());

@@ -23,8 +23,16 @@ export const BASE_HEIGHT = 0.065;
 /** KayKit characters are about 2.4 tall at rest; they are scaled to these heights, on bases of these radii. */
 const KAYKIT_REST_HEIGHT = 2.4;
 const KAYKIT_SIZE = { Hero: { height: 1.15, radius: 0.38 }, Squad: { height: 0.85, radius: 0.27 } } as const;
-/** How much bigger a large figure's model is than its card's ordinary one (Ruinmaw is built at full size). */
+/** How much bigger a large figure's model is than its card's ordinary one. */
 export const LARGE_SCALE = 1.45;
+/**
+ * Every figure, base and model together, is this much bigger than Godot's (the sizes above are Godot's). At Godot's
+ * size a hero's base covered under half of its hex and the miniatures read as specks on the table; at this size a
+ * single-hex base about fills its hex, as a tabletop miniature's does. Web only: a deliberate change from Godot.
+ */
+export const FIGURE_SCALE = 1.6;
+/** Ruinmaw, built in primitives at its full size, is grown by this (less than the rest, so it stays on its two hexes). */
+export const RUINMAW_SCALE = 1.3;
 /** A large figure's oval base: each end's radius. */
 export const LONG_BASE_RADIUS = 0.6;
 /** Centre to centre of neighbouring hexes. */
@@ -324,7 +332,8 @@ export class FigureView extends THREE.Group {
     const spec: ModelSpec = c.modelFor(card.id, card.kind);
     const kaykit = 'body' in spec ? spec : null;
     const size = kaykit ? KAYKIT_SIZE[card.kind] : this.buildPrimitive(spec as { primitive: 'hero' | 'squad' | 'ruinmaw' }, card, ownerColor);
-    const grow = this.large && !('primitive' in spec && spec.primitive === 'ruinmaw') ? LARGE_SCALE : 1;
+    const grow = 'primitive' in spec && spec.primitive === 'ruinmaw' ? RUINMAW_SCALE
+      : this.large ? LARGE_SCALE * FIGURE_SCALE : FIGURE_SCALE;
     this.model.scale.setScalar(grow);
     this.radius = this.large ? LONG_BASE_RADIUS : size.radius * grow;
     this.height = size.height * grow;

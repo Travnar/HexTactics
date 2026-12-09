@@ -82,7 +82,7 @@ export function MatchScreen(props: MatchScreenProps) {
           : v.current !== null ? livingFiguresOfUnit(v, v.units.get(v.current.unitId)!)[0]?.id : undefined;
         const f = id === undefined ? undefined : v.figures.get(id);
         const at = f === undefined ? null : k.table.position(f.id);
-        return f === undefined || at === null ? null : { world: at, facing: f.facing };
+        return f === undefined || at === null ? null : { world: at, facing: f.facing, height: k.table.height(f.id) };
       },
     });
     k.dice.onSound = (id) => soundBank.play(id);
@@ -165,6 +165,11 @@ export function MatchScreen(props: MatchScreenProps) {
   useEffect(() => {
     if (kit !== null && canAct) kit.dice.dismiss();
   }, [kit, canAct]);
+
+  // At Game over the last roll goes too, so the Result stands alone over the board.
+  useEffect(() => {
+    if (kit !== null && gameOver) kit.dice.dismiss();
+  }, [kit, gameOver]);
 
   // The highlights follow the intent (the model memoizes it, so this runs only when it changes).
   useEffect(() => {

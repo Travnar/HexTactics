@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { mapById } from '../src/data';
-import { CAMERA_LIMITS, CameraRig } from '../src/table/camera';
+import { CAMERA_LIMITS, CameraRig, EYE_FORWARD, EYE_SHARE } from '../src/table/camera';
 import { boardCenter, hexToWorld } from '../src/table/hexMath';
 
 function zoneCentroid(zone: readonly { q: number; r: number }[]): { x: number; z: number } {
@@ -118,5 +118,17 @@ describe('CameraRig', () => {
     rig.orbit(200); // ignored while crouched
     rig.eyeLevel(figure, 0, false);
     expect(rig.camera.position.distanceTo(before)).toBeLessThan(1e-9);
+  });
+
+  it('eye level sits at a tall figure’s eyes, just in front of its face, not inside its head', () => {
+    const rig = new CameraRig();
+    const figure = { x: 2, y: 1, z: 3 };
+    rig.eyeLevel(figure, 0, true, 1.84);
+    const p = rig.camera.position;
+    expect(p.y).toBeCloseTo(figure.y + 1.84 * EYE_SHARE);
+    const dir = hexToWorld({ q: 1, r: 0 });
+    const out = new THREE.Vector2(p.x - figure.x, p.z - figure.z);
+    expect(out.length()).toBeCloseTo(EYE_FORWARD);
+    expect(out.normalize().dot(new THREE.Vector2(dir.x, dir.z).normalize())).toBeGreaterThan(0.999); // in front, not behind
   });
 });
