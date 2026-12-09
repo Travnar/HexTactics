@@ -2,9 +2,11 @@
 // rematch and back to the lobby. Several cases are twins of tests/Tactics.Net.Tests/SessionTests.cs (named below).
 import { GreedyAgent } from '@shackle/ai';
 import type { LobbyAction, MatchSeat, OnlineServerMessage, RoomInfo } from '@shackle/protocol';
-import { type Command, type GameEvent, type GameState, HIDDEN, type MatchRules, teamOf } from '@shackle/rules';
+import { type Command, DEFAULT_MATCH_RULES, type GameEvent, type GameState, HIDDEN, type MatchRules, teamOf } from '@shackle/rules';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AI_MIN_THINK_MS, CATCH_UP_MAX_MS } from '../src/matchHost';
+import { findMap, loadGameData } from '../src/data';
+import { AI_MIN_THINK_MS, CATCH_UP_MAX_MS, MatchHost, type MatchViewer, type Timers } from '../src/matchHost';
+import { ServerAi } from '../src/serverAi';
 import { type TestClient, type TestServer, type TestServerOptions, playToEnd, startTestServer } from './helpers';
 
 let server: TestServer | null = null;
@@ -240,9 +242,9 @@ describe('the server-held match', () => {
     expect(of(t.guests[0]!, 'refused')).toEqual([]);
     expect(s.registry.find(t.code)!.match!.state).toBe(before);
     expect(matches(t.guests[0]!, gameId)).toHaveLength(2);
-    // A command the rules can't even read is refused the same way.
+    // A command that isn't a command at all isn't understood, and never reaches the rules.
     t.guests[0]!.send({ kind: 'command', gameId, command: { type: 'Teleport', player: 1 } });
-    expect((await t.guests[0]!.next('refused')).error).toMatch(/\S/);
+    expect((await t.guests[0]!.next('lobbyRefused')).reason).toBe("That message wasn't understood.");
     expect(s.registry.find(t.code)!.match!.state).toBe(before);
   });
 
@@ -406,5 +408,127 @@ describe('the server-held match', () => {
     expect(r.inMatch).toBe(false);
     t.host.send({ kind: 'rematch' });
     expect((await t.host.next('lobbyRefused')).reason).toBe(NOT_STARTED);
+  });
+
+  // ---------- carry-forwards from the Task 5 review ----------
+
+  it("a failing computer seat says thinking null before the error", async () => {
+    const s = await start({ manualTimers: true });
+    const t = await table(s, { guests: 1, computers: 1 });
+    const [first] = await startMatch(t);
+    const gameId = first!.gameId;
+    vi.spyOn(GreedyAgent.prototype, 'decide').mockImplementation(() => { throw new Error('the agent broke'); });
+    for (const h of t.humans) h.send({ kind: 'playbackDone', gameId });
+    await settle();
+    expect(last(of(t.host, 'thinking'))).toEqual({ kind: 'thinking', gameId, seat: 2 });
+    s.clock.advance(AI_MIN_THINK_MS);
+    await settle();
+    for (const h of t.humans) {
+      const tail = h.all().filter((m) => (m.kind === 'thinking' || m.kind === 'error') && m.gameId === gameId).slice(-2);
+      expect(tail).toEqual([{ kind: 'thinking', gameId, seat: null }, { kind: 'error', gameId, message: 'the agent broke' }]);
+    }
+  });
+
+  it('after back to lobby, a command or ack for the match just ended is ignored', async () => {
+    const s = await start();
+    const t = await table(s, { guests: 1, computers: 0 });
+    const [first] = await startMatch(t);
+    const gameId = first!.gameId;
+    await settle();
+    t.host.send({ kind: 'backToLobby' });
+    await settle();
+    t.guests[0]!.send({ kind: 'command', gameId, command: orders(1) });
+    t.guests[0]!.send({ kind: 'playbackDone', gameId });
+    await settle();
+    expect(of(t.guests[0]!, 'refused')).toEqual([]);
+    expect(of(t.guests[0]!, 'lobbyRefused')).toEqual([]);
+    // Any other game id still hears that no match is running.
+    t.guests[0]!.send({ kind: 'command', gameId: gameId + 1000, command: orders(1) });
+    expect(await t.guests[0]!.next('refused')).toEqual({ kind: 'refused', gameId: gameId + 1000, error: NOT_STARTED });
+  });
+
+  it('a spectator who never acks does not hold up a computer step', () => {
+    const data = loadGameData();
+    let now = 0;
+    const due: { at: number; fn: () => void }[] = [];
+    const timers: Timers = {
+      now: () => now,
+      after: (ms, fn) => {
+        const e = { at: now + ms, fn };
+        due.push(e);
+        return () => {
+          const i = due.indexOf(e);
+          if (i >= 0) due.splice(i, 1);
+        };
+      },
+    };
+    const advance = (ms: number): void => {
+      const target = now + ms;
+      for (;;) {
+        const e = due.filter((x) => x.at <= target).sort((a, b) => a.at - b.at)[0];
+        if (e === undefined) break;
+        due.splice(due.indexOf(e), 1);
+        now = e.at;
+        e.fn();
+      }
+      now = target;
+    };
+    const sent = { player: [] as OnlineServerMessage[], spectator: [] as OnlineServerMessage[] };
+    const viewers: MatchViewer[] = [
+      { id: 1, seat: 0, send: (m) => sent.player.push(m) },
+      { id: 2, seat: null, send: (m) => sent.spectator.push(m) },
+    ];
+    const armies = new Map([0, 1].map((p) => [`seat-${p}`, { id: `seat-${p}`, name: `P${p}`, cardIds: ARMY }]));
+    const host = new MatchHost({
+      gameId: 999_001,
+      seed: 7n,
+      board: findMap('ridge')!.board,
+      cards: data.cards,
+      slots: [0, 1].map((p) => ({ id: p, team: p, armyId: `seat-${p}`, startZone: p })),
+      armies,
+      rules: DEFAULT_MATCH_RULES,
+      computerSeats: () => new Set([1]),
+      viewers: () => viewers,
+      ai: new ServerAi(),
+      env: { timers, pacing: { minThinkMs: AI_MIN_THINK_MS, catchUpMaxMs: CATCH_UP_MAX_MS, draftPickMs: 0 } },
+    });
+    host.start();
+    host.playbackDone(1, 999_001); // only the seated player acks
+    advance(AI_MIN_THINK_MS);
+    expect(host.state.orders.has(1)).toBe(true);
+    expect(sent.spectator.filter((m) => m.kind === 'match')).toHaveLength(2);
+    host.close();
+  });
+
+  it('malformed commands are refused before the rules and change nothing', async () => {
+    const s = await start();
+    const t = await table(s, { guests: 1, computers: 0 });
+    const [first] = await startMatch(t);
+    const gameId = first!.gameId;
+    await settle();
+    const before = s.registry.find(t.code)!.match!.state;
+    const good = orders(0) as unknown as Record<string, unknown>;
+    const bad: unknown[] = [
+      { ...good, unitIds: '0:warden_halveth' },
+      { ...good, unitIds: ['0:warden_halveth', 3, '0:chainspeaker_orra'] },
+      { ...good, feint: 5 },
+      { ...good, extra: true },
+      { type: 'MoveFigure', player: 0, figureId: 1, destination: 'here', useLeap: false, carried: null, facing: null },
+      { type: 'MoveFigure', player: 0, figureId: 1, destination: { q: 0, r: 0, s: 0 }, useLeap: false, carried: null, facing: null },
+      { type: 'MoveFigure', player: 0, figureId: 1, destination: { q: 0, r: 0 }, useLeap: 1, carried: null, facing: null },
+      { type: 'AttackFigure', player: 0, attackerId: '1', targetId: 2 },
+      { type: 'TurnFigure', player: 0, figureId: 1, facing: 0.5 },
+      { type: 'EndActivation', player: 0, figureId: 1 },
+      { type: 'Teleport', player: 0 },
+      [orders(0)],
+    ];
+    for (const command of bad) {
+      t.host.send({ kind: 'command', gameId, command });
+      expect((await t.host.next('lobbyRefused')).reason).toBe("That message wasn't understood.");
+    }
+    await settle();
+    expect(s.registry.find(t.code)!.match!.state).toBe(before);
+    expect(of(t.host, 'refused')).toEqual([]);
+    expect(matches(t.guests[0]!, gameId)).toHaveLength(1);
   });
 });

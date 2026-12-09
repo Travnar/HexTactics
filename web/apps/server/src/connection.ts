@@ -1,6 +1,5 @@
 // One browser's WebSocket: hello, the size limit, the room-code rate limit, and dispatch of its messages.
-import { type OnlineServerMessage, PROTOCOL_VERSION, decode, encode } from '@shackle/protocol';
-import type { Command } from '@shackle/rules';
+import { type OnlineServerMessage, PROTOCOL_VERSION, decode, encode, parseCommand } from '@shackle/protocol';
 import type { WebSocket } from 'ws';
 import { parseAction } from './actions';
 import { findMap } from './data';
@@ -89,6 +88,8 @@ export class Connection {
         return this.onLobby(m);
       case 'command':
         return this.onCommand(m);
+      case 'draftPick':
+        return this.onDraftPick(m);
       case 'playbackDone':
         if (this.room === null || !isGameId(m.gameId)) return this.refuse(NOT_UNDERSTOOD);
         return this.room.playbackDone(this.member as Member, m.gameId);
@@ -143,15 +144,21 @@ export class Connection {
   }
 
   /**
-   * A command: only its shape is checked here (a game id, and an object with a `type` and a whole-number `player`); the
-   * room checks the game and seat, and the rules the rest.
+   * A command: only its shape is checked here (a game id, and exactly a rules command's shape: `parseCommand`), so
+   * nothing malformed ever reaches `apply`. The room checks the game and seat, and the rules the rest.
    */
   private onCommand(m: Msg): void {
-    const c = m.command;
-    if (this.room === null || !isGameId(m.gameId) || typeof c !== 'object' || c === null || Array.isArray(c)) return this.refuse(NOT_UNDERSTOOD);
-    const { type, player } = c as Record<string, unknown>;
-    if (typeof type !== 'string' || typeof player !== 'number' || !Number.isInteger(player)) return this.refuse(NOT_UNDERSTOOD);
-    this.room.command(this.member as Member, m.gameId, c as Command);
+    const c = parseCommand(m.command);
+    if (this.room === null || !isGameId(m.gameId) || c === null) return this.refuse(NOT_UNDERSTOOD);
+    this.room.command(this.member as Member, m.gameId, c);
+  }
+
+  /** A turn-draft pick (a card id) or pass (null), for the sender's own seat. */
+  private onDraftPick(m: Msg): void {
+    const { cardId } = m;
+    if (this.room === null || !isGameId(m.gameId) || (cardId !== null && typeof cardId !== 'string')) return this.refuse(NOT_UNDERSTOOD);
+    const why = this.room.draftPick(this.member as Member, m.gameId, cardId);
+    if (why !== null) this.refuse(why);
   }
 
   /** Rematch or back to the lobby: the host's, during a match. */

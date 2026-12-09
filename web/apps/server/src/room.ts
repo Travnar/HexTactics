@@ -6,6 +6,7 @@ import { type Army, type Command, type PlayerId, type PlayerSlot, loadBoard } fr
 import { findMap, loadGameData } from './data';
 import { DEFAULT_MATCH_ENV, type MatchEnv, MatchHost, type MatchViewer, NOT_STARTED, newGameId } from './matchHost';
 import { ServerAi } from './serverAi';
+import { LOBBY_DRAFT_ID, TurnDraft } from './turnDraft';
 
 export const NOT_HOST = 'Only the host can do that.';
 export const KICKED = 'The host removed you from the lobby.';
@@ -51,6 +52,10 @@ export class Room {
   /** The match being played: its slots and armies (a rematch replays them) and each match seat's lobby seat. */
   private setup: { readonly slots: readonly PlayerSlot[]; readonly armies: ReadonlyMap<string, Army>; readonly lobbySeats: readonly number[] } | null = null;
   private readonly ai = new ServerAi();
+  /** The lobby's turn draft: its messages and computer picks. */
+  private readonly draft: TurnDraft;
+  /** The game id of the match that ended last: its late commands and acks are ignored, not refused. */
+  private lastGameId: number | null = null;
 
   /**
    * `renew` gives the room a fresh code (the registry knows the codes in use); null means the room can't. `env` is the
@@ -65,6 +70,15 @@ export class Room {
   ) {
     this.current = initial;
     this.link = code;
+    this.draft = new TurnDraft({
+      lobby: () => this.current,
+      viewers: () => this.members.map((m) => ({ seat: lobby.seatOf(this.current, m.id), send: (msg) => m.send(msg) })),
+      pick: (seat, cardId) => this.draftAct(seat, cardId),
+      cancel: () => void this.apply((l) => [lobby.cancelTurnDraft(l), null]),
+      ai: this.ai,
+      timers: env.timers,
+      pickMs: env.pacing.draftPickMs,
+    });
   }
 
   /** The room's code (it changes with a new link). */
@@ -140,11 +154,16 @@ export class Room {
     this.detach(m);
     const seat = lobby.seatOf(this.current, m.id);
     const s = seat === null ? undefined : this.current.seats[seat];
+    const hadDraft = this.current.turnDraft !== null;
     if (this.host !== null && s !== undefined && this.setup?.lobbySeats.includes(s.index) === true)
       this.current = lobby.replace(this.current, { ...s, peer: null, away: true });
-    else this.current = lobby.leave(this.current, m.id)[0];
+    else this.current = lobby.leave(this.current, m.id)[0]; // in the lobby this cancels a turn draft
     this.host?.viewersChanged();
     this.broadcast();
+    if (hadDraft && this.current.turnDraft === null) {
+      const text = `${s?.name ?? m.name} left, so the draft was cancelled.`;
+      for (const x of this.members) x.send({ kind: 'notice', text });
+    }
   }
 
   /** A member's connection is gone but the room keeps its seat (mid-match, Task 7). */
@@ -298,6 +317,7 @@ export class Room {
   /** A new game (new id and seed) with these seats and armies: everyone gets `matchStart`, then their own view. */
   private begin(setup: NonNullable<Room['setup']>): string | null {
     const data = loadGameData();
+    this.draft.stop(); // the draft is over by now; nothing of it may run during the match
     let host: MatchHost;
     try {
       host = new MatchHost({
@@ -351,7 +371,10 @@ export class Room {
 
   /** A member's command. Before a match it is refused; for another game id it is ignored. */
   command(m: Member, gameId: number, c: Command): void {
-    if (this.host === null) return m.send({ kind: 'refused', gameId, error: NOT_STARTED });
+    if (this.host === null) {
+      if (gameId === this.lastGameId) return; // sent before the browser heard the match was over
+      return m.send({ kind: 'refused', gameId, error: NOT_STARTED });
+    }
     if (gameId !== this.host.gameId) return;
     this.host.command(this.viewerOf(m), c);
   }
@@ -361,12 +384,31 @@ export class Room {
     this.host?.playbackDone(m.id, gameId);
   }
 
-  /** The room is going away: stop the match (and its timers). */
+  /**
+   * A member's turn-draft pick, or (null) its pass: null, or the lobby's or draft's reason. Picks are for the member's
+   * own seat; one for another game id than the lobby draft's (0) is ignored.
+   */
+  draftPick(m: Member, gameId: number, cardId: string | null): string | null {
+    if (gameId !== LOBBY_DRAFT_ID) return null;
+    if (this.inMatch) return KICK_IN_MATCH;
+    const seat = lobby.seatOf(this.current, m.id);
+    return seat === null ? NOT_IN_LOBBY : this.draftAct(seat, cardId);
+  }
+
+  /** A pick or pass for `seat`, through the lobby. */
+  private draftAct(seat: number, cardId: string | null): string | null {
+    const cards = loadGameData().cards;
+    return this.apply((l) => cardId === null ? lobby.turnDraftPass(l, seat, cards) : lobby.turnDraftPick(l, seat, cardId, cards));
+  }
+
+  /** The room is going away: stop the match and the draft (and their timers). */
   close(): void {
     this.endMatch();
+    this.draft.close();
   }
 
   private endMatch(): void {
+    if (this.host !== null) this.lastGameId = this.host.gameId;
     this.host?.close();
     this.host = null;
     this.setup = null;
@@ -433,6 +475,7 @@ export class Room {
   /** Every member gets its own `room` message. */
   broadcast(): void {
     for (const m of this.members) m.send({ kind: 'room', room: this.infoFor(m) });
+    this.draft.sync(); // then, if the turn draft changed, everyone is told
   }
 
   private lowestConnectedSeat(): lobby.Seat | undefined {

@@ -7,6 +7,7 @@ import {
   type PlayerSlot, type UnitCard, apply, createGame, isEliminated, observerView, viewFor,
 } from '@shackle/rules';
 import type { ServerAi } from './serverAi';
+import { DRAFT_PICK_MS } from './turnDraft';
 
 /**
  * Pacing.AiMinThink at game speed 1: the least time between everyone having caught up and a computer seat's move.
@@ -32,14 +33,18 @@ export const REAL_TIMERS: Timers = {
   },
 };
 
-export type MatchPacing = { readonly minThinkMs: number; readonly catchUpMaxMs: number };
+/**
+ * The pace of computer seats. `draftPickMs` is the pause before a computer's turn-draft pick (DRAFT_PICK_MS in
+ * turnDraft.ts); the lobby's draft shares the match's timers and pace.
+ */
+export type MatchPacing = { readonly minThinkMs: number; readonly catchUpMaxMs: number; readonly draftPickMs: number };
 
 /** Everything a match takes from the server around it. */
 export type MatchEnv = { readonly timers: Timers; readonly pacing: MatchPacing };
 
 export const DEFAULT_MATCH_ENV: MatchEnv = {
   timers: REAL_TIMERS,
-  pacing: { minThinkMs: AI_MIN_THINK_MS, catchUpMaxMs: CATCH_UP_MAX_MS },
+  pacing: { minThinkMs: AI_MIN_THINK_MS, catchUpMaxMs: CATCH_UP_MAX_MS, draftPickMs: DRAFT_PICK_MS },
 };
 
 /**
@@ -69,8 +74,8 @@ let lastGameId = 0;
 export const newGameId = (): number => ++lastGameId;
 
 /**
- * One match. A computer seat acts only once every connected member has sent `playbackDone` for every `match` message
- * it was sent (and at least `minThinkMs` after the last of those), or `catchUpMaxMs` after the last `match` message,
+ * One match. A computer seat acts only once every connected member with a match seat has sent `playbackDone` for
+ * every `match` message it was sent (and at least `minThinkMs` after the last of those), or `catchUpMaxMs` after the last `match` message,
  * whichever is first. Members who aren't connected aren't waited for; with nobody connected, nothing happens. A
  * computer step always runs from a timer, never inside another message's handler. After `close` nothing more is sent.
  */
@@ -239,7 +244,8 @@ export class MatchHost {
     if (seat === null || viewers.length === 0) return this.setThinking(null);
     const { now } = this.env.timers;
     const { minThinkMs, catchUpMaxMs } = this.env.pacing;
-    const caughtUp = viewers.every((v) => (this.unacked.get(v.id) ?? 0) === 0);
+    // Only members who play a seat are waited for: a spectator never holds up a computer step.
+    const caughtUp = viewers.every((v) => v.seat === null || (this.unacked.get(v.id) ?? 0) === 0);
     if (caughtUp || this.forced) {
       this.setThinking(seat);
       const due = this.forced ? now() : Math.max(this.ackedAt, this.sentAt) + minThinkMs;
@@ -294,7 +300,7 @@ export class MatchHost {
   private fail(message: string): void {
     this.failed = true;
     this.cancelTimer();
-    this.thinking = null;
+    this.setThinking(null); // as LocalRoom: nobody is deciding any more, then the error
     this.emit({ kind: 'error', gameId: this.gameId, message });
   }
 }

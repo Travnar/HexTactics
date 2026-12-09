@@ -57,6 +57,8 @@ export type TestServerOptions = {
   readonly manualTimers?: boolean;
   /** The computer's least think time (AI_MIN_THINK_MS by default); 0 makes a whole match quick. */
   readonly minThinkMs?: number;
+  /** The pause before a computer's turn-draft pick (DRAFT_PICK_MS by default). */
+  readonly draftPickMs?: number;
 };
 
 export async function startTestServer(opts: TestServerOptions = {}): Promise<TestServer> {
@@ -95,6 +97,7 @@ export async function startTestServer(opts: TestServerOptions = {}): Promise<Tes
     match: {
       ...(opts.manualTimers === true ? { timers } : {}),
       ...(opts.minThinkMs === undefined ? {} : { minThinkMs: opts.minThinkMs }),
+      ...(opts.draftPickMs === undefined ? {} : { draftPickMs: opts.draftPickMs }),
     },
   });
   const url = `ws://127.0.0.1:${server.port}/ws`;

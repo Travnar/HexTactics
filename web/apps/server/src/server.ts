@@ -22,10 +22,12 @@ export type ServerOptions = {
   /** How often `registry.sweep()` runs (default a minute); 0 runs no timer, and tests sweep themselves. */
   readonly sweepIntervalMs?: number;
   /**
-   * The matches' clock and timers (real time by default) and pace (AI_MIN_THINK_MS, CATCH_UP_MAX_MS by default), so
-   * tests needn't wait.
+   * The matches' and turn drafts' clock and timers (real time by default) and pace (AI_MIN_THINK_MS, CATCH_UP_MAX_MS,
+   * DRAFT_PICK_MS by default), so tests needn't wait.
    */
-  readonly match?: { readonly timers?: Timers; readonly minThinkMs?: number; readonly catchUpMaxMs?: number };
+  readonly match?: {
+    readonly timers?: Timers; readonly minThinkMs?: number; readonly catchUpMaxMs?: number; readonly draftPickMs?: number;
+  };
 };
 
 export type RunningServer = { readonly port: number; close(): Promise<void>; readonly registry: RoomRegistry };
@@ -58,6 +60,7 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
     pacing: {
       minThinkMs: m.minThinkMs ?? DEFAULT_MATCH_ENV.pacing.minThinkMs,
       catchUpMaxMs: m.catchUpMaxMs ?? DEFAULT_MATCH_ENV.pacing.catchUpMaxMs,
+      draftPickMs: m.draftPickMs ?? DEFAULT_MATCH_ENV.pacing.draftPickMs,
     },
   };
   const registry = new RoomRegistry(now, opts.random ?? cryptoRandom, env);

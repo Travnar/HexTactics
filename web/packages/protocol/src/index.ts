@@ -9,6 +9,7 @@ export const PROTOCOL_VERSION = 2;
 export * from './wire';
 export * from './roomCode';
 export * from './online';
+export * from './command';
 
 /** What the room tells a client. Every message carries the id of the game it belongs to. */
 export type ServerMessage =
