@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { type GameState, type PlayerId, activeOrderIndex, activePlayer } from '@shackle/rules';
 import { BANNER } from '../playback/pacing';
+import { type MarkerReveal } from '../match/matchModel';
 import { type Layout, type Rect } from './layout';
 import { numeral, seatCss, unitName, whoseTurn } from './names';
 
@@ -18,6 +19,8 @@ export type HudProps = {
   readonly banner: string | null;
   /** The banner's colour (a player's), or the heading gold. */
   readonly bannerColor?: string;
+  /** While playback runs, the turn its latest banner started (the view is still the one from before the batch). */
+  readonly playing?: PlayingTurn | null;
   /** The computer seat deciding now (the room's `thinking` message). */
   readonly thinking: PlayerId | null;
   /** Why the rules refused your last command. */
@@ -36,10 +39,34 @@ export type HudProps = {
 const at = (r: Rect): Record<string, string> =>
   ({ position: 'absolute', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
 
+/** Added to a room error: the pause menu is the way out of a stuck match. */
+export const ERROR_WAY_OUT = 'Press Esc for Restart or Main menu.';
+
+/** A turn playback has reached: whose, which order, and the unit. */
+export type PlayingTurn = { readonly player: PlayerId; readonly orderIndex: number; readonly unitId: string };
+
+/** While playback runs (`playing`), the turn its latest started-turn banner put up, so the HUD keeps step with it. */
+export function playingTurn(playing: boolean, reveals: readonly MarkerReveal[]): PlayingTurn | null {
+  if (!playing) return null;
+  for (let i = reveals.length - 1; i >= 0; i--) {
+    const r = reveals[i]!;
+    if (!r.skipped && r.unitId !== undefined) return { player: r.player, orderIndex: r.orderIndex, unitId: r.unitId };
+  }
+  return null;
+}
+
 /** "Round 2 of 8", and the second line: whose turn with the order and unit, assigning orders, or game over. */
-export function statusLines(view: GameState, me: PlayerId | null): { round: string; line: string; color: string | null } {
+export function statusLines(
+  view: GameState, me: PlayerId | null, playing: PlayingTurn | null = null,
+): { round: string; line: string; color: string | null } {
   const round = `Round ${view.round} of ${view.rules.rounds}`;
   if (view.phase === 'GameOver') return { round: 'Game over', line: '', color: null };
+  if (playing !== null) {
+    return {
+      round, color: seatCss(playing.player),
+      line: `${whoseTurn(view, me, playing.player)}: Order ${numeral(playing.orderIndex)}, ${unitName(view, playing.unitId)}`,
+    };
+  }
   if (view.phase === 'Turns' && view.current !== null) {
     const p = activePlayer(view);
     return {
@@ -52,9 +79,10 @@ export function statusLines(view: GameState, me: PlayerId | null): { round: stri
 
 export function Hud(props: HudProps) {
   const { view, layout } = props;
-  const status = view === null ? null : statusLines(view, props.me);
+  const status = view === null ? null : statusLines(view, props.me, props.playing ?? null);
   // One line under the status: a failure first, then a refusal, then the computer thinking, then the hint.
-  const note = props.error !== null ? { text: props.error, tone: 'problem' }
+  // A failed room leaves the match stuck: say where the way out is.
+  const note = props.error !== null ? { text: `${props.error} ${ERROR_WAY_OUT}`, tone: 'problem' }
     : props.refusal !== null ? { text: props.refusal, tone: 'problem' }
     : props.thinking !== null ? { text: `${props.playerName(props.thinking)} is thinking…`, tone: 'thinking' }
     : props.message ? { text: props.message, tone: 'hint' }

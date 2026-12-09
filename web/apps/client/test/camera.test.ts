@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { mapById } from '../src/data';
-import { CAMERA_LIMITS, CameraRig, EYE_FORWARD, EYE_SHARE } from '../src/table/camera';
+import { CAMERA_LIMITS, CameraRig, EYE_FORWARD, EYE_SHARE, wheelSteps } from '../src/table/camera';
 import { boardCenter, hexToWorld } from '../src/table/hexMath';
 
 function zoneCentroid(zone: readonly { q: number; r: number }[]): { x: number; z: number } {
@@ -102,6 +102,25 @@ describe('CameraRig', () => {
     rig.tilt(-10000);
     expect(rig.pitch).toBe(CAMERA_LIMITS.maxPitch);
     expect(CAMERA_LIMITS).toEqual({ minDistance: 6, maxDistance: 45, minPitch: -85, maxPitch: -15 });
+  });
+
+  it('a mouse notch zooms one step; a trackpad gesture of many small deltas zooms by how far it went', () => {
+    expect(wheelSteps(100, 0, 900)).toBe(1);
+    expect(wheelSteps(-120, 0, 900)).toBe(-1);
+    expect(wheelSteps(3, 1, 900)).toBe(1); // three lines: one notch
+    expect(wheelSteps(1, 2, 900)).toBe(1);
+    // forty 4 px trackpad events move as far as 160 px of wheel, not forty full steps
+    const rig = new CameraRig();
+    rig.startBehindZone(mapById('ridge').board, 0);
+    const start = rig.distance;
+    for (let i = 0; i < 40; i++) rig.zoom(wheelSteps(4, 0, 900));
+    const smooth = rig.distance;
+    const stepped = new CameraRig();
+    stepped.startBehindZone(mapById('ridge').board, 0);
+    stepped.zoom(1.6);
+    expect(smooth).toBeCloseTo(stepped.distance, 5);
+    expect(smooth).toBeGreaterThan(start);
+    expect(smooth).toBeLessThan(CAMERA_LIMITS.maxDistance);
   });
 
   it('eye level looks along the facing and restores the previous pose', () => {

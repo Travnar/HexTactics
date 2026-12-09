@@ -21,7 +21,7 @@ import {
   CARRY_LIFT, FLIGHT_CLEARANCE, FLOAT_HOLD_SHARE, FLOAT_RISE, HOP_HEIGHT, LUNGE_REACH, PACING, SINK_DEPTH, TOPPLE_DEGREES,
   scaled,
 } from './pacing';
-import { type FloatText, type Pose, type Step, timeline } from './timeline';
+import { type FloatText, type Pose, type Step, timeline, turnOverStep } from './timeline';
 
 export type Vec3 = { readonly x: number; readonly y: number; readonly z: number };
 
@@ -80,7 +80,7 @@ export interface HudActor {
   /** Puts up a banner, or (null) takes it down. */
   banner(text: string | null, color?: string | null): void;
   /** An order's marker turns face up (its turn started, or was skipped): MatchModel.revealMarker. */
-  reveal?(player: PlayerId, orderIndex: number, skipped: boolean): void;
+  reveal?(player: PlayerId, orderIndex: number, skipped: boolean, unitId?: string): void;
 }
 
 /** The dice tray as playback drives it (DiceTray has exactly these). */
@@ -510,7 +510,7 @@ export class Player {
         break;
       }
       case 'banner':
-        if (step.reveal !== null) hud.reveal?.(step.reveal.player, step.reveal.orderIndex, step.reveal.skipped);
+        if (step.reveal !== null) hud.reveal?.(step.reveal.player, step.reveal.orderIndex, step.reveal.skipped, step.reveal.unitId);
         if (this.skipping) break;
         hud.banner(step.text, step.color);
         await this.wait(step.durationSec);
@@ -561,6 +561,8 @@ export function drivePlayback(model: MatchModel, player: Player, actors: Playbac
     const mine = { batch: head as unknown, gameId: model.gameId };
     playing = mine;
     const steps = timeline(head.events, view, me());
+    // The human ended an activation: say so before the next turn's banner (Godot plays it only when interactive).
+    if (head.endedUnit !== undefined && player.interactive) steps.unshift(turnOverStep(view, me(), head.endedUnit));
     void player.run(steps, actors.table, actors.hud, actors.dice, actors.sound ?? SILENT).then((done) => {
       if (playing !== mine) return;
       playing = null;

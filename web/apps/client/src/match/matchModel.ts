@@ -14,10 +14,13 @@ import {
 } from './turnIntent';
 
 /** One `match` message waiting to be shown: its events, and the view once they have played. */
-export type Batch = { readonly events: readonly GameEvent[]; readonly viewAfter: GameState };
+/** One applied command's events and the view after them. `endedUnit` is the unit whose activation the human just
+ * ended with this command: playback first says its turn is over (Godot GameController.OnApplied). */
+export type Batch = { readonly events: readonly GameEvent[]; readonly viewAfter: GameState; readonly endedUnit?: string };
 
 /** An order turned face up by playback (its turn started, or was skipped) before the batch's view is shown. */
-export type MarkerReveal = { readonly player: PlayerId; readonly orderIndex: number; readonly skipped: boolean };
+/** An order's marker turned face up during playback; `unitId` is the unit whose turn it is (a started turn). */
+export type MarkerReveal = { readonly player: PlayerId; readonly orderIndex: number; readonly skipped: boolean; readonly unitId?: string };
 
 export type MatchModelOptions = {
   /** Watching an all-computer match: the client never acts. */
@@ -36,6 +39,8 @@ export class MatchModel {
   private _view: GameState | null = null;
   private _seat: PlayerId | null = null;
   private _queue: Batch[] = [];
+  /** The unit whose activation the human's End activation (awaiting its answer) ends. */
+  private endingUnit: string | null = null;
   private _selection: Selection = NO_SELECTION;
   private _hovered: Hex | null = null;
   private _refusal: string | null = null;
@@ -210,14 +215,24 @@ export class MatchModel {
   assignOrders(draft: OrderDraft): boolean {
     if (!this.canAct() || this._view!.phase !== 'AssignOrders' || draft.player !== this._seat) return false;
     const c = draft.toCommand();
-    if (c === null || !ordersAccepted(this._view!, c)) return false;
+    if (c === null) return false;
+    const refused = ordersRefusal(this._view!, c);
+    if (refused !== null) {
+      // The rules' reason goes in the HUD, as for any refused command (Review Focus 2).
+      this._refusal = refused;
+      this.changed();
+      return false;
+    }
     this._orders = draft;
     this.send(c);
     return true;
   }
 
   endActivation(): void {
-    if (this.canEndActivation()) this.send(endActivation(this._seat!));
+    if (!this.canEndActivation()) return;
+    // Read before the new view comes: once the activation ends, the view's current unit is the next one.
+    this.endingUnit = this._view!.current?.unitId ?? null;
+    this.send(endActivation(this._seat!));
   }
 
   /** A turn-draft pick, or (null) a pass. */
@@ -226,9 +241,9 @@ export class MatchModel {
   }
 
   /** Playback reached a turn's banner: that order's marker turns face up now, before the batch ends. */
-  revealMarker(player: PlayerId, orderIndex: number, skipped = false): void {
+  revealMarker(player: PlayerId, orderIndex: number, skipped = false, unitId?: string): void {
     if (this._queue.length === 0) return;
-    this._reveals = [...this._reveals, { player, orderIndex, skipped }];
+    this._reveals = [...this._reveals, unitId === undefined ? { player, orderIndex, skipped } : { player, orderIndex, skipped, unitId }];
     this.changed();
   }
 
@@ -264,7 +279,10 @@ export class MatchModel {
       case 'match':
         this.awaiting = false;
         this._seat = m.seat;
-        this._queue.push({ events: m.events, viewAfter: m.view });
+        this._queue.push(this.endingUnit === null
+          ? { events: m.events, viewAfter: m.view }
+          : { events: m.events, viewAfter: m.view, endedUnit: this.endingUnit });
+        this.endingUnit = null;
         // Nothing to show yet, or nothing to play: show it at once.
         if (this._view === null) this.showHead();
         this.drainEmpty();
@@ -272,11 +290,13 @@ export class MatchModel {
       case 'refused':
         // The rules turned the human's command down: say why, drop the selection, change nothing on the table.
         this.awaiting = false;
+        this.endingUnit = null;
         this._refusal = m.error;
         this._selection = NO_SELECTION;
         break;
       case 'error':
         this.awaiting = false;
+        this.endingUnit = null;
         this._error = m.message;
         break;
       case 'thinking':
@@ -303,6 +323,7 @@ export class MatchModel {
     this._orders = null;
     this._reveals = [];
     this.awaiting = false;
+    this.endingUnit = null;
     this.cached = null;
   }
 
@@ -347,13 +368,16 @@ export class MatchModel {
 }
 
 /**
- * Whether the rules take these orders. `apply` runs on the client's view; if the orders pass and the round would start,
- * the initiative roll may stumble on opponents' hidden orders, which only means the order checks already passed.
+ * Why the rules refuse these orders, or null if they take them. `apply` runs on the client's view. Offline the human
+ * is seat 0 and assigns first, so the round never starts here. Online (Stage 4) a later seat's orders could complete
+ * the round, and the initiative roll would then run over opponents' blanked orders: a throw there means the order
+ * checks themselves passed. Stage 4 should check only the orders, or leave the refusal to the room.
  */
-function ordersAccepted(view: GameState, c: Command): boolean {
+function ordersRefusal(view: GameState, c: Command): string | null {
   try {
-    return apply(view, c).ok;
+    const r = apply(view, c);
+    return r.ok ? null : (r.error ?? 'The rules refused these orders.');
   } catch {
-    return true;
+    return null;
   }
 }

@@ -9,6 +9,7 @@ import { loadGameData, mapById } from '../src/data';
 import { MatchModel } from '../src/match/matchModel';
 import { OrderDraft } from '../src/match/orders';
 import { turnIntent } from '../src/match/turnIntent';
+import { turnOverStep } from '../src/playback/timeline';
 import { InlineAiRunner } from '../src/room/aiRunner';
 import { LocalRoom } from '../src/room/localRoom';
 
@@ -135,6 +136,20 @@ describe('MatchModel', () => {
     expect(other.room.commands()).toEqual([]);
   });
 
+  it("ending your activation marks the next batch, so playback first says your unit's turn is over", () => {
+    const s = acting();
+    const { room, model } = started(s);
+    const unitId = s.current!.unitId;
+    model.endActivation();
+    const r = apply(s, endActivation(0));
+    room.match(viewFor(r.state, 0), r.events);
+    expect(model.queue[0]!.endedUnit).toBe(unitId);
+    expect(turnOverStep(model.view!, 0, unitId)).toMatchObject({ kind: 'banner', text: "Warden Halveth's turn is over" });
+    // a batch from someone else's command carries no mark
+    room.match(viewFor(r.state, 0), []);
+    expect(model.queue.at(-1)!.endedUnit).toBeUndefined();
+  });
+
   it('a click on an enemy during orders does nothing', () => {
     const s = twoPlayer(1n, flat(14, 10));
     const { room, model } = started(s);
@@ -157,6 +172,22 @@ describe('MatchModel', () => {
     model.click(1);
     expect(model.assignOrders(model.orders!)).toBe(true);
     expect(room.commands()).toEqual([{ kind: 'command', gameId: 7, command: model.orders!.toCommand() }]);
+  });
+
+  it('refused orders say why in the HUD and send nothing', () => {
+    const s = twoPlayer(1n, flat(14, 10));
+    const { room, model } = started(s);
+    // A draft made against a view where figure 1 is in a unit the real view doesn't have.
+    const v = model.view!;
+    const f1 = v.figures.get(1)!;
+    const ghost = { ...v.units.get(f1.unitId)!, id: '0:ghost' };
+    const alt: GameState = { ...v, units: new Map(v.units).set(ghost.id, ghost), figures: new Map(v.figures).set(1, { ...f1, unitId: ghost.id }) };
+    let draft = OrderDraft.empty(0);
+    for (let slot = 0; slot < 4; slot++) draft = draft.placeOnUnit(alt, slot, ghost.id);
+    expect(draft.toCommand()).not.toBeNull();
+    expect(model.assignOrders(draft)).toBe(false);
+    expect(room.commands()).toEqual([]);
+    expect(model.refusal).toBe("'0:ghost' is not one of your units.");
   });
 
   it('starts over for a new game id', () => {

@@ -8,7 +8,7 @@ import { allOrders, endUntilActive, three } from '../../../packages/rules/test/h
 import { largeReady } from '../../../packages/rules/test/helpers/largeFigure';
 import { blinkPower, carryReady, powerReady } from '../../../packages/rules/test/helpers/specials';
 import { P, faceToward, flat, place, twoPlayer } from '../../../packages/rules/test/helpers/testGames';
-import { type Selection, NO_SELECTION, confirmCommand, facingCommand, legalFor, turnIntent } from '../src/match/turnIntent';
+import { type Selection, NO_SELECTION, confirmCommand, facingCommand, legalFor, turnIntent, withLeap } from '../src/match/turnIntent';
 
 /** Seat 0 acting with Warden Halveth (figure 1) on a flat board. */
 function halvethActing(): GameState {
@@ -223,5 +223,61 @@ describe('turnIntent', () => {
     expect(i.click).toBeNull();
     expect(i.next).toBeNull();
     expect(i.highlights.reachable).toEqual([]);
+  });
+
+  describe('Leap (Kesh, figure 6, seat 1)', () => {
+    /** Kesh acting at (5,5) with Halveth (1) at `halveth`, the Sentinel (3) out of the way, on `heights`. */
+    function keshActing(heights: (c: number, r: number) => number, halveth: [number, number]): GameState {
+      let s = twoPlayer(1n, flat(14, 10, 2, heights));
+      [s] = allOrders(s, three('warden_halveth'), three('kesh_brokenchain'));
+      [s] = endUntilActive(s, P(1));
+      s = place(place(place(place(place(s, 6, 5, 5), 1, ...halveth), 3, 0, 0), 2, 13, 0), 4, 12, 1);
+      return place(s, 5, 11, 0);
+    }
+    /** A wall four levels high east of Kesh: the hex on it only a leap reaches. */
+    const tall = (): GameState => keshActing((c, r) => (c >= 6 && r === 5 ? 4 : 0), [4, 5]);
+    /** A low wall north to south beside Kesh, Halveth off to the north-west: some leaps go clear of his strike. */
+    const low = (): GameState => keshActing((c, r) => (c === 6 && r >= 3 && r <= 7 ? 1 : 0), [4, 3]);
+    const kesh = figure(6);
+    const routes = (v: GameState) => [...new Set(legal(v).flatMap((c) => (c.type === 'MoveFigure' && c.figureId === 6 ? [hexKey(c.destination)] : [])))]
+      .map((k) => {
+        const h = legal(v).find((c) => c.type === 'MoveFigure' && hexKey(c.destination) === k)!;
+        const dest = (h as { destination: Hex }).destination;
+        return { dest, plain: preview(v, 6, dest, false), leap: preview(v, 6, dest, true) };
+      });
+
+    it('a hex only a leap reaches leaps, with no toggle', () => {
+      const v = viewFor(tall(), 1);
+      const only = routes(v).find((r) => r.plain === null && r.leap !== null);
+      expect(only).toBeDefined();
+      const i = turnIntent(v, 1, kesh, only!.dest);
+      expect(i.move).toMatchObject({ leapOnly: true, leapChoice: false, useLeap: true });
+      expect(i.highlights.path).toEqual(only!.leap!.path);
+      expect(i.next).toMatchObject({ kind: 'move', useLeap: true });
+      expect(withLeap(v, 1, i.next!, false)).toBeNull();
+      expect(ok(v, confirmCommand(v, 1, i.next!))).toBe(true);
+    });
+
+    it('with both routes, Leap starts on only if it dodges strikes, and the toggle flips the route', () => {
+      const v = viewFor(low(), 1);
+      const both = routes(v).filter((r) => r.plain !== null && r.leap !== null
+        && JSON.stringify(r.plain.path) !== JSON.stringify(r.leap.path));
+      expect(both.length).toBeGreaterThan(0);
+      for (const r of both) {
+        const i = turnIntent(v, 1, kesh, r.dest);
+        const leapFirst = r.leap!.strikers.length < r.plain!.strikers.length;
+        expect(i.move).toMatchObject({ leapChoice: true, leapOnly: false, useLeap: leapFirst });
+        expect(i.highlights.path).toEqual((leapFirst ? r.leap! : r.plain!).path);
+        const pinned = i.next!;
+        const flipped = withLeap(v, 1, pinned, !leapFirst)!;
+        expect(flipped).toMatchObject({ kind: 'move', useLeap: !leapFirst });
+        expect(turnIntent(v, 1, flipped, null).highlights.path).toEqual((leapFirst ? r.plain! : r.leap!).path);
+        expect(confirmCommand(v, 1, flipped)).toMatchObject({ type: 'MoveFigure', useLeap: !leapFirst });
+        expect(ok(v, confirmCommand(v, 1, flipped))).toBe(true);
+      }
+      // the striker rule is tried both ways on this board
+      expect(both.some((r) => r.leap!.strikers.length < r.plain!.strikers.length)).toBe(true);
+      expect(both.some((r) => r.leap!.strikers.length >= r.plain!.strikers.length)).toBe(true);
+    });
   });
 });

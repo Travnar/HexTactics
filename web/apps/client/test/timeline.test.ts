@@ -153,7 +153,7 @@ describe('timeline', () => {
     const banner = timeline([{ type: 'TurnStarted', player: P(0), orderIndex: 1, unitId: mine.unitId }], s, P(0))
       .find((x) => x.kind === 'banner')!;
     expect(banner.kind === 'banner' && banner.text).toMatch(/^Your turn — Order II: /);
-    expect(banner.kind === 'banner' && banner.reveal).toEqual({ player: P(0), orderIndex: 1, skipped: false });
+    expect(banner.kind === 'banner' && banner.reveal).toEqual({ player: P(0), orderIndex: 1, skipped: false, unitId: mine.unitId });
     expect(banner.durationSec).toBe(PACING.BANNER);
   });
 

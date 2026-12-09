@@ -322,6 +322,19 @@ export type CameraControls = {
  * keys (or WASD) pan,
  * and holding E looks from `eyeTarget`'s figure. Keys typed into a text field are left alone.
  */
+/** Wheel pixels that make one zoom step: a mouse notch (about 100 px) is one step. */
+export const WHEEL_STEP_PIXELS = 100;
+
+/**
+ * The zoom steps one wheel event makes: its delta in pixels (lines count a third of a step each, as a mouse notch is
+ * three lines; pages a page height) over WHEEL_STEP_PIXELS, at most one step either way. A trackpad's stream of small
+ * deltas zooms smoothly instead of a full step per event.
+ */
+export function wheelSteps(deltaY: number, deltaMode: number, pageHeight: number): number {
+  const px = deltaMode === 1 ? deltaY * (WHEEL_STEP_PIXELS / 3) : deltaMode === 2 ? deltaY * pageHeight : deltaY;
+  return Math.max(-1, Math.min(1, px / WHEEL_STEP_PIXELS));
+}
+
 export function attachCameraControls(rig: CameraRig, element: HTMLElement, eyeTarget: EyeTarget): CameraControls {
   const held = new Set<string>();
   let dragging: 'orbit' | 'pan' | null = null;
@@ -363,7 +376,7 @@ export function attachCameraControls(rig: CameraRig, element: HTMLElement, eyeTa
   function onWheel(e: WheelEvent): void {
     if (!controls.enabled) return;
     e.preventDefault();
-    rig.zoom(Math.sign(e.deltaY));
+    rig.zoom(wheelSteps(e.deltaY, e.deltaMode, window.innerHeight));
   }
   function onContextMenu(e: Event): void {
     e.preventDefault();

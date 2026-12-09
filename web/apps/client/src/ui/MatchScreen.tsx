@@ -18,7 +18,7 @@ import { type LocalRoomPacing } from '../room/localRoom';
 import { type Settings } from '../settings';
 import { AttackPreview } from './AttackPreview';
 import { CardTable } from './CardTable';
-import { Hud } from './Hud';
+import { Hud, playingTurn } from './Hud';
 import { InitiativePanel, initiativeStageRect } from './InitiativePanel';
 import { tableLayout } from './layout';
 import { Log, type LogLine } from './Log';
@@ -90,7 +90,7 @@ export function MatchScreen(props: MatchScreenProps) {
     const hud: HudActor = {
       log: (line) => setLog((l) => [...l, line].slice(-300)),
       banner: (text, color) => setBanner(text === null ? null : { text, color: color ?? null }),
-      reveal: (p, orderIndex, skipped) => model.revealMarker(p, orderIndex, skipped),
+      reveal: (p, orderIndex, skipped, unitId) => model.revealMarker(p, orderIndex, skipped, unitId),
     };
     const stop = drivePlayback(model, player, { table: k.table, hud, dice: k.dice, sound: soundBank }, {
       me: () => (session.spectator ? null : model.seat),
@@ -307,6 +307,7 @@ export function MatchScreen(props: MatchScreenProps) {
         <Hud
           view={view} me={me} layout={layout} playerName={name}
           banner={banner?.text ?? null} bannerColor={banner?.color ?? undefined}
+          playing={playingTurn(model.queue.length > 0, model.reveals)}
           thinking={model.thinking} refusal={model.refusal} error={model.error}
           message={view === null ? 'Setting up the table…' : hint(view, me, canAct, draft, intent, selection)}
           canEnd={model.canEndActivation()} onEnd={() => model.endActivation()}

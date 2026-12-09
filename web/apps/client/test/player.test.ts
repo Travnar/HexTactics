@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { type ClientMessage, type RoomConnection, type ServerMessage } from '@shackle/protocol';
 import {
-  type DieFace, type Figure, type GameEvent, type GameState, type Hex, type PlayerId, DIRECTIONS, assignOrders,
-  cardOf, flies, hexAdd, viewFor,
+  type DieFace, type Figure, type GameEvent, type GameState, type Hex, type PlayerId, DIRECTIONS, apply, assignOrders,
+  cardOf, endActivation, flies, hexAdd, viewFor,
 } from '@shackle/rules';
-import { doCmd } from '../../../packages/rules/test/helpers/driver';
+import { allOrders, doCmd, endUntilActive, three } from '../../../packages/rules/test/helpers/driver';
 import { P, flat, place, twoPlayer } from '../../../packages/rules/test/helpers/testGames';
 import { type SoundId } from '../src/audio/soundBank';
 import { MatchModel } from '../src/match/matchModel';
@@ -300,6 +300,26 @@ describe('Player', () => {
 });
 
 describe('drivePlayback', () => {
+  it("after you end an activation, a banner says your unit's turn is over before the next one plays", async () => {
+    let s = twoPlayer(1n, flat(14, 10));
+    [s] = allOrders(s, three('warden_halveth'), three('kesh_brokenchain'));
+    [s] = endUntilActive(s, P(0));
+    const room = new FakeRoom();
+    const model = new MatchModel(room);
+    const a = actors(s);
+    const player = new Player({ interactive: true });
+    const stop = drivePlayback(model, player, a, { me: () => 0 });
+    room.match(viewFor(s, 0));
+    model.endActivation();
+    const r = apply(s, endActivation(0));
+    room.match(viewFor(r.state, 0), r.events);
+    await flush();
+    expect(a.hud.banners[0]).toBe("Warden Halveth's turn is over");
+    player.skip();
+    await flush();
+    stop();
+  });
+
   it('plays each batch, then the model shows its view and acks it exactly once', async () => {
     const { s, mine } = setUp();
     const room = new FakeRoom();

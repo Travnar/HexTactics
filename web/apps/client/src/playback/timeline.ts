@@ -106,7 +106,7 @@ export type Step = StepBase & (
   /** A banner on the open table; a turn's banner also turns its order marker face up (`reveal`). */
   | {
     readonly kind: 'banner'; readonly text: string; readonly color: string | null;
-    readonly reveal: { readonly player: PlayerId; readonly orderIndex: number; readonly skipped: boolean } | null;
+    readonly reveal: { readonly player: PlayerId; readonly orderIndex: number; readonly skipped: boolean; readonly unitId: string } | null;
   }
 );
 
@@ -194,6 +194,14 @@ function cofferColor(face: CofferFace): Rgba {
     case 'Snare': return SNARE_COLOR;
     default: return COFFER_GLOW;
   }
+}
+
+/** "Warden Halveth's turn is over": the banner after the human ends an activation, before the next turn's. */
+export function turnOverStep(before: GameState, me: PlayerId | null, unitId: string): Step {
+  return {
+    kind: 'banner', text: `${new Naming(before, me).unit(unitId)}'s turn is over`, color: null, reveal: null,
+    durationSec: PACING.BANNER, event: 0,
+  };
 }
 
 /**
@@ -474,7 +482,7 @@ export function timeline(events: readonly GameEvent[], before: GameState, me: Pl
         push({ kind: 'log', durationSec: 0, log: `${name.tag(e.player)} reveals Order ${numeral(e.orderIndex)}.` });
         push({
           kind: 'banner', text: name.turnBanner(e.player, e.orderIndex, e.unitId), color: cssOf(playerColor(e.player)),
-          reveal: { player: e.player, orderIndex: e.orderIndex, skipped: false }, durationSec: PACING.BANNER, sound: 'turn',
+          reveal: { player: e.player, orderIndex: e.orderIndex, skipped: false, unitId: e.unitId }, durationSec: PACING.BANNER, sound: 'turn',
         });
         break;
       case 'TurnSkipped': {
@@ -482,7 +490,7 @@ export function timeline(events: readonly GameEvent[], before: GameState, me: Pl
         push({ kind: 'log', durationSec: 0, log: `${name.tag(e.player)}'s Order ${numeral(e.orderIndex)} is skipped.` });
         push({
           kind: 'banner', text: `${whose} Order ${numeral(e.orderIndex)} is skipped`, color: cssOf(playerColor(e.player)),
-          reveal: { player: e.player, orderIndex: e.orderIndex, skipped: true }, durationSec: PACING.BANNER,
+          reveal: { player: e.player, orderIndex: e.orderIndex, skipped: true, unitId: e.unitId }, durationSec: PACING.BANNER,
         });
         break;
       }

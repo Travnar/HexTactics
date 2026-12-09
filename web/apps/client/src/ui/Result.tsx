@@ -5,14 +5,24 @@ import { type GameState, type PlayerId, remainingLife, teamOf } from '@shackle/r
 import { Modal } from './Modal';
 import { seatCss } from './names';
 
+/** "Computer 2 wins", or null for a draw. */
+export function winnersLine(view: GameState, name: (p: PlayerId) => string): string | null {
+  if (view.isDraw || view.winningTeam === null) return null;
+  const winners = view.players.filter((p) => p.team === view.winningTeam).map((p) => name(p.id));
+  return `${winners.join(' and ')} ${winners.length === 1 ? 'wins' : 'win'}`;
+}
+
 /** "Victory", "Defeat", "Draw", or (watching) the winner's name and "wins". */
 export function resultTitle(view: GameState, me: PlayerId | null, name: (p: PlayerId) => string): string {
-  if (view.isDraw || view.winningTeam === null) return 'Draw';
-  if (me === null) {
-    const winners = view.players.filter((p) => p.team === view.winningTeam).map((p) => name(p.id));
-    return `${winners.join(' and ')} ${winners.length === 1 ? 'wins' : 'win'}`;
-  }
+  const winners = winnersLine(view, name);
+  if (winners === null) return 'Draw';
+  if (me === null) return winners;
   return view.winningTeam === teamOf(view, me) ? 'Victory' : 'Defeat';
+}
+
+/** Under Defeat, who won (a free-for-all has more than one other player); null otherwise. */
+export function resultSubtitle(view: GameState, me: PlayerId | null, name: (p: PlayerId) => string): string | null {
+  return resultTitle(view, me, name) === 'Defeat' ? winnersLine(view, name) : null;
 }
 
 export type ResultProps = {
@@ -26,9 +36,11 @@ export type ResultProps = {
 export function Result(props: ResultProps) {
   const { view } = props;
   const round = Math.min(view.round, view.rules.rounds);
+  const subtitle = resultSubtitle(view, props.me, props.playerName);
   return (
     <Modal width={400} label="Result" class="result">
       <h2 class="heading result-title">{resultTitle(view, props.me, props.playerName)}</h2>
+      {subtitle !== null && <p class="modal-text center result-winner">{subtitle}</p>}
       <p class="modal-text center">Ended in round {round} of {view.rules.rounds}.</p>
       <ul class="result-lives">
         {view.players.map((p) => (
