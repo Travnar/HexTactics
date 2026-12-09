@@ -8,6 +8,7 @@
 import {
   type GameState, type PlayerId, type Unit, HIDDEN, ORDERS_PER_ROUND, areEnemies, livingFiguresOfUnit,
 } from '@shackle/rules';
+import { type MarkerReveal } from '../match/matchModel';
 import { FEINT_SLOT, type OrderDraft, markerLabel } from '../match/orders';
 
 /** Pending (placed, still to play), playing (its turn now), played (its turn is over) or face down (an opponent's, unrevealed). */
@@ -22,9 +23,13 @@ export type MarkerToken = { readonly face: string; readonly state: MarkerState; 
 /** A face-down marker: no face is ever given for it. */
 export const FACE_DOWN: MarkerToken = { face: '', state: 'faceDown', slot: -1 };
 
-/** The markers on `unit`'s card as `me` may see them, in slot order: its orders, then the Feint. */
+/**
+ * The markers on `unit`'s card as `me` may see them, in slot order: its orders, then the Feint. `reveals` are orders
+ * playback has turned up since `view` (MatchModel.reveals): the latest started is playing, every other one played.
+ */
 export function unitMarkers(
   view: GameState, me: PlayerId | null, unit: Unit, draft: OrderDraft | null, allyName: (p: PlayerId) => string,
+  reveals: readonly MarkerReveal[] = [],
 ): MarkerToken[] {
   const owner = unit.owner;
   const own = me !== null && owner === me;
@@ -43,9 +48,16 @@ export function unitMarkers(
     orders.forEach((id, k) => {
       if (id !== unit.id) return;
       const turn = k * view.turnOrder.length + seat;
-      const state: MarkerState = turns && turn === view.turnIndex && playing ? 'playing'
+      let state: MarkerState = turns && turn === view.turnIndex && playing ? 'playing'
         : turns && (turn < view.turnIndex || (turn === view.turnIndex && !playing)) ? 'played'
         : 'pending';
+      if (reveals.length > 0) {
+        const last = reveals[reveals.length - 1]!;
+        const revealed = reveals.some((r) => r.player === owner && r.orderIndex === k);
+        // A newer turn has begun: the one playing before it is over.
+        if (state === 'playing') state = 'played';
+        if (revealed) state = last.player === owner && last.orderIndex === k && !last.skipped ? 'playing' : 'played';
+      }
       markers.push({ face: markerLabel(k), state, slot: own ? k : -1, ...tag });
     });
   }
@@ -55,10 +67,11 @@ export function unitMarkers(
   return markers;
 }
 
-/** How many of `p`'s order markers are still face down to `me`: their orders the view blanks. */
-export function hiddenMarkers(view: GameState, me: PlayerId | null, p: PlayerId): number {
+/** How many of `p`'s order markers are still face down to `me`: their orders the view blanks, less those playback has revealed. */
+export function hiddenMarkers(view: GameState, me: PlayerId | null, p: PlayerId, reveals: readonly MarkerReveal[] = []): number {
   if (me !== null && (p === me || !areEnemies(view, p, me))) return 0;
-  return (view.orders.get(p) ?? []).filter((id) => id === HIDDEN).length;
+  const orders = view.orders.get(p) ?? [];
+  return orders.filter((id, k) => id === HIDDEN && !reveals.some((r) => r.player === p && r.orderIndex === k)).length;
 }
 
 /** What a card shows of its unit as it stands: life left over total, a hero's wounds, a squad's figures, fallen. */

@@ -7,6 +7,7 @@
 import { useLayoutEffect, useState } from 'preact/hooks';
 import { type GameState, type PlayerId, type Unit, areEnemies, remainingLife } from '@shackle/rules';
 import { type OrderDraft } from '../match/orders';
+import { type MarkerReveal } from '../match/matchModel';
 import { FACE_DOWN, cardTokens, hiddenMarkers, unitMarkers } from './cardMarkers';
 import { CardView, Coin } from './CardView';
 import { type Layout, type Rect, ACTIVE_LIFT, CARD_ASPECT, ROW_LABEL } from './layout';
@@ -39,6 +40,8 @@ export type CardTableProps = {
   /** The pinned card's special attack buttons (your selected figure's, usable now). */
   readonly specials?: readonly { readonly id: string; readonly name: string }[];
   readonly onSpecial?: (id: string) => void;
+  /** Orders playback has turned up in the batch now playing (MatchModel.reveals): markers leave with the banners. */
+  readonly reveals?: readonly MarkerReveal[];
 };
 
 const CARD_GAP = 8;
@@ -87,7 +90,7 @@ export function CardTable(props: CardTableProps) {
         fallen={tokens.fallen}
         active={unit.id === activeUnit}
         dimmed={props.dimmed?.(unit.id) ?? null}
-        markers={unitMarkers(view, me, unit, props.orders, props.playerName)}
+        markers={unitMarkers(view, me, unit, props.orders, props.playerName, props.reveals)}
         onMarkerDown={props.ordersOpen && own ? markerDown : undefined}
         onDropOrder={takes ? (slot) => props.onDropOrder(slot, unit.id) : undefined}
         onPreview={size === 'small' ? (on) => setPreview((p) => (on ? unit.id : p === unit.id ? null : p)) : undefined}
@@ -123,7 +126,7 @@ export function CardTable(props: CardTableProps) {
         if (r === undefined) return null;
         const units = unitsOf(view, p);
         const ally = me !== null && !areEnemies(view, p, me);
-        const down = hiddenMarkers(view, me, p);
+        const down = hiddenMarkers(view, me, p, props.reveals);
         const room = r.height - COLUMN_HEADER - COLUMN_BACKS - COLUMN_GAP * Math.max(0, units.length - 1);
         const w = Math.floor(Math.min(layout.cards.others, r.width - 12, room / Math.max(1, units.length) / CARD_ASPECT));
         return (

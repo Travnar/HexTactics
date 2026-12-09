@@ -7,12 +7,13 @@ import {
   type PlayerId, type PlayerSlot, type UnitCard,
   apply, createGame, draftApply, draftDone, draftTurn, picksOf, startDraft, viewFor, whyCannotStartDraft,
 } from '@shackle/rules';
+import { roomPacing } from '../playback/pacing';
 import { type AiRunner } from './aiRunner';
 
-/** Pacing.AiMinThink at game speed 1: the least time between a computer seat's turn showing and its move. */
-export const AI_MIN_THINK_MS = 600;
-/** Pacing.DraftPick at game speed 1: the pause before a computer seat's turn-draft pick. */
-export const DRAFT_PICK_MS = 800;
+/** Pacing.AiMinThink at game speed 1 (from pacing.ts): the least time between a computer seat's turn showing and its move. */
+export const AI_MIN_THINK_MS = roomPacing(1).minThinkMs;
+/** Pacing.DraftPick at game speed 1 (from pacing.ts): the pause before a computer seat's turn-draft pick. */
+export const DRAFT_PICK_MS = roomPacing(1).draftPickMs;
 
 export type LocalMatchSetup = {
   readonly board: Board;

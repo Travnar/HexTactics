@@ -63,6 +63,9 @@ if (devPage === 'board') {
 } else if (devPage === 'cards') {
   // Dev page: the card table, order tray, HUD, log and attack preview over a real game (src/dev/cardsPreview.tsx).
   void import('./dev/cardsPreview').then(({ CardsPreview }) => render(<CardsPreview />, root));
+} else if (devPage === 'playback') {
+  // Dev page: an all-computer match played through the table, figures, dice, HUD and sounds (src/dev/playbackPreview.tsx).
+  void import('./dev/playbackPreview').then(({ PlaybackPreview }) => render(<PlaybackPreview />, root));
 } else {
   render(<App />, root);
 }

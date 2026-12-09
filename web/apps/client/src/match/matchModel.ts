@@ -16,6 +16,9 @@ import {
 /** One `match` message waiting to be shown: its events, and the view once they have played. */
 export type Batch = { readonly events: readonly GameEvent[]; readonly viewAfter: GameState };
 
+/** An order turned face up by playback (its turn started, or was skipped) before the batch's view is shown. */
+export type MarkerReveal = { readonly player: PlayerId; readonly orderIndex: number; readonly skipped: boolean };
+
 export type MatchModelOptions = {
   /** Watching an all-computer match: the client never acts. */
   readonly spectator?: boolean;
@@ -40,6 +43,7 @@ export class MatchModel {
   private _thinking: PlayerId | null = null;
   private _draft: DraftSession | null = null;
   private _orders: OrderDraft | null = null;
+  private _reveals: MarkerReveal[] = [];
   /** A command was sent and the room hasn't answered yet. */
   private awaiting = false;
   private cached: { view: GameState; selection: Selection; hovered: Hex | null; intent: Intent } | null = null;
@@ -70,6 +74,12 @@ export class MatchModel {
   get draft(): DraftSession | null { return this._draft; }
   /** The human's orders this round: being placed, then kept as markers until revealed. Null when there are none. */
   get orders(): OrderDraft | null { return this._orders; }
+
+  /**
+   * Orders playback has revealed in the head batch so far, in the order their banners showed (Godot OrderMarkers
+   * takes markers off in step with the banners). Cleared when the batch's view is shown, which then has them itself.
+   */
+  get reveals(): readonly MarkerReveal[] { return this._reveals; }
 
   /** Whether the human may act: nothing is playing or awaited, and it is their activation or their orders to give. */
   canAct(): boolean {
@@ -215,6 +225,13 @@ export class MatchModel {
     if (this._gameId !== null && this._draft !== null) this.post({ kind: 'draftPick', gameId: this._gameId, cardId });
   }
 
+  /** Playback reached a turn's banner: that order's marker turns face up now, before the batch ends. */
+  revealMarker(player: PlayerId, orderIndex: number, skipped = false): void {
+    if (this._queue.length === 0) return;
+    this._reveals = [...this._reveals, { player, orderIndex, skipped }];
+    this.changed();
+  }
+
   /** The head batch has played: the table now shows its view, and the room hears that it was shown. */
   playbackFinished(): void {
     if (this._queue.length === 0) return;
@@ -284,6 +301,7 @@ export class MatchModel {
     this._thinking = null;
     this._draft = null;
     this._orders = null;
+    this._reveals = [];
     this.awaiting = false;
     this.cached = null;
   }
@@ -292,6 +310,7 @@ export class MatchModel {
   private showHead(): void {
     const b = this._queue.shift()!;
     this._view = b.viewAfter;
+    this._reveals = [];
     this.followOrders(b.events, b.viewAfter);
     this._selection = this._seat === null ? NO_SELECTION : keptSelection(b.viewAfter, this._seat, this._selection);
     this.post({ kind: 'playbackDone', gameId: this._gameId! });
