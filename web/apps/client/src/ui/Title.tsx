@@ -2,6 +2,8 @@
 // on a framed panel under it. Online play and the map builder are not in the browser game yet: greyed, "coming soon".
 // There is no Quit in a browser.
 
+import { assetUrl } from '../table/gltf';
+
 export type TitleProps = {
   readonly onPlay: () => void;
   readonly onHowToPlay: () => void;
@@ -13,7 +15,7 @@ export function Title(props: TitleProps) {
     <div class="title-screen">
       <div class="vignette" />
       <div class="title-column">
-        <img class="logo" src="/assets/ui/logo.png" alt="Shackle" />
+        <img class="logo" src={assetUrl('assets/ui/logo.png')} alt="Shackle" />
         <div class="panel menu">
           <button type="button" class="button menu-button" onClick={props.onPlay} autoFocus>Play against the computer</button>
           <button type="button" class="button menu-button" disabled title="Coming soon">

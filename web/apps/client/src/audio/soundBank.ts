@@ -121,7 +121,7 @@ export class SoundBank {
   private _muted = false;
   private unlisten: (() => void) | null = null;
 
-  constructor(private readonly base = SOUND_DIR, private readonly random: () => number = Math.random) {}
+  constructor(private readonly base = `${import.meta.env.BASE_URL}${SOUND_DIR}`, private readonly random: () => number = Math.random) {}
 
   get volume(): number { return this._volume; }
   set volume(v: number) {

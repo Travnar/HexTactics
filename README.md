@@ -97,3 +97,13 @@ Controls:
 | Esc | Backs out one step (attack preview, pinned move, open card, selection); then pauses |
 
 Watch the computer play itself: open http://localhost:5173/?autoplay=1&speed=8&seed=7. Every seat is a computer, and the whole match plays through the table, dice and log to the Result screen. The options are `speed` (any number above 0, default 1), `seed` (default random), `map` (`ridge` or `emberfrost`) and `opponents` (1 to 3 computer seats besides the first, default 1). Nothing is saved to your settings. See `web/apps/client/README.md` for the dev pages.
+
+### Host on GitHub Pages
+
+The single-player game (against the computer) is a static site, so GitHub Pages can host it. Playing online with friends needs the room server, which Pages can't run.
+
+1. In the repository's **Settings → Pages**, set **Source** to **GitHub Actions**. On a free account, Pages needs a public repository.
+2. Push to `main`, or run **Deploy web game to GitHub Pages** from the **Actions** tab. The workflow (`.github/workflows/pages.yml`) runs the tests, builds the client with `BASE_PATH=/<repo>/` and publishes it.
+3. The game is then at `https://<owner>.github.io/<repo>/`. Autoplay works there too: add `?autoplay=1&speed=8`.
+
+To try a subfolder build locally: `BASE_PATH=/HexTactics/ npm run build`, then `npx vite preview apps/client --base /HexTactics/` and open http://localhost:4173/HexTactics/.
