@@ -160,7 +160,7 @@ describe('server', () => {
     expect((await cy.next('lobbyRefused')).reason).toBe('The lobby is full.');
     // A taken name is the lobby's reason too.
     const room = s.registry.find(code)!;
-    room.apply(lobby.setKind(room.lobby, 2, 'Open', 0));
+    room.apply((l) => lobby.setKind(l, 2, 'Open', 0));
     const ana2 = await s.connect('ana');
     ana2.send({ kind: 'joinRoom', code });
     expect((await ana2.next('lobbyRefused')).reason).toBe('Someone in the lobby is already called ana.');
@@ -288,7 +288,7 @@ describe('server', () => {
 
     // A room with nobody connected (a seat whose browser dropped out) goes after ROOM_IDLE_MS.
     expect(ROOM_IDLE_MS).toBe(30 * 60_000);
-    const ghost: Member = { id: 999, name: 'Ghost', token: 'f'.repeat(32), send: () => {} };
+    const ghost: Member = { id: 999, name: 'Ghost', token: 'f'.repeat(32), send: () => {}, goodbye: () => {} };
     const idle = s.registry.create(ghost, 'ridge');
     idle.detach(ghost);
     s.clock.advance(ROOM_IDLE_MS - 1);
@@ -316,11 +316,11 @@ describe('server', () => {
     const { cards } = loadGameData();
     const room = s.registry.find(code)!;
     const army = ['warden_halveth', 'chainspeaker_orra'];
-    expect(room.apply(lobby.setArmy(room.lobby, 0, army, cards))).toBeNull();
-    expect(room.apply(lobby.setArmy(room.lobby, 1, army, cards))).toBeNull();
-    expect(room.apply(lobby.setReady(room.lobby, 1, true, cards))).toBeNull();
+    expect(room.apply((l) => lobby.setArmy(l, 0, army, cards))).toBeNull();
+    expect(room.apply((l) => lobby.setArmy(l, 1, army, cards))).toBeNull();
+    expect(room.apply((l) => lobby.setReady(l, 1, true, cards))).toBeNull();
     // A refused change is returned and broadcasts nothing.
-    expect(room.apply(lobby.setReady(room.lobby, 8, true, cards))).toBe('No such seat.');
+    expect(room.apply((l) => lobby.setReady(l, 8, true, cards))).toBe('No such seat.');
     for (const c of [host, ben]) for (let i = 0; i < 3; i++) await c.next('room');
     await new Promise((r) => setTimeout(r, 50));
     const rooms = (c: TestClient) => c.all().flatMap((m) => (m.kind === 'room' ? [m.room] : []));

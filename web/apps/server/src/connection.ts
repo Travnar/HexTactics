@@ -1,8 +1,9 @@
 // One browser's WebSocket: hello, the size limit, the room-code rate limit, and dispatch of its messages.
 import { type OnlineServerMessage, PROTOCOL_VERSION, decode, encode } from '@shackle/protocol';
 import type { WebSocket } from 'ws';
+import { parseAction } from './actions';
 import { findMap } from './data';
-import type { Member, Room } from './room';
+import { BLOCKED, type Member, type Room } from './room';
 import type { RoomRegistry } from './rooms';
 
 /** Frames over this are refused, and the connection closes. */
@@ -22,6 +23,7 @@ export const NOT_UNDERSTOOD = "That message wasn't understood.";
 export const NO_ROOM = 'No room has that code.';
 export const NO_MAP = 'No map has that id.';
 export const IN_MATCH = 'That room is playing a match.';
+export const INTERNAL_ERROR = 'Something went wrong on the server.';
 
 const TOKEN = /^[0-9a-f]{32}$/;
 
@@ -65,6 +67,16 @@ export class Connection {
     const m = isBinary ? null : parse(bytes.toString('utf8'));
     if (this.member === null) return this.onHello(m);
     if (m === null) return this.refuse(NOT_UNDERSTOOD);
+    try {
+      this.dispatch(m);
+    } catch (e) {
+      // A bug must not take the process down. Log what went wrong (never a message, which could carry a token).
+      console.error('server error while handling a message:', e instanceof Error ? e.message : 'unknown error');
+      this.goodbye(INTERNAL_ERROR);
+    }
+  }
+
+  private dispatch(m: Msg): void {
     switch (m.kind) {
       case 'createRoom':
         return this.onCreateRoom(m);
@@ -72,6 +84,8 @@ export class Connection {
         return this.onJoinRoom(m);
       case 'leaveRoom':
         return this.onLeaveRoom();
+      case 'lobby':
+        return this.onLobby(m);
       default:
         return this.refuse(NOT_UNDERSTOOD);
     }
@@ -83,7 +97,7 @@ export class Connection {
     const name = typeof m.name === 'string' ? m.name.trim() : '';
     if (name.length < 1 || name.length > MAX_NAME_LENGTH) return this.goodbye(BAD_NAME);
     if (typeof m.token !== 'string' || !TOKEN.test(m.token)) return this.goodbye(BAD_TOKEN);
-    this.member = { id: this.ctx.nextId(), name, token: m.token, send: (msg) => this.send(msg) };
+    this.member = { id: this.ctx.nextId(), name, token: m.token, send: (msg) => this.send(msg), goodbye: (why) => this.goodbye(why) };
     this.send({ kind: 'welcome' });
   }
 
@@ -103,11 +117,19 @@ export class Connection {
       this.wrongCodes.push(now);
       return this.refuse(NO_ROOM);
     }
+    if (room.isBlocked((this.member as Member).token)) return this.refuse(BLOCKED);
     // Task 7: a browser whose token holds a seat in the match may come back in.
     if (room.inMatch) return this.refuse(IN_MATCH);
     const why = room.join(this.member as Member);
     if (why !== null) return this.refuse(why);
     this.room = room;
+  }
+
+  private onLobby(m: Msg): void {
+    const action = parseAction(m.action);
+    if (this.room === null || action === null) return this.refuse(NOT_UNDERSTOOD);
+    const why = this.room.act(this.member as Member, action);
+    if (why !== null) this.refuse(why);
   }
 
   private onLeaveRoom(): void {

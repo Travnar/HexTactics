@@ -26,13 +26,21 @@ export class RoomRegistry {
   create(host: Member, mapId: string): Room {
     const map = findMap(mapId);
     if (map === undefined) throw new Error(`No map has the id ${mapId}.`);
-    let code: string;
-    do code = this.newCode();
-    while (this.rooms.has(code));
-    const room = new Room(code, lobby.create(host.name, map.id, map.name, map.json), this.now);
+    const code = this.freshCode();
+    const room = new Room(code, lobby.create(host.name, map.id, map.name, map.json), this.now, (r) => this.renew(r));
     this.rooms.set(code, room);
     room.seatHost(host);
     return room;
+  }
+
+  /** Gives the room a code no other room has; the old code stops resolving. Returns the new code. */
+  renew(room: Room): string {
+    if (this.rooms.get(room.code) !== room) return room.code;
+    const code = this.freshCode();
+    this.rooms.delete(room.code);
+    this.rooms.set(code, room);
+    room.setCode(code);
+    return code;
   }
 
   /** The room with this code, in any case and with spaces around it; undefined if none. */
@@ -52,6 +60,13 @@ export class RoomRegistry {
 
   get size(): number {
     return this.rooms.size;
+  }
+
+  private freshCode(): string {
+    let code: string;
+    do code = this.newCode();
+    while (this.rooms.has(code));
+    return code;
   }
 
   private newCode(): string {

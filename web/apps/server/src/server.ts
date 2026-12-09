@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { extname, resolve, sep } from 'node:path';
 import { WebSocketServer } from 'ws';
 import { Connection, MAX_MESSAGE_BYTES } from './connection';
+import { loadGameData } from './data';
 import { RoomRegistry, cryptoRandom } from './rooms';
 
 export { RoomRegistry } from './rooms';
@@ -43,6 +44,7 @@ const CONTENT_TYPES: Record<string, string> = {
 };
 
 export async function createServer(opts: ServerOptions): Promise<RunningServer> {
+  loadGameData(); // a missing or corrupt data file fails here, at startup, not inside a message handler
   const now = opts.now ?? Date.now;
   const registry = new RoomRegistry(now, opts.random ?? cryptoRandom);
   const staticDir = opts.staticDir === null ? null : resolve(opts.staticDir);
