@@ -1,15 +1,17 @@
 // One room: its code, its lobby and the browsers in it. Every lobby change goes through the lobby package; after each
 // one, every member gets its own `room` message, built from `lobby.viewFor` for its seat.
 import * as lobby from '@shackle/lobby';
-import type { LobbyAction, OnlineServerMessage, RoomInfo } from '@shackle/protocol';
+import type { LobbyAction, MatchSeat, OnlineServerMessage, RoomInfo } from '@shackle/protocol';
+import { type Army, type Command, type PlayerId, type PlayerSlot, loadBoard } from '@shackle/rules';
 import { findMap, loadGameData } from './data';
+import { DEFAULT_MATCH_ENV, type MatchEnv, MatchHost, type MatchViewer, NOT_STARTED, newGameId } from './matchHost';
+import { ServerAi } from './serverAi';
 
 export const NOT_HOST = 'Only the host can do that.';
 export const KICKED = 'The host removed you from the lobby.';
 export const BLOCKED = "You can't join this room.";
 export const NOT_A_PLAYER = 'Only a player can be removed.';
 export const KICK_IN_MATCH = 'Not during a match.';
-export const NO_START_YET = "A match can't be started yet.";
 const NO_SEAT = 'No such seat.';
 const NO_MAP = 'No map has that id.';
 const NOT_UNDERSTOOD = "That message wasn't understood.";
@@ -28,7 +30,7 @@ export type Member = {
   goodbye(reason: string): void;
 };
 
-/** A random 64-bit seed (for the turn draft). */
+/** A random 64-bit seed (for a match, the turn draft or a computer's army). */
 function randomSeed(): bigint {
   return crypto.getRandomValues(new BigUint64Array(1))[0] as bigint;
 }
@@ -44,13 +46,22 @@ export class Room {
   private hostId: number | null = null;
   private current: lobby.Lobby;
   private link: string;
+  /** The match being played, if any. */
+  private host: MatchHost | null = null;
+  /** The match being played: its slots and armies (a rematch replays them) and each match seat's lobby seat. */
+  private setup: { readonly slots: readonly PlayerSlot[]; readonly armies: ReadonlyMap<string, Army>; readonly lobbySeats: readonly number[] } | null = null;
+  private readonly ai = new ServerAi();
 
-  /** `renew` gives the room a fresh code (the registry knows the codes in use); null means the room can't. */
+  /**
+   * `renew` gives the room a fresh code (the registry knows the codes in use); null means the room can't. `env` is the
+   * match's clock, timers and pace.
+   */
   constructor(
     code: string,
     initial: lobby.Lobby,
     private readonly now: () => number,
     private readonly renew: ((room: Room) => string) | null = null,
+    private readonly env: MatchEnv = DEFAULT_MATCH_ENV,
   ) {
     this.current = initial;
     this.link = code;
@@ -76,9 +87,14 @@ export class Room {
     return this.blocked.has(token);
   }
 
-  /** Whether a match is being played. Rooms enter matches from Task 5 on. */
+  /** Whether a match is being played (or over and not yet left for a rematch or the lobby). */
   get inMatch(): boolean {
-    return false;
+    return this.host !== null;
+  }
+
+  /** The match being played, or null. Server only. */
+  get match(): MatchHost | null {
+    return this.host;
   }
 
   /**
@@ -115,11 +131,19 @@ export class Room {
     return null;
   }
 
-  /** A member leaves (by message, or its socket closed in the lobby): its seat opens again. */
+  /**
+   * A member leaves (by message, or its socket closed). In the lobby its seat opens again. In a match its seat is kept
+   * and marked away, and the computer plays it (it opens when the match goes back to the lobby).
+   */
   leave(m: Member): void {
     if (!this.members.includes(m)) return;
     this.detach(m);
-    this.current = lobby.leave(this.current, m.id)[0];
+    const seat = lobby.seatOf(this.current, m.id);
+    const s = seat === null ? undefined : this.current.seats[seat];
+    if (this.host !== null && s !== undefined && this.setup?.lobbySeats.includes(s.index) === true)
+      this.current = lobby.replace(this.current, { ...s, peer: null, away: true });
+    else this.current = lobby.leave(this.current, m.id)[0];
+    this.host?.viewersChanged();
     this.broadcast();
   }
 
@@ -158,6 +182,7 @@ export class Room {
    * what each action is allowed to do is the lobby's call.
    */
   act(m: Member, action: LobbyAction): string | null {
+    if (this.inMatch) return KICK_IN_MATCH; // the lobby waits for the match to end
     const seat = lobby.seatOf(this.current, m.id);
     const cards = loadGameData().cards;
     switch (action.kind) {
@@ -189,8 +214,7 @@ export class Room {
       case 'newLink':
         return this.newLink();
       case 'startMatch':
-        // Task 5 starts the match; until then only the lobby's own reasons can be given.
-        return lobby.whyNotStart(this.current, cards) ?? NO_START_YET;
+        return this.startMatch();
       default:
         return NOT_UNDERSTOOD;
     }
@@ -222,6 +246,175 @@ export class Room {
     return null;
   }
 
+  // ---------- the match ----------
+
+  /**
+   * Starts the match if the lobby allows it. Computer seats without an army that fits draft one first (outside one per
+   * match, where the turn draft gives every army). Match seats are the occupied seats in seat order (closed seats leave
+   * no gaps): seat n plays start zone n with army `seat-<n>`.
+   */
+  private startMatch(): string | null {
+    const cards = loadGameData().cards;
+    this.draftComputerArmies();
+    const why = lobby.whyNotStart(this.current, cards);
+    if (why !== null) return why;
+    const l = this.current;
+    const slots: PlayerSlot[] = [];
+    const armies = new Map<string, Army>();
+    const lobbySeats: number[] = [];
+    for (const s of l.seats) {
+      if (s.kind !== 'Human' && s.kind !== 'Computer') continue;
+      const zone = lobby.zoneOf(l, s.index) as number;
+      const armyId = `seat-${zone}`;
+      slots.push({ id: zone, team: s.team, armyId, startZone: zone });
+      armies.set(armyId, { id: armyId, name: s.name ?? `Seat ${zone + 1}`, cardIds: [...s.army] });
+      lobbySeats.push(s.index);
+    }
+    return this.begin({ slots, armies, lobbySeats });
+  }
+
+  /** The computer drafts an army for each of its seats that has none, or one that no longer fits the rules or map. */
+  private draftComputerArmies(): void {
+    const l = this.current;
+    if (l.rules.draftStyle === 'OnePerMatch') return;
+    const cards = loadGameData().cards;
+    let changed = false;
+    for (const s of l.seats) {
+      if (s.kind !== 'Computer') continue;
+      if (s.army.length > 0 && lobby.setArmy(this.current, s.index, s.army, cards)[1] === null) continue;
+      const zone = lobby.zoneOf(this.current, s.index);
+      const size = zone === null ? undefined : this.current.zoneSizes[zone];
+      if (size === undefined) continue; // the map is too small: whyNotStart says so
+      const ids = this.ai.chooseArmy(cards, l.rules.armyPoints, size, randomSeed(), l.rules.draftStyle);
+      const [next, err] = lobby.setArmy(this.current, s.index, ids, cards);
+      if (err === null) {
+        this.current = next;
+        changed = true;
+      }
+    }
+    if (changed) this.broadcast();
+  }
+
+  /** A new game (new id and seed) with these seats and armies: everyone gets `matchStart`, then their own view. */
+  private begin(setup: NonNullable<Room['setup']>): string | null {
+    const data = loadGameData();
+    let host: MatchHost;
+    try {
+      host = new MatchHost({
+        gameId: newGameId(),
+        seed: randomSeed(),
+        board: loadBoard(this.current.boardJson),
+        cards: data.cards,
+        slots: setup.slots,
+        armies: setup.armies,
+        rules: this.current.rules,
+        computerSeats: () => this.computerSeats(),
+        viewers: () => this.viewers(),
+        ai: this.ai,
+        env: this.env,
+      });
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
+    this.host?.close();
+    this.host = host;
+    this.setup = setup;
+    this.broadcast();
+    const seats = this.matchSeats();
+    for (const m of this.members)
+      m.send({ kind: 'matchStart', gameId: host.gameId, mapId: this.current.mapId, seats, yourSeat: this.matchSeatOf(m) });
+    host.start();
+    return null;
+  }
+
+  /** The host plays the same seats and armies again, with a new seed and game id. */
+  rematch(m: Member): string | null {
+    if (!this.isHost(m)) return NOT_HOST;
+    if (this.host === null || this.setup === null) return NOT_STARTED;
+    return this.begin(this.setup);
+  }
+
+  /** The host ends the match for everyone: back in the lobby every Ready clears, and seats of players away open. */
+  backToLobby(m: Member): string | null {
+    if (!this.isHost(m)) return NOT_HOST;
+    if (this.host === null) return NOT_STARTED;
+    this.endMatch();
+    this.current = {
+      ...this.current,
+      seats: this.current.seats.map((s) => s.away
+        ? { ...s, kind: 'Open', name: null, peer: null, army: [], ready: false, away: false }
+        : { ...s, ready: false }),
+    };
+    this.broadcast();
+    return null;
+  }
+
+  /** A member's command. Before a match it is refused; for another game id it is ignored. */
+  command(m: Member, gameId: number, c: Command): void {
+    if (this.host === null) return m.send({ kind: 'refused', gameId, error: NOT_STARTED });
+    if (gameId !== this.host.gameId) return;
+    this.host.command(this.viewerOf(m), c);
+  }
+
+  /** A member finished showing a `match` message (ignored for another game, or outside a match). */
+  playbackDone(m: Member, gameId: number): void {
+    this.host?.playbackDone(m.id, gameId);
+  }
+
+  /** The room is going away: stop the match (and its timers). */
+  close(): void {
+    this.endMatch();
+  }
+
+  private endMatch(): void {
+    this.host?.close();
+    this.host = null;
+    this.setup = null;
+  }
+
+  /** The match seat of the member, or null (not seated, or seated in no match seat). */
+  private matchSeatOf(m: Member): PlayerId | null {
+    const seat = lobby.seatOf(this.current, m.id);
+    const i = seat === null || this.setup === null ? -1 : this.setup.lobbySeats.indexOf(seat);
+    return i < 0 ? null : (this.setup?.slots[i]?.id ?? null);
+  }
+
+  private viewerOf(m: Member): MatchViewer {
+    return { id: m.id, seat: this.matchSeatOf(m), send: (msg) => m.send(msg) };
+  }
+
+  private viewers(): MatchViewer[] {
+    return this.members.map((m) => this.viewerOf(m));
+  }
+
+  /** Match seats the computer plays: computer seats, and seats whose player is away. */
+  private computerSeats(): ReadonlySet<PlayerId> {
+    const out = new Set<PlayerId>();
+    if (this.setup === null) return out;
+    this.setup.lobbySeats.forEach((index, i) => {
+      const s = this.current.seats[index];
+      if (s !== undefined && (s.kind === 'Computer' || s.away)) out.add(this.setup!.slots[i]!.id);
+    });
+    return out;
+  }
+
+  /** Match seats whose player is away. */
+  private awaySeats(): number[] {
+    if (this.setup === null) return [];
+    return this.setup.lobbySeats.flatMap((index, i) => (this.current.seats[index]?.away === true ? [this.setup!.slots[i]!.id] : []));
+  }
+
+  private matchSeats(): MatchSeat[] {
+    const setup = this.setup;
+    if (setup === null) return [];
+    const computers = this.computerSeats();
+    return setup.lobbySeats.map((index, i) => {
+      const s = this.current.seats[index] as lobby.Seat;
+      const seat = setup.slots[i]!.id;
+      return { seat, name: s.name ?? '', team: s.team, computer: computers.has(seat) };
+    });
+  }
+
   /** What `m` is told about the room. */
   infoFor(m: Member): RoomInfo {
     const yourSeat = lobby.seatOf(this.current, m.id);
@@ -231,8 +424,8 @@ export class Room {
       yourSeat,
       lobby: lobby.viewFor(this.current, yourSeat ?? -1),
       inMatch: this.inMatch,
-      gameId: null,
-      away: [],
+      gameId: this.host?.gameId ?? null,
+      away: this.awaySeats(),
       requests: [],
     };
   }

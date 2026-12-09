@@ -8,7 +8,7 @@ import { fromOffsetOddR, hexEq } from '../src/hex';
 import { createGame } from '../src/gameSetup';
 import { activePlayer, type GameState, type PlayerSlot } from '../src/gameState';
 import { legalCommandsForTurn } from '../src/legalCommands';
-import { HIDDEN, faceDown, viewFor } from '../src/playerView';
+import { HIDDEN, faceDown, observerView, viewFor } from '../src/playerView';
 import { rng } from '../src/rng';
 import { P, armies, cards, faceToward, flat, place, slots, twoPlayer } from './helpers/testGames';
 import { U, allOrders, doCmd, endUntilActive, three } from './helpers/driver';
@@ -165,5 +165,22 @@ describe('ViewRoundTwoTests', () => {
     expect(s.round).toBe(2);
     [s] = doCmd(s, assignOrders(P(0), three(U(0, 'chainspeaker_orra'))));
     for (const o of viewFor(s, P(1)).orders.get(P(0))!) expect(o).toBe('');
+  });
+});
+
+describe('[web] observerView', () => {
+  it('[web] hides every unrevealed order, every Feint and every coffer face, and keeps revealed orders', () => {
+    const s: GameState = { ...threeInTurnsDirect(), coffers: new Map([['1,1', 'Ember']]) };
+    const v = observerView(s);
+    for (const p of [P(0), P(1), P(2)]) {
+      const revealed = s.revealedCount.get(p)!;
+      expect(v.orders.get(p)).toEqual(s.orders.get(p)!.map((id, k) => (k < revealed ? id : HIDDEN)));
+    }
+    expect(v.feints.size).toBe(0);
+    expect([...v.coffers]).toEqual([['1,1', 'Unknown']]);
+    expect(v.rng).toEqual(rng(0n));
+    // The source is untouched.
+    expect(s.feints.size).toBe(3);
+    expect(s.coffers.get('1,1')).toBe('Ember');
   });
 });

@@ -6,6 +6,7 @@ import { extname, resolve, sep } from 'node:path';
 import { WebSocketServer } from 'ws';
 import { Connection, MAX_MESSAGE_BYTES } from './connection';
 import { loadGameData } from './data';
+import { DEFAULT_MATCH_ENV, type MatchEnv, type Timers } from './matchHost';
 import { RoomRegistry, cryptoRandom } from './rooms';
 
 export { RoomRegistry } from './rooms';
@@ -20,6 +21,11 @@ export type ServerOptions = {
   readonly random?: () => number;
   /** How often `registry.sweep()` runs (default a minute); 0 runs no timer, and tests sweep themselves. */
   readonly sweepIntervalMs?: number;
+  /**
+   * The matches' clock and timers (real time by default) and pace (AI_MIN_THINK_MS, CATCH_UP_MAX_MS by default), so
+   * tests needn't wait.
+   */
+  readonly match?: { readonly timers?: Timers; readonly minThinkMs?: number; readonly catchUpMaxMs?: number };
 };
 
 export type RunningServer = { readonly port: number; close(): Promise<void>; readonly registry: RoomRegistry };
@@ -46,7 +52,15 @@ const CONTENT_TYPES: Record<string, string> = {
 export async function createServer(opts: ServerOptions): Promise<RunningServer> {
   loadGameData(); // a missing or corrupt data file fails here, at startup, not inside a message handler
   const now = opts.now ?? Date.now;
-  const registry = new RoomRegistry(now, opts.random ?? cryptoRandom);
+  const m = opts.match ?? {};
+  const env: MatchEnv = {
+    timers: m.timers ?? DEFAULT_MATCH_ENV.timers,
+    pacing: {
+      minThinkMs: m.minThinkMs ?? DEFAULT_MATCH_ENV.pacing.minThinkMs,
+      catchUpMaxMs: m.catchUpMaxMs ?? DEFAULT_MATCH_ENV.pacing.catchUpMaxMs,
+    },
+  };
+  const registry = new RoomRegistry(now, opts.random ?? cryptoRandom, env);
   const staticDir = opts.staticDir === null ? null : resolve(opts.staticDir);
 
   const http = createHttpServer((req, res) => serveStatic(staticDir, req, res));
@@ -72,6 +86,7 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
 
   const close = async (): Promise<void> => {
     if (timer !== null) clearInterval(timer);
+    registry.closeAll();
     for (const ws of wss.clients) ws.terminate();
     await new Promise<void>((ok) => wss.close(() => ok()));
     http.closeAllConnections();

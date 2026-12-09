@@ -4,7 +4,8 @@ import { DRAFT_STYLES, type DraftStyle } from '@shackle/rules';
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isSeat = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 1000;
-const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+/** A whole number (teams, rounds and army points are never fractional). */
+const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
 const MAX_ARMY_IDS = 200;
 const MAX_ID_LENGTH = 100;
 
@@ -19,12 +20,12 @@ export function parseAction(v: unknown): LobbyAction | null {
         ? { kind: 'setKind', seat: v.seat, seatKind: v.seatKind }
         : null;
     case 'setTeam':
-      return isSeat(v.seat) && isNum(v.team) ? { kind: 'setTeam', seat: v.seat, team: v.team } : null;
+      return isSeat(v.seat) && isInt(v.team) ? { kind: 'setTeam', seat: v.seat, team: v.team } : null;
     case 'setMap':
       return typeof v.mapId === 'string' ? { kind: 'setMap', mapId: v.mapId } : null;
     case 'setRules': {
       const r = v.rules;
-      if (!isObject(r) || !isNum(r.rounds) || !isNum(r.armyPoints) || typeof r.draftStyle !== 'string') return null;
+      if (!isObject(r) || !isInt(r.rounds) || !isInt(r.armyPoints) || typeof r.draftStyle !== 'string') return null;
       if (!(DRAFT_STYLES as readonly string[]).includes(r.draftStyle)) return null;
       return { kind: 'setRules', rules: { rounds: r.rounds, armyPoints: r.armyPoints, draftStyle: r.draftStyle as DraftStyle } };
     }

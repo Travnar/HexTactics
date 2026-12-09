@@ -1,5 +1,6 @@
 // One browser's WebSocket: hello, the size limit, the room-code rate limit, and dispatch of its messages.
 import { type OnlineServerMessage, PROTOCOL_VERSION, decode, encode } from '@shackle/protocol';
+import type { Command } from '@shackle/rules';
 import type { WebSocket } from 'ws';
 import { parseAction } from './actions';
 import { findMap } from './data';
@@ -86,6 +87,15 @@ export class Connection {
         return this.onLeaveRoom();
       case 'lobby':
         return this.onLobby(m);
+      case 'command':
+        return this.onCommand(m);
+      case 'playbackDone':
+        if (this.room === null || !isGameId(m.gameId)) return this.refuse(NOT_UNDERSTOOD);
+        return this.room.playbackDone(this.member as Member, m.gameId);
+      case 'rematch':
+        return this.onMatchControl((room, member) => room.rematch(member));
+      case 'backToLobby':
+        return this.onMatchControl((room, member) => room.backToLobby(member));
       default:
         return this.refuse(NOT_UNDERSTOOD);
     }
@@ -132,6 +142,25 @@ export class Connection {
     if (why !== null) this.refuse(why);
   }
 
+  /**
+   * A command: only its shape is checked here (a game id, and an object with a `type` and a whole-number `player`); the
+   * room checks the game and seat, and the rules the rest.
+   */
+  private onCommand(m: Msg): void {
+    const c = m.command;
+    if (this.room === null || !isGameId(m.gameId) || typeof c !== 'object' || c === null || Array.isArray(c)) return this.refuse(NOT_UNDERSTOOD);
+    const { type, player } = c as Record<string, unknown>;
+    if (typeof type !== 'string' || typeof player !== 'number' || !Number.isInteger(player)) return this.refuse(NOT_UNDERSTOOD);
+    this.room.command(this.member as Member, m.gameId, c as Command);
+  }
+
+  /** Rematch or back to the lobby: the host's, during a match. */
+  private onMatchControl(control: (room: Room, member: Member) => string | null): void {
+    if (this.room === null) return this.refuse(NOT_UNDERSTOOD);
+    const why = control(this.room, this.member as Member);
+    if (why !== null) this.refuse(why);
+  }
+
   private onLeaveRoom(): void {
     if (this.room === null) return this.refuse(NOT_UNDERSTOOD);
     this.leaveRoom();
@@ -151,6 +180,8 @@ export class Connection {
     this.leaveRoom();
   }
 }
+
+const isGameId = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
 
 /** The decoded message if it is an object with a string `kind`, else null. Never throws. */
 function parse(text: string): Msg | null {

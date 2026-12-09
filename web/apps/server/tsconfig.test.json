@@ -5,6 +5,7 @@
   "references": [
     { "path": "tsconfig.src.json" },
     { "path": "../../packages/rules/tsconfig.src.json" },
+    { "path": "../../packages/ai/tsconfig.src.json" },
     { "path": "../../packages/lobby/tsconfig.src.json" },
     { "path": "../../packages/protocol/tsconfig.src.json" }
   ]

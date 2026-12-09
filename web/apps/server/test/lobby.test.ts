@@ -261,6 +261,22 @@ describe('lobby actions', () => {
     expect(host.isOpen() && ben!.isOpen()).toBe(true);
   });
 
+  it('a fractional team, round count or army points are not understood', async () => {
+    const s = await start();
+    const { host, code } = await lobbyOf(s, 'Ben');
+    const r = s.registry.find(code)!;
+    const before = r.lobby;
+    for (const a of [
+      { kind: 'setTeam', seat: 1, team: 1.5 },
+      { kind: 'setRules', rules: { rounds: 8.5, armyPoints: 300, draftStyle: 'Copies' } },
+      { kind: 'setRules', rules: { rounds: 8, armyPoints: 300.5, draftStyle: 'Copies' } },
+    ]) {
+      host.send({ kind: 'lobby', action: a });
+      expect((await host.next('lobbyRefused')).reason).toBe(NOT_UNDERSTOOD);
+    }
+    expect(r.lobby).toBe(before);
+  });
+
   it('an unexpected internal error says goodbye and leaves the server running', async () => {
     const s = await start();
     const { host, guests: [ben], code } = await lobbyOf(s, 'Ben');

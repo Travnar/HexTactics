@@ -8,6 +8,7 @@
     "start": "tsx src/main.ts"
   },
   "dependencies": {
+    "@shackle/ai": "*",
     "@shackle/lobby": "*",
     "@shackle/protocol": "*",
     "@shackle/rules": "*",

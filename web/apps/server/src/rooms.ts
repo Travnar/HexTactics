@@ -2,6 +2,7 @@
 import * as lobby from '@shackle/lobby';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, isRoomCode, normalizeRoomCode } from '@shackle/protocol';
 import { findMap } from './data';
+import { DEFAULT_MATCH_ENV, type MatchEnv } from './matchHost';
 import { type Member, Room } from './room';
 
 /** A room with nobody connected for this long is deleted. */
@@ -20,6 +21,7 @@ export class RoomRegistry {
   constructor(
     private readonly now: () => number = Date.now,
     private readonly random: () => number = cryptoRandom,
+    private readonly env: MatchEnv = DEFAULT_MATCH_ENV,
   ) {}
 
   /** A new room on `mapId` with `host` in seat 0, under a code no other room has. Throws for an unknown map. */
@@ -27,7 +29,7 @@ export class RoomRegistry {
     const map = findMap(mapId);
     if (map === undefined) throw new Error(`No map has the id ${mapId}.`);
     const code = this.freshCode();
-    const room = new Room(code, lobby.create(host.name, map.id, map.name, map.json), this.now, (r) => this.renew(r));
+    const room = new Room(code, lobby.create(host.name, map.id, map.name, map.json), this.now, (r) => this.renew(r), this.env);
     this.rooms.set(code, room);
     room.seatHost(host);
     return room;
@@ -48,9 +50,16 @@ export class RoomRegistry {
     return isRoomCode(code) ? this.rooms.get(normalizeRoomCode(code)) : undefined;
   }
 
-  /** Deletes the room (when its last human left). */
+  /** Deletes the room (when its last human left), stopping its match. */
   delete(room: Room): void {
-    if (this.rooms.get(room.code) === room) this.rooms.delete(room.code);
+    if (this.rooms.get(room.code) !== room) return;
+    this.rooms.delete(room.code);
+    room.close();
+  }
+
+  /** Stops every room's match (the server is closing). */
+  closeAll(): void {
+    for (const room of this.rooms.values()) room.close();
   }
 
   /** Deletes every room with nobody connected for `ROOM_IDLE_MS`. */
