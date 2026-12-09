@@ -323,7 +323,7 @@ export class LocalRoom implements RoomConnection {
       this.emit({ kind: 'thinking', gameId: this.id, seat });
       this.timer = setTimeout(() => {
         this.timer = null;
-        const pickSeed = (this.seed << 16n) + BigInt(session.log.length);
+        const pickSeed = this.seed * 100n + BigInt(session.log.length);
         this.ai.draftPick(this.id, session, seat, pickSeed).then(
           (cardId) => this.answer(token, () => {
             if (this.draft !== session) return;

@@ -25,11 +25,21 @@ export type MarkerReveal = { readonly player: PlayerId; readonly orderIndex: num
 export type MatchModelOptions = {
   /** Watching an all-computer match: the client never acts. */
   readonly spectator?: boolean;
+  /**
+   * The seat this client plays, when the room says so apart from the match messages (online: `matchStart.yourSeat`,
+   * read as each `match` message arrives). Null watches: no controls, no seat's perspective, whatever seat the message
+   * names (an observer's says 0). Left out, the seat is the match message's.
+   */
+  readonly seat?: () => PlayerId | null;
+  /** False while the client must not act although it is its turn (online: its seat is still away). */
+  readonly mayAct?: () => boolean;
 };
 
 export class MatchModel {
   private readonly room: RoomConnection;
   private readonly spectator: boolean;
+  private readonly seatOf: (() => PlayerId | null) | null;
+  private readonly mayAct: (() => boolean) | null;
   private readonly listeners = new Set<() => void>();
   private readonly off: () => void;
   /** Game ids already left behind: late messages for them are ignored. */
@@ -56,6 +66,8 @@ export class MatchModel {
   constructor(room: RoomConnection, options: MatchModelOptions = {}) {
     this.room = room;
     this.spectator = options.spectator ?? false;
+    this.seatOf = options.seat ?? null;
+    this.mayAct = options.mayAct ?? null;
     this.off = room.onMessage((m) => this.receive(m));
   }
 
@@ -90,6 +102,7 @@ export class MatchModel {
   canAct(): boolean {
     const v = this._view;
     if (this.spectator || v === null || this._seat === null || this._queue.length > 0 || this.awaiting) return false;
+    if (this.mayAct !== null && !this.mayAct()) return false;
     if (v.phase === 'Turns') return v.current !== null && activePlayer(v) === this._seat;
     if (v.phase === 'AssignOrders') return !isEliminated(v, this._seat) && !v.orders.has(this._seat);
     return false;
@@ -278,7 +291,7 @@ export class MatchModel {
     switch (m.kind) {
       case 'match':
         this.awaiting = false;
-        this._seat = m.seat;
+        this._seat = this.seatOf === null ? m.seat : this.seatOf();
         this._queue.push(this.endingUnit === null
           ? { events: m.events, viewAfter: m.view }
           : { events: m.events, viewAfter: m.view, endedUnit: this.endingUnit });
