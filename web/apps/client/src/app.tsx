@@ -44,6 +44,10 @@ export type AppOptions = {
   readonly pacing?: LocalRoomPacing;
   /** Told of each match as it opens (tests; autoplay checks). */
   readonly onSession?: (session: MatchSession) => void;
+  /** Told when a match restarts (Rematch, Restart match): the same session, a new game. */
+  readonly onRestart?: (session: MatchSession) => void;
+  /** Told when a match's session closes (Main menu, leaving a turn draft, the app going away). */
+  readonly onSessionEnd?: (session: MatchSession) => void;
   /** Autoplay (src/dev/autoplay.ts): open straight onto a match with every seat a computer, at this game speed. */
   readonly autoplay?: AutoplayStart;
 };
@@ -147,6 +151,7 @@ export function App(props: { readonly options?: AppOptions }) {
     setScreen('title');
   };
   const restart = (): void => {
+    if (session !== null) o.onRestart?.(session);
     session?.room.restart(seed());
     setPaused(false);
     setPauseAsk(null);
@@ -190,7 +195,11 @@ export function App(props: { readonly options?: AppOptions }) {
 
   // A session dropped (Main menu, Back from the turn draft) or the app going away ends its match: the room stops and the
   // AI worker goes with it.
-  useEffect(() => () => { if (session !== null) closeSession(session); }, [session]);
+  useEffect(() => () => {
+    if (session === null) return;
+    closeSession(session);
+    o.onSessionEnd?.(session);
+  }, [session]);
 
   const turnDraft = useMemo(() => {
     if (rules.draftStyle !== 'OnePerMatch' || screen !== 'draft') return null;

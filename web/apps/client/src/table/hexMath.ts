@@ -137,6 +137,11 @@ function enterPrism(ray: Ray, center: Vec2, top: number): number | null {
  * front wins, so a tall column hides the short one behind it; on an exact tie the taller wins.
  */
 export function pickHex(board: Board, ray: Ray): Hex | null {
+  return pickHexHit(board, ray)?.hex ?? null;
+}
+
+/** As `pickHex`, with how far along the ray the column is entered (in world units when `ray.direction` is a unit vector). */
+export function pickHexHit(board: Board, ray: Ray): { readonly hex: Hex; readonly distance: number } | null {
   let best: Tile | null = null;
   let bestT = Infinity;
   for (const t of board.tiles.values()) {
@@ -147,5 +152,5 @@ export function pickHex(board: Board, ray: Ray): Hex | null {
       bestT = hit;
     }
   }
-  return best ? best.hex : null;
+  return best ? { hex: best.hex, distance: bestT } : null;
 }

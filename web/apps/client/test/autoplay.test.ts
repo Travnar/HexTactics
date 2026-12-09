@@ -3,7 +3,7 @@
 // stubbed), the Result screen at Game over, and the page's body marked with the phase and, at the end, data-done.
 import { afterEach, describe, expect, it } from 'vitest';
 import { h } from 'preact';
-import { cleanup, render, screen, waitFor } from '@testing-library/preact';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact';
 import { App, type MatchSession } from '../src/app';
 import { autoplayOptions, parseAutoplay } from '../src/dev/autoplay';
 import { InlineAiRunner } from '../src/room/aiRunner';
@@ -59,5 +59,32 @@ describe('autoplay', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Rematch' })).toBeTruthy());
     expect(screen.getByRole('heading', { name: /wins?$|^Draw$/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Confirm orders' })).toBeNull();
+  }, 150_000);
+
+  it('a rematch clears data-done at once, and leaving the match takes the marks off', async () => {
+    const sessions: MatchSession[] = [];
+    render(h(App, {
+      options: autoplayOptions(parseAutoplay('?autoplay=1&seed=7')!, {
+        makeAi: () => new InlineAiRunner(),
+        makeTable: stubTable,
+        makeBackdrop: () => ({ dispose() {} }),
+        instantPlayback: true,
+        pacing: { minThinkMs: 0, draftPickMs: 0 },
+        onSession: (s) => sessions.push(s),
+      }),
+    }));
+    await waitFor(() => expect(document.body.dataset.done).toBe('1'), { timeout: 120_000 });
+    const first = sessions[0]!.model.gameId;
+    fireEvent.click(screen.getByRole('button', { name: 'Rematch' }));
+    expect(document.body.dataset.done).toBeUndefined();
+    await waitFor(() => expect(sessions[0]!.model.gameId).not.toBe(first));
+    expect(document.body.dataset.phase).toBeDefined();
+    // Main menu: the session closes and the title screen carries no marks, even as the old model would change.
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'Main menu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
+    expect(screen.getByRole('button', { name: 'Play against the computer' })).toBeTruthy();
+    expect(document.body.dataset.phase).toBeUndefined();
+    expect(document.body.dataset.done).toBeUndefined();
   }, 150_000);
 });

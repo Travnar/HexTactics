@@ -124,10 +124,13 @@ export class FigureTable implements TableActor {
 
   /**
    * The hex of the first figure on the table among `hits` (from a ray against `pickables`), as the last synced view has
-   * it, or null. A tall miniature covers the hex behind it on screen, so a click on its body must mean its own hex.
+   * it, or null. A tall miniature covers the hex behind it on screen, so a click on its body must mean its own hex. A
+   * figure only counts if the ray meets it before `terrainDistance` (where the same ray enters the board): a figure
+   * behind a hill or a raised column is hidden by it, and the terrain is what was clicked.
    */
-  pickedHex(hits: readonly THREE.Intersection[]): Hex | null {
+  pickedHex(hits: readonly THREE.Intersection[], terrainDistance = Infinity): Hex | null {
     for (const hit of hits) {
+      if (hit.distance >= terrainDistance) return null; // nearest first: the rest are further behind the terrain
       let id: number | null = null;
       let shown = true;
       for (let o: THREE.Object3D | null = hit.object; o !== null; o = o.parent) {

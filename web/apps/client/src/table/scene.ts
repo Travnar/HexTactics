@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import type { Board, Hex } from '@shackle/rules';
 import { CameraRig } from './camera';
-import { boardCenter, boardRadius, pickHex } from './hexMath';
+import { boardCenter, boardRadius, pickHexHit } from './hexMath';
 import { TerrainGroup, buildTerrain, threeColor, worldTexturedMaterial } from './terrain';
 import { type VisualCatalog, visualCatalog } from './visualCatalog';
 
@@ -151,12 +151,17 @@ export class TableScene {
 
   /** The hex whose column is under a pointer at client coordinates, or null. */
   pick(clientX: number, clientY: number): Hex | null {
+    return this.pickHit(clientX, clientY)?.hex ?? null;
+  }
+
+  /** As `pick`, with the distance from the camera to where the ray enters that column (to compare with a figure hit). */
+  pickHit(clientX: number, clientY: number): { readonly hex: Hex; readonly distance: number } | null {
     const board = this.terrainGroup?.board;
     if (!board) return null;
     const rect = this.renderer.domElement.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.rig.camera);
-    return pickHex(board, this.raycaster.ray);
+    return pickHexHit(board, this.raycaster.ray);
   }
 
   /** The objects among `objects` under a pointer at client coordinates, nearest first (facing arrows, for picking). */

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { type Board, type Tile, hex, hexKey, makeTile } from '@shackle/rules';
 import { mapById } from '../src/data';
 import {
-  HEX_SIZE, LEVEL_HEIGHT, columnLayers, hexToWorld, pickHex, stableHash, topY, worldToHex,
+  HEX_SIZE, LEVEL_HEIGHT, columnLayers, hexToWorld, pickHex, pickHexHit, stableHash, topY, worldToHex,
 } from '../src/table/hexMath';
 
 function board(tiles: readonly Tile[]): Board {
@@ -50,6 +50,15 @@ describe('hexMath', () => {
     const back = { x: 8, y: 6, z: 0 };
     const ray2 = { origin: back, direction: { x: shortTop.x - back.x, y: shortTop.y - back.y, z: 0 } };
     expect(pickHex(b, ray2)).toEqual(short.hex);
+  });
+
+  it('pickHexHit gives the distance along the ray to where it enters the column', () => {
+    const t = makeTile(hex(1, 1), 2, 'Ground');
+    const b = board([t]);
+    const c = hexToWorld(t.hex);
+    const hit = pickHexHit(b, { origin: { x: c.x, y: topY(t) + 5, z: c.z }, direction: { x: 0, y: -1, z: 0 } });
+    expect(hit?.hex).toEqual(t.hex);
+    expect(hit?.distance).toBeCloseTo(5);
   });
 
   it('pickHex is null for a ray that misses every column', () => {

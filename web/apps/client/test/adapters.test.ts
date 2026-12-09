@@ -55,6 +55,19 @@ describe('FigureTable', () => {
     expect(figures.pickedHex([hit(body)])).toBeNull();
   });
 
+  it('terrain nearer along the ray than a figure hides it; a nearer figure wins', () => {
+    const s = twoPlayer(1n, flat(14, 10));
+    const { figures } = table();
+    figures.sync(s);
+    const body = new THREE.Mesh();
+    figures.views.get(2)!.add(body);
+    const at = (distance: number) => [{ object: body, distance, point: new THREE.Vector3() } as THREE.Intersection];
+    // a hill or raised column entered at distance 10, the figure behind it at 12: the terrain was clicked
+    expect(figures.pickedHex(at(12), 10)).toBeNull();
+    // the figure in front of the terrain at 8: its own hex
+    expect(figures.pickedHex(at(8), 10)).toEqual(s.figures.get(2)!.hex);
+  });
+
   it('builds a new view when a figure id comes back as another unit', () => {
     const a = twoPlayer(1n, flat(14, 10));
     const { made, figures } = table();
