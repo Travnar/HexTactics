@@ -7,16 +7,25 @@ export function numeral(index: number): string {
   return index === 0 ? 'I' : index === 1 ? 'II' : index === 2 ? 'III' : String(index + 1);
 }
 
-/** "You" for the viewer; "Computer" against one opponent, "Computer 2" among several; "Player 3" when watching. */
-export function playerName(view: GameState, me: PlayerId | null, p: PlayerId): string {
+/** Players' own names (online: from the match's seats), or undefined where a seat has none. */
+export type SeatNames = (p: PlayerId) => string | undefined;
+
+/**
+ * "You" for the viewer; otherwise the seat's own name if `names` has one (online); else "Computer" against one
+ * opponent, "Computer 2" among several, and "Player 3" when watching.
+ */
+export function playerName(view: GameState, me: PlayerId | null, p: PlayerId, names?: SeatNames): string {
+  if (me !== null && p === me) return 'You';
+  const own = names?.(p);
+  if (own !== undefined) return own;
   if (me === null) return `Player ${p + 1}`;
   if (p === me) return 'You';
   return view.players.length === 2 ? 'Computer' : `Computer ${p}`;
 }
 
 /** "Your turn" or "Computer 2's turn". */
-export function whoseTurn(view: GameState, me: PlayerId | null, p: PlayerId): string {
-  return me !== null && p === me ? 'Your turn' : `${playerName(view, me, p)}'s turn`;
+export function whoseTurn(view: GameState, me: PlayerId | null, p: PlayerId, names?: SeatNames): string {
+  return me !== null && p === me ? 'Your turn' : `${playerName(view, me, p, names)}'s turn`;
 }
 
 /** The card name of a unit, with " I", " II"… when its owner fields more than one unit of that card (Hud.UnitCardName). */

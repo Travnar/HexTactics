@@ -502,6 +502,108 @@ describe('OnlineClient reconnect policy (scripted socket)', () => {
   });
 });
 
+describe('OnlineClient carry-forward fixes (scripted socket)', () => {
+  let store: ReturnType<typeof memoryStore>;
+  beforeEach(() => {
+    FakeSocket.made = [];
+    store = memoryStore();
+    vi.useFakeTimers();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  async function welcomed(c: OnlineClient, name = 'Ana'): Promise<FakeSocket> {
+    const p = c.connect(name);
+    const s = FakeSocket.last();
+    s.open();
+    s.receive({ kind: 'welcome' });
+    await p;
+    return s;
+  }
+
+  it('a goodbye ends the client at once: closed, the socket closed, and nothing more sent, with no close event', async () => {
+    const c = new OnlineClient('ws://x/ws', { WebSocketImpl: fake, storage: store });
+    const s = await welcomed(c);
+    s.receive({ kind: 'room', room: roomInfo() });
+    // The socket stays half-dead: no close event ever comes.
+    const close = vi.spyOn(s, 'close').mockImplementation(() => {});
+    s.receive({ kind: 'goodbye', reason: 'The host removed you from the lobby.' });
+    expect(c.status).toBe('closed');
+    expect(c.closedReason).toBe('The host removed you from the lobby.');
+    expect(close).toHaveBeenCalled();
+    const before = s.sent.length;
+    c.act({ kind: 'setReady', ready: true });
+    c.sendGame({ kind: 'command', gameId: 0, command: {} as Command });
+    expect(s.sent.length).toBe(before);
+    vi.advanceTimersByTime(60_000);
+    expect(FakeSocket.made).toHaveLength(1);
+  });
+
+  it('an ended client keeps no room or match, and a later connect starts clean', async () => {
+    const c = new OnlineClient('ws://x/ws', { WebSocketImpl: fake, storage: store });
+    const s = await welcomed(c);
+    s.receive({ kind: 'room', room: roomInfo({ inMatch: true, gameId: 3 }) });
+    s.receive({ kind: 'matchStart', gameId: 3, mapId: 'ridge', seats: [], yourSeat: 0 });
+    s.receive({ kind: 'notice', text: 'Ben dropped out.' });
+    s.receive({ kind: 'goodbye', reason: 'You joined from somewhere else.' });
+    expect(c.room).toBeNull();
+    expect(c.matchStart).toBeNull();
+    expect(c.gameId).toBeNull();
+    // close() after a room clears it too.
+    const d = new OnlineClient('ws://x/ws', { WebSocketImpl: fake, storage: store });
+    const t = await welcomed(d);
+    t.receive({ kind: 'room', room: roomInfo() });
+    d.close();
+    expect(d.room).toBeNull();
+    // Connecting again: no old room, notices, refusal or reason; no joinRoom of the old code.
+    const again = await welcomed(c);
+    expect(c.status).toBe('open');
+    expect(c.room).toBeNull();
+    expect(c.notices).toEqual([]);
+    expect(c.closedReason).toBeNull();
+    expect(again.kinds()).toEqual(['hello']);
+  });
+
+  it('reads the token once per connect: every reconnect hello says the same one', async () => {
+    let reads = 0;
+    let token = 'a'.repeat(32);
+    const counting: IdentityStore = {
+      getItem: (k) => { if (k === TOKEN_KEY) { reads++; return token; } return null; },
+      setItem: () => {},
+    };
+    const c = new OnlineClient('ws://x/ws', { WebSocketImpl: fake, storage: counting });
+    const s = await welcomed(c);
+    expect(reads).toBe(1);
+    s.receive({ kind: 'room', room: roomInfo() });
+    token = 'b'.repeat(32); // another tab changed the stored token
+    s.drop(1006);
+    vi.advanceTimersByTime(1000);
+    const back = FakeSocket.last();
+    back.open();
+    expect(back.sent[0]).toMatchObject({ kind: 'hello', token: 'a'.repeat(32) });
+    expect(reads).toBe(1);
+    c.close();
+  });
+
+  it("a stray message of another game never replaces the current game's catch-up", async () => {
+    const c = new OnlineClient('ws://x/ws', { WebSocketImpl: fake, storage: store });
+    const s = await welcomed(c);
+    s.receive({ kind: 'room', room: roomInfo({ inMatch: true, gameId: 5 }) });
+    s.receive({ kind: 'matchStart', gameId: 5, mapId: 'ridge', seats: [], yourSeat: 0 });
+    s.receive(match(5));
+    s.receive(match(9)); // stray
+    s.receive({ kind: 'thinking', gameId: 9, seat: 1 } as ServerMessage);
+    const caught = c.catchUp(5);
+    expect(caught.map((m) => m.kind)).toEqual(['match']);
+    expect(caught[0]!.gameId).toBe(5);
+    expect(c.catchUp(9)).toEqual([]);
+    // The stray's ack is never owed: the one catch-up ack covers only game 5's message.
+    c.sendGame({ kind: 'playbackDone', gameId: 5 });
+    c.sendGame({ kind: 'playbackDone', gameId: 9 });
+    expect(s.sent.filter((m) => m.kind === 'playbackDone')).toEqual([{ kind: 'playbackDone', gameId: 5 }]);
+    c.close();
+  });
+});
+
 describe('RemoteRoom (scripted socket)', () => {
   let s: FakeSocket;
   let c: OnlineClient;

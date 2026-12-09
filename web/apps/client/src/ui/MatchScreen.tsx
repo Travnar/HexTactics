@@ -9,7 +9,7 @@ import { type GameState, type Hex, type PlayerId, LAVA_WOUNDS, figureAt, livingF
 import { soundBank } from '../audio/soundBank';
 import { type TrayState } from '../dice/diceTray';
 import { type MatchTableKit, type TableFactory } from '../match/matchTable';
-import { type MatchSession } from '../match/session';
+import { type ScreenSession } from '../match/session';
 import { facingCommand, selectFigure } from '../match/turnIntent';
 import { roomPacing } from '../playback/pacing';
 import { type HudActor, Player, drivePlayback } from '../playback/player';
@@ -29,7 +29,7 @@ import { Result } from './Result';
 import './theme.css';
 
 export type MatchScreenProps = {
-  readonly session: MatchSession;
+  readonly session: ScreenSession;
   readonly settings: Settings;
   /** The pause menu (or a panel over it) is up. */
   readonly paused: boolean;
@@ -42,6 +42,8 @@ export type MatchScreenProps = {
   readonly escape: { current: (() => boolean) | null };
   readonly onRematch: () => void;
   readonly onMainMenu: () => void;
+  /** Online: the result's host choices (Rematch, Back to lobby), or waiting for the host. */
+  readonly online?: { readonly isHost: boolean; readonly onBackToLobby: () => void };
 };
 
 /** A press that moves less than this many pixels before it is let go is a click (more is a drag). */
@@ -95,6 +97,7 @@ export function MatchScreen(props: MatchScreenProps) {
     const stop = drivePlayback(model, player, { table: k.table, hud, dice: k.dice, sound: soundBank }, {
       me: () => (session.spectator ? null : model.seat),
       onShown: (v: GameState) => k.table.sync(v, model.gameId),
+      names: session.names,
     });
     // Subscribed after drivePlayback, so a new game's batch is cancelled before the log is cleared here.
     let shownGame = model.gameId;
@@ -268,10 +271,10 @@ export function MatchScreen(props: MatchScreenProps) {
   props.escape.current = backOut;
   useEffect(() => () => { props.escape.current = null; }, []);
 
-  const name = (p: PlayerId): string => (view === null ? `Player ${p + 1}` : playerName(view, me, p));
+  const name = (p: PlayerId): string => (view === null ? `Player ${p + 1}` : playerName(view, me, p, session.names));
   const ordersOpen = canAct && view?.phase === 'AssignOrders';
   const draft = model.orders;
-  const naming = view === null ? null : new Naming(view, me);
+  const naming = view === null ? null : new Naming(view, me, session.names);
   const odds = selection.kind === 'attack' && canAct ? intent.odds : null;
   const move = canAct && view !== null && me !== null ? moveText(view, me, intent, selection) : null;
 
@@ -305,7 +308,7 @@ export function MatchScreen(props: MatchScreenProps) {
             unitName={(id) => naming?.card(id) ?? id} onChange={(d) => model.setOrders(d)} onConfirm={(d) => model.assignOrders(d)} />
         )}
         <Hud
-          view={view} me={me} layout={layout} playerName={name}
+          view={view} me={me} layout={layout} playerName={name} names={session.names}
           banner={banner?.text ?? null} bannerColor={banner?.color ?? undefined}
           playing={playingTurn(model.queue.length > 0, model.reveals)}
           thinking={model.thinking} refusal={model.refusal} error={model.error}
@@ -339,7 +342,8 @@ export function MatchScreen(props: MatchScreenProps) {
             onRoll={() => kit.dice.pressRoll()} onBegin={() => kit.dice.pressBegin()} />
         )}
         {gameOver && !props.paused && view !== null && (
-          <Result view={view} me={me} playerName={name} onRematch={props.onRematch} onMainMenu={props.onMainMenu} />
+          <Result view={view} me={me} playerName={name} onRematch={props.onRematch} onMainMenu={props.onMainMenu}
+            online={props.online} />
         )}
       </div>
     </div>

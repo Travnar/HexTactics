@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@shackle/ai": "*",
+    "@shackle/lobby": "*",
     "@shackle/protocol": "*",
     "@shackle/rules": "*",
     "preact": "^11.3.0",

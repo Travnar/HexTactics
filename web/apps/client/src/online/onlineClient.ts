@@ -81,6 +81,8 @@ export class OnlineClient {
   private _notices: readonly string[] = [];
   private _matchStart: MatchStart | null = null;
   private _closedReason: string | null = null;
+  /** The token read once per `connect()`, so every reconnect's hello says the same one. */
+  private token = '';
 
   private socket: SocketLike | null = null;
   /** Bumped for every socket; acks are only sent on the socket their message came on. */
@@ -159,10 +161,15 @@ export class OnlineClient {
     if (this._status === 'open') return Promise.resolve();
     if (this._status === 'connecting' || this._status === 'reconnecting')
       return Promise.reject(new Error('Already connecting.'));
+    // A new connection starts clean: nothing of a room this client has left survives.
     this._name = name;
     this._closedReason = null;
+    this._lastRefusal = null;
+    this._notices = [];
+    this.forgetRoom();
     this.welcomed = false;
     this.attempt = 0;
+    this.token = getToken(this.storage);
     return new Promise<void>((resolve, reject) => {
       this.connecting = { resolve, reject };
       this.setStatus('connecting');
@@ -184,10 +191,7 @@ export class OnlineClient {
   leaveRoom(): void {
     if (this._room === null && this.rejoinCode === null) return;
     this.post({ kind: 'leaveRoom' });
-    this.rejoinCode = null;
-    this.rejoining = false;
-    this._room = null;
-    this.setMatchStart(null);
+    this.forgetRoom();
     this.changed();
   }
 
@@ -263,7 +267,9 @@ export class OnlineClient {
       try { s.close(1000); } catch { /* already closed */ }
     }
     this.failPending(new Error(this._closedReason ?? 'Closed.'));
+    this.forgetRoom();
     if (this._status !== 'closed') this.setStatus('closed');
+    else this.changed();
   }
 
   // ---------- the socket ----------
@@ -281,7 +287,7 @@ export class OnlineClient {
     this.socket = s;
     s.onopen = () => {
       if (this.socket !== s) return;
-      this.rawSend(s, { kind: 'hello', protocol: PROTOCOL_VERSION, name: this._name ?? '', token: getToken(this.storage) });
+      this.rawSend(s, { kind: 'hello', protocol: PROTOCOL_VERSION, name: this._name ?? '', token: this.token });
     };
     s.onmessage = (e) => {
       if (this.socket !== s) return;
@@ -359,10 +365,19 @@ export class OnlineClient {
   private end(reason: string): void {
     this.cancelRetry();
     this._closedReason = reason;
+    this.failPending(new Error(reason));
+    this.forgetRoom();
+    this.setStatus('closed');
+  }
+
+  /** Out of any room: no room, match, acks or catch-up are kept, and there is nothing to rejoin. */
+  private forgetRoom(): void {
     this.rejoinCode = null;
     this.rejoining = false;
-    this.failPending(new Error(reason));
-    this.setStatus('closed');
+    this._room = null;
+    this._matchStart = null;
+    this.owed.clear();
+    this.cache = null;
   }
 
   private failPending(e: Error): void {
@@ -392,12 +407,18 @@ export class OnlineClient {
         c?.resolve();
         return;
       }
-      case 'goodbye':
+      case 'goodbye': {
+        // Final at once: the close event may never come on a half-dead connection, and nothing more may be sent.
         this.saidGoodbye = true;
-        this._closedReason = m.reason;
-        this.failPending(new Error(m.reason));
-        this.changed();
+        const s = this.socket;
+        this.socket = null;
+        if (s !== null) {
+          this.detach(s);
+          try { s.close(1000); } catch { /* already closed */ }
+        }
+        this.end(m.reason);
         return;
+      }
       case 'room': {
         this._room = m.room;
         this.rejoinCode = m.room.code;
@@ -440,6 +461,11 @@ export class OnlineClient {
   }
 
   private onGameMessage(m: ServerMessage): void {
+    if (m.gameId !== this.gameId) {
+      // A stray message of another game: it never touches the current game's catch-up or acks.
+      for (const fn of [...this.gameListeners]) fn(m);
+      return;
+    }
     if (this.cache === null || this.cache.gameId !== m.gameId)
       this.cache = { gameId: m.gameId, match: null, draft: null, thinking: null };
     if (m.kind === 'match') {

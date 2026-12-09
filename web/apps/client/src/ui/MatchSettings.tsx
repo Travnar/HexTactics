@@ -45,6 +45,39 @@ function Stepper(props: {
   );
 }
 
+/**
+ * The rules' own controls: rounds, army points and the draft style with its line. The match settings screen uses them,
+ * and so does the online lobby (where only the host may change them: `disabled` for everyone else).
+ */
+export function RulesControls(props: { readonly rules: MatchRules; readonly onChange: (rules: MatchRules) => void; readonly disabled?: boolean }) {
+  const { rules } = props;
+  const off = props.disabled ?? false;
+  const set = props.onChange;
+  return (
+    <>
+      <Stepper name="Rounds" value={rules.rounds} less="Fewer rounds" more="More rounds"
+        canLess={!off && rules.rounds > MIN_ROUNDS} canMore={!off && rules.rounds < MAX_MATCH_ROUNDS}
+        onStep={(d) => set({ ...rules, rounds: clamp(rules.rounds + d, MIN_ROUNDS, MAX_MATCH_ROUNDS) })} />
+      <Stepper name="Army points" value={rules.armyPoints} less="Fewer points" more="More points"
+        canLess={!off && rules.armyPoints > MIN_POINTS} canMore={!off && rules.armyPoints < MAX_POINTS}
+        onStep={(d) => set({ ...rules, armyPoints: clamp(rules.armyPoints + d * POINT_STEP, MIN_POINTS, MAX_POINTS) })} />
+      <div class="setting-row">
+        <span class="setting-caption">Draft</span>
+        <div class="choice-row" role="radiogroup" aria-label="Draft">
+          {DRAFT_STYLES.map((s) => (
+            <button type="button" class={`button choice${rules.draftStyle === s ? ' chosen' : ''}`} role="radio"
+              aria-checked={rules.draftStyle === s} title={styleText(s)} disabled={off}
+              onClick={() => { if (rules.draftStyle !== s) set({ ...rules, draftStyle: s }); }}>
+              {styleName(s)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p class="setting-note">{styleText(rules.draftStyle)}</p>
+    </>
+  );
+}
+
 export function MatchSettings(props: MatchSettingsProps) {
   const { rules, opponents } = props;
   const set = (r: MatchRules, o = opponents): void => props.onChange(r, o);
@@ -53,24 +86,7 @@ export function MatchSettings(props: MatchSettingsProps) {
       <div class="panel modal match-settings">
         <h2 class="heading">Match settings</h2>
         <p class="modal-text">Choose how this match is played. The defaults play the standard game.</p>
-        <Stepper name="Rounds" value={rules.rounds} less="Fewer rounds" more="More rounds"
-          canLess={rules.rounds > MIN_ROUNDS} canMore={rules.rounds < MAX_MATCH_ROUNDS}
-          onStep={(d) => set({ ...rules, rounds: clamp(rules.rounds + d, MIN_ROUNDS, MAX_MATCH_ROUNDS) })} />
-        <Stepper name="Army points" value={rules.armyPoints} less="Fewer points" more="More points"
-          canLess={rules.armyPoints > MIN_POINTS} canMore={rules.armyPoints < MAX_POINTS}
-          onStep={(d) => set({ ...rules, armyPoints: clamp(rules.armyPoints + d * POINT_STEP, MIN_POINTS, MAX_POINTS) })} />
-        <div class="setting-row">
-          <span class="setting-caption">Draft</span>
-          <div class="choice-row" role="radiogroup" aria-label="Draft">
-            {DRAFT_STYLES.map((s) => (
-              <button type="button" class={`button choice${rules.draftStyle === s ? ' chosen' : ''}`} role="radio"
-                aria-checked={rules.draftStyle === s} title={styleText(s)} onClick={() => set({ ...rules, draftStyle: s })}>
-                {styleName(s)}
-              </button>
-            ))}
-          </div>
-        </div>
-        <p class="setting-note">{styleText(rules.draftStyle)}</p>
+        <RulesControls rules={rules} onChange={(r) => set(r)} />
         <Stepper name="Computer opponents" value={opponents} less="Fewer opponents" more="More opponents"
           canLess={opponents > 1} canMore={opponents < props.maxOpponents}
           onStep={(d) => set(rules, clamp(opponents + d, 1, props.maxOpponents))} />

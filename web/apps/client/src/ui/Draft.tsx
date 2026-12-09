@@ -55,6 +55,10 @@ export type DraftProps = {
   /** Set under one per match. */
   readonly turn: TurnDraft | null;
   readonly onBack: () => void;
+  /** Online, drafting your own army: Start says this instead ("Use this army"). */
+  readonly startLabel?: string;
+  /** Online: the map is the lobby's, and can't be changed here. */
+  readonly mapLocked?: boolean;
 };
 
 /** `counts` as card ids in card-list order (the order figures deploy in). */
@@ -173,7 +177,7 @@ export function Draft(props: DraftProps) {
   const reason = turn === null ? validateDraft(cards, picks, rules.armyPoints, zoneSize, rules.draftStyle) : null;
   const myTurn = session !== null && draftTurn(session) === mySeat;
   const startDisabled = turn === null ? reason !== null : session !== null && (!myTurn || picks.length === 0);
-  const startText = turn === null ? 'Start' : session === null ? 'Begin draft' : 'Done drafting';
+  const startText = turn === null ? (props.startLabel ?? 'Start') : session === null ? 'Begin draft' : 'Done drafting';
   const onStartPressed = (): void => {
     if (turn === null) { props.onStart(picks); return; }
     if (session === null) { turn.onBegin(); return; }
@@ -210,7 +214,7 @@ export function Draft(props: DraftProps) {
         </label>
         <span class="bar-count">{found.length === cards.size ? `· ${cards.size} cards` : `· ${found.length} of ${cards.size} cards`}</span>
         <label class="bar-label">Map:
-          <select value={props.mapId} disabled={session !== null} aria-label="Map"
+          <select value={props.mapId} disabled={session !== null || (props.mapLocked ?? false)} aria-label="Map"
             onChange={(e) => props.onMap((e.target as HTMLSelectElement).value as MapId)}>
             {props.maps.map((m) => <option value={m.id}>{m.name}</option>)}
           </select>

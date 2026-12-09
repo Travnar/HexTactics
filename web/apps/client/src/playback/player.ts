@@ -17,6 +17,7 @@ import { type MatchModel } from '../match/matchModel';
 import { directionVector } from '../table/hexMath';
 import { type Rgba, playerColor } from '../table/visualCatalog';
 import { type LogLine } from '../ui/Log';
+import { type SeatNames } from '../ui/names';
 import {
   CARRY_LIFT, FLIGHT_CLEARANCE, FLOAT_HOLD_SHARE, FLOAT_RISE, HOP_HEIGHT, LUNGE_REACH, PACING, SINK_DEPTH, TOPPLE_DEGREES,
   scaled,
@@ -530,6 +531,8 @@ export type DriveOptions = {
    * model showed without playback (a new game, an empty batch). Sync figures, life and markers here.
    */
   readonly onShown?: (view: GameState) => void;
+  /** Players' own names (online), for the log and banners. */
+  readonly names?: SeatNames;
 };
 
 /**
@@ -560,9 +563,9 @@ export function drivePlayback(model: MatchModel, player: Player, actors: Playbac
     if (head === undefined || view === null) return;
     const mine = { batch: head as unknown, gameId: model.gameId };
     playing = mine;
-    const steps = timeline(head.events, view, me());
+    const steps = timeline(head.events, view, me(), options.names);
     // The human ended an activation: say so before the next turn's banner (Godot plays it only when interactive).
-    if (head.endedUnit !== undefined && player.interactive) steps.unshift(turnOverStep(view, me(), head.endedUnit));
+    if (head.endedUnit !== undefined && player.interactive) steps.unshift(turnOverStep(view, me(), head.endedUnit, options.names));
     void player.run(steps, actors.table, actors.hud, actors.dice, actors.sound ?? SILENT).then((done) => {
       if (playing !== mine) return;
       playing = null;

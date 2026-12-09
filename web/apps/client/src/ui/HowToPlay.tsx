@@ -1,11 +1,12 @@
 // How to play (Godot HowToPlayPanel.cs): one scrolling page of rules. The text is Godot's, word for word, with the numbers
-// taken from the rules' constants, except the Controls section, which names the browser's controls. Godot's "Playing
-// online" section (hosting on a port, Tailscale) is left out: online play isn't in the browser game yet.
+// taken from the rules' constants, except the Controls section, which names the browser's controls, and "Playing online",
+// which tells of room links instead of Godot's ports and addresses (and only where this build has online play).
 import {
   ARMY_POINT_BUDGET, AURA_BONUS, AURA_RANGE, BEHIND_BONUS_DICE, COFFER_SALVE, COFFER_SNARE, DISENGAGE_DICE,
   HEIGHT_BONUS_DICE, INITIATIVE_DIE_SIDES, MAX_FALL_DICE, MAX_ROUNDS, MEND_HEAL, OMEN_DIE_SIDES, ORDERS_PER_ROUND,
   SAFE_DROP, SHRINE_BONUS, SPITE_WOUNDS,
 } from '@shackle/rules';
+import { onlineEnabled } from '../online/route';
 import { Modal } from './Modal';
 
 /** The sections, each a heading and its paragraph. */
@@ -132,16 +133,24 @@ export const RULES_TEXT: readonly (readonly [string, string])[] = [
     'Left-click a highlighted figure to choose it. Blue hexes are moves: click once to preview the path, again to move. '
     + 'Red hexes are targets: click one to see the odds, then Roll. Right-drag orbits the camera, middle-drag or the arrow '
     + 'keys pan, and the wheel zooms. Hold E to see from a figure\'s eye level. Esc backs out of a choice or pauses the game.'],
-  ['Playing online',
-    'Coming soon.'],
 ];
+
+/** How online play works, shown where this build has it. */
+export const ONLINE_TEXT: readonly [string, string] = ['Playing online',
+  'Choose Play online, type your name and create a room. Copy the room link and send it to your friends: opening it '
+  + 'takes them straight to your lobby, where they type a name and sit down. As the host you open, close or give seats '
+  + 'to the computer, put players on teams, and set the map and the match settings; everyone drafts an army (or, under '
+  + 'one per match, the host starts the turn draft) and presses Ready, and then you start the match. If someone drops '
+  + 'out, the computer plays their seat until they open the link again. After the match the host can call a rematch or '
+  + 'take everyone back to the lobby. New link makes a fresh code, so the old link stops working.'];
+
 
 export function HowToPlay(props: { readonly onClose: () => void }) {
   return (
     <Modal width={720} label="How to play" class="how-to-play">
       <h2 class="heading">How to play</h2>
       <div class="rules-text">
-        {RULES_TEXT.map(([heading, text]) => (
+        {(onlineEnabled() ? [...RULES_TEXT, ONLINE_TEXT] : RULES_TEXT).map(([heading, text]) => (
           <section>
             <h3>{heading}</h3>
             <p>{text}</p>

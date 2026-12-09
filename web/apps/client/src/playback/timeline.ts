@@ -11,7 +11,7 @@ import {
   cofferFaceName, playerColor, shrineColor, shrineName,
 } from '../table/visualCatalog';
 import { type SoundId } from '../audio/soundBank';
-import { numeral, playerName, unitCardName } from '../ui/names';
+import { type SeatNames, numeral, playerName, unitCardName } from '../ui/names';
 import { LARGE_HOP_FACTOR, PACING } from './pacing';
 
 /** A figure's place on the table: its head hex, a large figure's tail, and its facing. */
@@ -131,7 +131,7 @@ type Tracked = { hex: Hex; tail: Hex | null; facing: number; readonly owner: Pla
  * computer play (no one is "you" then).
  */
 export class Naming {
-  constructor(private readonly view: GameState, private readonly me: PlayerId | null) {}
+  constructor(private readonly view: GameState, private readonly me: PlayerId | null, private readonly names?: SeatNames) {}
 
   /** "P2", as the log names a player. */
   tag(p: PlayerId): string {
@@ -140,7 +140,7 @@ export class Naming {
 
   /** "You", "Computer", "Computer 2", or "Player 3" when watching (names.ts, as the HUD words it). */
   player(p: PlayerId): string {
-    return playerName(this.view, this.me, p);
+    return playerName(this.view, this.me, p, this.names);
   }
 
   private isYou(p: PlayerId): boolean {
@@ -197,9 +197,9 @@ function cofferColor(face: CofferFace): Rgba {
 }
 
 /** "Warden Halveth's turn is over": the banner after the human ends an activation, before the next turn's. */
-export function turnOverStep(before: GameState, me: PlayerId | null, unitId: string): Step {
+export function turnOverStep(before: GameState, me: PlayerId | null, unitId: string, names?: SeatNames): Step {
   return {
-    kind: 'banner', text: `${new Naming(before, me).unit(unitId)}'s turn is over`, color: null, reveal: null,
+    kind: 'banner', text: `${new Naming(before, me, names).unit(unitId)}'s turn is over`, color: null, reveal: null,
     durationSec: PACING.BANNER, event: 0,
   };
 }
@@ -208,8 +208,8 @@ export function turnOverStep(before: GameState, me: PlayerId | null, unitId: str
  * The steps that play `events`, starting from `before` (the view the table shows now) as seen by `me` (null when
  * watching). One or more steps per event, in the order and with the waits of Godot's EventPlayer.
  */
-export function timeline(events: readonly GameEvent[], before: GameState, me: PlayerId | null): Step[] {
-  const name = new Naming(before, me);
+export function timeline(events: readonly GameEvent[], before: GameState, me: PlayerId | null, names?: SeatNames): Step[] {
+  const name = new Naming(before, me, names);
   const tracked = new Map<number, Tracked>();
   for (const f of before.figures.values()) {
     const owner = before.units.get(f.unitId)?.owner ?? 0;

@@ -8,13 +8,15 @@ import { type GameState, type PlayerId, activeOrderIndex, activePlayer } from '@
 import { BANNER } from '../playback/pacing';
 import { type MarkerReveal } from '../match/matchModel';
 import { type Layout, type Rect } from './layout';
-import { numeral, seatCss, unitName, whoseTurn } from './names';
+import { type SeatNames, numeral, seatCss, unitName, whoseTurn } from './names';
 
 export type HudProps = {
   readonly view: GameState | null;
   readonly me: PlayerId | null;
   readonly layout: Layout;
   readonly playerName: (p: PlayerId) => string;
+  /** Players' own names (online), for the turn line. */
+  readonly names?: SeatNames;
   /** The turn banner's text, while it is up. */
   readonly banner: string | null;
   /** The banner's colour (a player's), or the heading gold. */
@@ -57,21 +59,21 @@ export function playingTurn(playing: boolean, reveals: readonly MarkerReveal[]):
 
 /** "Round 2 of 8", and the second line: whose turn with the order and unit, assigning orders, or game over. */
 export function statusLines(
-  view: GameState, me: PlayerId | null, playing: PlayingTurn | null = null,
+  view: GameState, me: PlayerId | null, playing: PlayingTurn | null = null, names?: SeatNames,
 ): { round: string; line: string; color: string | null } {
   const round = `Round ${view.round} of ${view.rules.rounds}`;
   if (view.phase === 'GameOver') return { round: 'Game over', line: '', color: null };
   if (playing !== null) {
     return {
       round, color: seatCss(playing.player),
-      line: `${whoseTurn(view, me, playing.player)}: Order ${numeral(playing.orderIndex)}, ${unitName(view, playing.unitId)}`,
+      line: `${whoseTurn(view, me, playing.player, names)}: Order ${numeral(playing.orderIndex)}, ${unitName(view, playing.unitId)}`,
     };
   }
   if (view.phase === 'Turns' && view.current !== null) {
     const p = activePlayer(view);
     return {
       round, color: seatCss(p),
-      line: `${whoseTurn(view, me, p)}: Order ${numeral(activeOrderIndex(view))}, ${unitName(view, view.current.unitId)}`,
+      line: `${whoseTurn(view, me, p, names)}: Order ${numeral(activeOrderIndex(view))}, ${unitName(view, view.current.unitId)}`,
     };
   }
   return { round, line: view.phase === 'AssignOrders' ? 'Assigning orders' : '', color: null };
@@ -79,7 +81,7 @@ export function statusLines(
 
 export function Hud(props: HudProps) {
   const { view, layout } = props;
-  const status = view === null ? null : statusLines(view, props.me, props.playing ?? null);
+  const status = view === null ? null : statusLines(view, props.me, props.playing ?? null, props.names);
   // One line under the status: a failure first, then a refusal, then the computer thinking, then the hint.
   // A failed room leaves the match stuck: say where the way out is.
   const note = props.error !== null ? { text: `${props.error} ${ERROR_WAY_OUT}`, tone: 'problem' }

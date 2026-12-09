@@ -73,9 +73,9 @@ afterEach(() => cleanup());
 describe('the app', () => {
   it('title → match settings → draft → match with a preset army', async () => {
     const { sessions } = start();
-    expect(screen.getByRole('button', { name: /Play online/ })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: /Play online/ })).toHaveProperty('disabled', false);
     expect(screen.getByRole('button', { name: /Map builder/ })).toHaveProperty('disabled', true);
-    expect(screen.getAllByText(/coming soon/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/coming soon/i).length).toBe(1);
     click('Play against the computer');
     expect(screen.getByRole('heading', { name: 'Match settings' })).toBeTruthy();
     click('Continue');

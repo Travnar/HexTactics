@@ -1,6 +1,7 @@
 // The pause menu over a match (Godot PauseMenu.cs, offline): Resume, Restart match, Settings, How to play and Main menu.
 // Restart and Main menu ask first, since both throw the match away. While it is up the match is paused: playback holds
-// and the room runs no computer moves (the match screen does that).
+// and the room runs no computer moves (the match screen does that). Online (`online`) the match goes on at the server
+// while you pause, and Leave room takes the place of Restart match (and of Main menu, which would do the same).
 import { Confirm, Modal } from './Modal';
 
 export type PauseMenuProps = {
@@ -12,9 +13,27 @@ export type PauseMenuProps = {
 };
 
 /** The question a pause-menu choice is waiting on, if any (Esc closes it first: see the app). */
-export type PauseAsk = 'restart' | 'mainMenu' | null;
+export type PauseAsk = 'restart' | 'mainMenu' | 'leave' | null;
 
-export function PauseMenu(props: PauseMenuProps & { readonly ask: PauseAsk; readonly onAsk: (a: PauseAsk) => void }) {
+export function PauseMenu(props: PauseMenuProps & { readonly ask: PauseAsk; readonly onAsk: (a: PauseAsk) => void; readonly online?: boolean }) {
+  if (props.ask === 'leave')
+    return (
+      <Confirm title="Leave room" text="Leave this room? The computer plays your seat until you open the room link again."
+        ok="Leave" cancel="Stay" onOk={() => { props.onAsk(null); props.onMainMenu(); }} onCancel={() => props.onAsk(null)} />
+    );
+  if (props.online)
+    return (
+      <Modal width={340} label="Paused">
+        <h2 class="heading">Paused</h2>
+        <p class="modal-text center">The match goes on while this menu is open.</p>
+        <div class="menu-column">
+          <button type="button" class="button menu-button" onClick={props.onResume} autoFocus>Resume</button>
+          <button type="button" class="button menu-button" onClick={() => props.onAsk('leave')}>Leave room</button>
+          <button type="button" class="button menu-button" onClick={props.onSettings}>Settings</button>
+          <button type="button" class="button menu-button" onClick={props.onHowToPlay}>How to play</button>
+        </div>
+      </Modal>
+    );
   if (props.ask === 'restart')
     return (
       <Confirm title="Restart match" text="Start this match over? The armies and the map stay the same; the dice don't."

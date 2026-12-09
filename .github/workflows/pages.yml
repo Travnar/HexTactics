@@ -36,6 +36,8 @@ jobs:
         run: npm run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
+          # GitHub Pages has no game server: build without online play.
+          VITE_ONLINE: '0'
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/apps/client/dist

@@ -8,16 +8,20 @@ import { type MatchRules, DEFAULT_MATCH_RULES, draftTurn } from '@shackle/rules'
 import { soundBank } from './audio/soundBank';
 import { type MapId, loadGameData, mapById } from './data';
 import { type BackdropFactory, type TableFactory, threeBackdrop, threeTable } from './match/matchTable';
-import { type MatchSession, closeSession, openSession } from './match/session';
+import { type MatchSession, type OnlineSession, closeSession, openSession } from './match/session';
+import { OnlineClient } from './online/onlineClient';
+import { type Route, onlineEnabled, parseRoute } from './online/route';
 import { roomPacing } from './playback/pacing';
 import { type AiRunner, WorkerAiRunner } from './room/aiRunner';
 import { type LocalRoomPacing } from './room/localRoom';
 import { randomSeed } from './room/seed';
 import { type Settings, type SettingsStore, browserStore, loadSettings, saveSettings } from './settings';
 import { PortraitStudio } from './table/portraits';
+import { Backdrop } from './ui/Backdrop';
 import { Draft } from './ui/Draft';
 import { HowToPlay } from './ui/HowToPlay';
 import { MatchScreen } from './ui/MatchScreen';
+import { OnlineFlow } from './ui/OnlineFlow';
 import { MAX_OPPONENTS, MatchSettings } from './ui/MatchSettings';
 import { type PauseAsk, PauseMenu } from './ui/PauseMenu';
 import { PortraitContext } from './ui/portraits';
@@ -54,23 +58,19 @@ export type AppOptions = {
   readonly makePortraits?: () => PortraitStudio;
   /** Autoplay (src/dev/autoplay.ts): open straight onto a match with every seat a computer, at this game speed. */
   readonly autoplay?: AutoplayStart;
+  /** Each online visit's connection (an OnlineClient to this page's server by default; tests script its socket). */
+  readonly makeOnlineClient?: () => OnlineClient;
+  /** Whether online play is on (by default: unless the build says VITE_ONLINE=0). */
+  readonly online?: boolean;
+  /** Told of each online match screen as it opens (tests). */
+  readonly onOnlineSession?: (session: OnlineSession) => void;
 };
 
 /** An all-computer match to open at once: the map, the computer seats besides the first, and the game speed. */
 export type AutoplayStart = { readonly mapId: MapId; readonly opponents: number; readonly speed: number };
 
-type ScreenId = 'title' | 'setup' | 'draft' | 'match';
+type ScreenId = 'title' | 'setup' | 'draft' | 'match' | 'online';
 type Overlay = 'settings' | 'howto' | null;
-
-/** The board circling slowly behind the title, match settings and draft. */
-function Backdrop(props: { readonly mapId: MapId; readonly make: BackdropFactory }) {
-  const host = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const b = props.make(host.current!, mapById(props.mapId).board);
-    return () => b.dispose();
-  }, [props.mapId]);
-  return <div ref={host} class="backdrop" />;
-}
 
 export function App(props: { readonly options?: AppOptions }) {
   const o = props.options ?? {};
@@ -82,7 +82,11 @@ export function App(props: { readonly options?: AppOptions }) {
   const seed = o.seed ?? randomSeed;
 
   const auto = o.autoplay ?? null;
-  const [screen, setScreen] = useState<ScreenId>(auto === null ? 'title' : 'match');
+  const online = o.online ?? onlineEnabled();
+  // A room link (`<base>r/<CODE>`) opens online play at once, or says why it can't.
+  const [route, setRoute] = useState<Route>(() => (auto === null ? parseRoute(location.pathname) : { kind: 'none' }));
+  const [screen, setScreen] = useState<ScreenId>(auto !== null ? 'match' : route.kind !== 'none' ? 'online' : 'title');
+  const onlineEscape = useRef<(() => void) | null>(null);
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [settings, setSettings] = useState<Settings>(() => {
     const s = loadSettings(store);
@@ -183,6 +187,9 @@ export function App(props: { readonly options?: AppOptions }) {
         setScreen('title');
         now.screen = 'title';
         return;
+      case 'online':
+        onlineEscape.current?.();
+        return;
       default:
         return;
     }
@@ -226,7 +233,7 @@ export function App(props: { readonly options?: AppOptions }) {
     };
   }, [rules.draftStyle, screen, session, session?.model.draft, session?.model.error, session?.model.refusal, opponents]);
 
-  const backdrop = screen !== 'match';
+  const backdrop = screen !== 'match' && screen !== 'online';
 
   return (
     <PortraitContext.Provider value={portraits}>
@@ -235,7 +242,8 @@ export function App(props: { readonly options?: AppOptions }) {
       {screen === 'title' && overlay === null && (
         <Title
           onPlay={() => { setRules(DEFAULT_MATCH_RULES); setOpponents(1); setScreen('setup'); }}
-          onHowToPlay={() => setOverlay('howto')} onSettings={() => setOverlay('settings')} />
+          onHowToPlay={() => setOverlay('howto')} onSettings={() => setOverlay('settings')}
+          onPlayOnline={online ? () => setScreen('online') : undefined} />
       )}
       {screen === 'setup' && (
         <MatchSettings rules={rules} opponents={opponents} maxOpponents={maxOpponents}
@@ -264,6 +272,13 @@ export function App(props: { readonly options?: AppOptions }) {
         <MatchScreen session={session} settings={settings} paused={paused} makeTable={makeTable}
           instant={o.instantPlayback ?? false} pacing={o.pacing} escape={matchEscape}
           onRematch={restart} onMainMenu={toMainMenu} />
+      )}
+      {screen === 'online' && (
+        <OnlineFlow makeClient={o.makeOnlineClient ?? (() => new OnlineClient())} data={data} route={route} enabled={online}
+          store={store} settings={settings} makeTable={makeTable} makeBackdrop={makeBackdrop}
+          instant={o.instantPlayback ?? false} pacing={o.pacing} overlayOpen={overlay !== null}
+          onSettings={() => setOverlay('settings')} onHowToPlay={() => setOverlay('howto')} escape={onlineEscape}
+          onExit={() => { setRoute({ kind: 'none' }); setScreen('title'); }} onSession={o.onOnlineSession} />
       )}
       {screen === 'match' && paused && overlay === null && (
         <PauseMenu ask={pauseAsk} onAsk={setPauseAsk}
