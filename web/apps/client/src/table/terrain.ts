@@ -272,6 +272,13 @@ export class TerrainGroup extends THREE.Group {
   private readonly zones = new THREE.Group();
   private readonly zoneGeometry: THREE.BufferGeometry;
   private readonly zoneMaterials = new Map<string, THREE.Material>();
+  /** The shrine mark standing on each hex (by hex key), and the shrine it shows. */
+  private readonly shrineMarks = new Map<string, { readonly shrine: Shrine; readonly root: THREE.Object3D }>();
+  /** The sealed coffer piece on each hex that has one, by hex key. */
+  private readonly cofferPieces = new Map<string, THREE.Object3D>();
+  private readonly shrineMaterials = new Map<Shrine, [THREE.Material, THREE.Material]>();
+  private shrineDisc: THREE.BufferGeometry | null = null;
+  private shrineRing: THREE.BufferGeometry | null = null;
   private disposed = false;
 
   constructor(readonly board: Board, readonly catalog: VisualCatalog = visualCatalog) {
@@ -347,6 +354,46 @@ export class TerrainGroup extends THREE.Group {
 
   hideZones(): void {
     this.zones.clear();
+  }
+
+  /** The coffer piece built on `hex`, if the map has a coffer there (playback hides it as it breaks open). */
+  cofferAt(hex: Hex): THREE.Object3D | undefined {
+    return this.cofferPieces.get(`${hex.q},${hex.r}`);
+  }
+
+  /** The shrine the board shows on `hex` now ('None' for none). */
+  shrineAt(hex: Hex): Shrine {
+    return this.shrineMarks.get(`${hex.q},${hex.r}`)?.shrine ?? 'None';
+  }
+
+  /**
+   * Shows `shrine` on `hex` (or takes the mark away for 'None'): a coffer whose stone turns its hex into a shrine for
+   * good (EventPlayer.cs `Board.Refresh`). A hex off the board is ignored.
+   */
+  setShrine(hex: Hex, shrine: Shrine): void {
+    const key = `${hex.q},${hex.r}`;
+    const was = this.shrineMarks.get(key);
+    if ((was?.shrine ?? 'None') === shrine) return;
+    if (was !== undefined) {
+      was.root.removeFromParent();
+      this.shrineMarks.delete(key);
+    }
+    const t = tileAt(this.board, hex);
+    if (shrine === 'None' || t === undefined) return;
+    const [discMat, ringMat] = this.shrineMats(shrine);
+    const at = hexToWorld(t.hex);
+    const root = new THREE.Group();
+    root.name = `Shrine_${t.hex.q}_${t.hex.r}`;
+    root.position.set(at.x, topY(t) + SHRINE_LIFT, at.z);
+    root.add(new THREE.Mesh(this.shrineDisc!, discMat), new THREE.Mesh(this.shrineRing!, ringMat));
+    root.children.forEach((m) => { (m as THREE.Mesh).receiveShadow = true; });
+    this.add(root);
+    this.shrineMarks.set(key, { shrine, root });
+  }
+
+  /** Puts every shrine back as the built board has them (a new game on the same map). */
+  resetShrines(): void {
+    for (const t of this.board.tiles.values()) this.setShrine(t.hex, t.shrine);
   }
 
   dispose(): void {
@@ -447,23 +494,10 @@ export class TerrainGroup extends THREE.Group {
   /** Shrine runes and coffers on their hex tops. */
   private buildMarks(): void {
     const c = this.catalog;
-    const disc = this.own(new THREE.CylinderGeometry(HEX_SIZE * 0.5, HEX_SIZE * 0.5, 0.01, 32));
-    const ring = this.own(new THREE.TorusGeometry(HEX_SIZE * 0.57, HEX_SIZE * 0.05, 6, 32).rotateX(Math.PI / 2).scale(1, 0.25, 1));
-    const shrineMaterials = new Map<Shrine, [THREE.Material, THREE.Material]>();
-    const shrineMats = (s: Shrine): [THREE.Material, THREE.Material] => {
-      let m = shrineMaterials.get(s);
-      if (!m) {
-        const color = c.shrineColor(s);
-        m = [
-          this.own(new THREE.MeshStandardMaterial({
-            color: threeColor(darkened(color, 0.6)), emissive: threeColor(color), emissiveIntensity: 0.35, roughness: 0.6,
-          })),
-          this.own(new THREE.MeshBasicMaterial({ color: threeColor(color) })),
-        ];
-        shrineMaterials.set(s, m);
-      }
-      return m;
-    };
+    this.shrineDisc = this.own(new THREE.CylinderGeometry(HEX_SIZE * 0.5, HEX_SIZE * 0.5, 0.01, 32));
+    this.shrineRing = this.own(
+      new THREE.TorusGeometry(HEX_SIZE * 0.57, HEX_SIZE * 0.05, 6, 32).rotateX(Math.PI / 2).scale(1, 0.25, 1),
+    );
 
     // A sealed coffer: dark wood bound in iron, with a pale glow at the lock.
     const w = 0.46, d = 0.32, h = 0.24;
@@ -480,15 +514,7 @@ export class TerrainGroup extends THREE.Group {
     for (const t of this.board.tiles.values()) {
       const at = hexToWorld(t.hex);
       const top = topY(t);
-      if (t.shrine !== 'None') {
-        const [discMat, ringMat] = shrineMats(t.shrine);
-        const root = new THREE.Group();
-        root.name = `Shrine_${t.hex.q}_${t.hex.r}`;
-        root.position.set(at.x, top + SHRINE_LIFT, at.z);
-        root.add(new THREE.Mesh(disc, discMat), new THREE.Mesh(ring, ringMat));
-        root.children.forEach((m) => { (m as THREE.Mesh).receiveShadow = true; });
-        this.add(root);
-      }
+      this.setShrine(t.hex, t.shrine);
       if (t.coffer) {
         const root = new THREE.Group();
         root.name = `Coffer_${t.hex.q}_${t.hex.r}`;
@@ -511,8 +537,24 @@ export class TerrainGroup extends THREE.Group {
         root.add(l);
         root.traverse((o) => { if (o instanceof THREE.Mesh) { o.castShadow = true; o.receiveShadow = true; } });
         this.add(root);
+        this.cofferPieces.set(`${t.hex.q},${t.hex.r}`, root);
       }
     }
+  }
+
+  private shrineMats(s: Shrine): [THREE.Material, THREE.Material] {
+    let m = this.shrineMaterials.get(s);
+    if (!m) {
+      const color = this.catalog.shrineColor(s);
+      m = [
+        this.own(new THREE.MeshStandardMaterial({
+          color: threeColor(darkened(color, 0.6)), emissive: threeColor(color), emissiveIntensity: 0.35, roughness: 0.6,
+        })),
+        this.own(new THREE.MeshBasicMaterial({ color: threeColor(color) })),
+      ];
+      this.shrineMaterials.set(s, m);
+    }
+    return m;
   }
 
   /** The Kenney trees, boulders and peaks: picked and turned by the hex hash, recolored by material name. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  type Figure, type GameEvent, type GameState, type Hex, DIRECTIONS, cardOf, flies, fromOffsetOddR, hexAdd, toward,
+  type CofferFace, type Figure, type GameEvent, type GameState, type Hex, type PlayerId, DIRECTIONS, cardOf, flies, fromOffsetOddR, hexAdd, toward,
 } from '@shackle/rules';
 import { P, flat, place, twoPlayer } from '../../../packages/rules/test/helpers/testGames';
 import { PACING, paced, scaled } from '../src/playback/pacing';
@@ -135,6 +135,15 @@ describe('timeline', () => {
     expect(timeline([sample.InitiativeRolled], s, P(0)).find((x) => x.log)!.log).toBe('Initiative: P1 (12), P2 (5)');
     // the initiative line waits for the roll, so it doesn't tell you the result before you roll
     expect(kinds(timeline([sample.InitiativeRolled], s, P(0)))).toEqual(['dice', 'log']);
+    // only a roll the viewer is in is theirs to throw
+    const initiative = (me: PlayerId | null) => {
+      const d = timeline([sample.InitiativeRolled], s, me).find((x) => x.kind === 'dice')!;
+      return d.kind === 'dice' && d.dice.mode === 'initiative' ? d.dice.mine : null;
+    };
+    expect([initiative(P(0)), initiative(P(2)), initiative(null)]).toEqual([true, false, false]);
+    // a coffer's shrine stone makes the step say which shrine the hex becomes
+    const coffer = (face: CofferFace) => timeline([{ ...sample.CofferOpened, face } as GameEvent], s, P(0)).find((x) => x.kind === 'coffer');
+    expect([coffer('Ember'), coffer('Salve')].map((x) => (x?.kind === 'coffer' ? x.shrine : null))).toEqual(['Ember', 'None']);
     expect(timeline([sample.GameEnded], s, P(0)).find((x) => x.kind === 'banner')!.sound).toBe('victory');
     expect(timeline([sample.GameEnded], s, P(1)).find((x) => x.kind === 'banner')!.sound).toBe('defeat');
   });

@@ -150,6 +150,27 @@ describe('Player', () => {
     expect(a.table.calls).toEqual(expect.arrayContaining([`walk ${mine.id}`, `idle ${mine.id}`]));
   });
 
+  it('an initiative roll you are not in (you are out of the game) throws and begins on its own', async () => {
+    const { s } = setUp();
+    const a = actors(s);
+    const player = new Player({ interactive: true });
+    const theirs: GameEvent = { type: 'InitiativeRolled', rolls: new Map([[P(1), 14], [P(2), 6]]), turnOrder: [P(1), P(2)] };
+    let done = false;
+    void player.run(timeline([theirs], s, P(0)), a.table, a.hud, a.dice, a.sound).then(() => { done = true; });
+    await flush();
+    expect(a.dice.rolls).toEqual([{ kind: 'initiative', wait: false }]);
+    a.dice.release();
+    await flush();
+    expect(done).toBe(true);
+    expect(a.dice.autoAdvance).toBe(false); // put back for the next roll
+    // a roll you are in still waits for your Roll and Begin
+    const yours: GameEvent = { type: 'InitiativeRolled', rolls: new Map([[P(0), 14], [P(1), 6]]), turnOrder: [P(0), P(1)] };
+    void player.run(timeline([yours], s, P(0)), a.table, a.hud, a.dice, a.sound);
+    await flush();
+    expect(a.dice.rolls[1]).toEqual({ kind: 'initiative', wait: true });
+    a.dice.release();
+  });
+
   it('durations halve at game speed 2', async () => {
     const { s } = setUp();
     const a = actors(s);

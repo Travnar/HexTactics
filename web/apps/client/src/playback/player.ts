@@ -10,7 +10,7 @@
 // `drivePlayback` connects a Player to a MatchModel: it plays the head batch from the view the model shows, then calls
 // `playbackFinished()` exactly once (also after a skip), and never for a batch of a game the model has left.
 import {
-  type DieFace, type GameState, type Hex, type PlayerId, blades, shields,
+  type DieFace, type GameState, type Hex, type PlayerId, type Shrine, blades, shields,
 } from '@shackle/rules';
 import { type SoundId } from '../audio/soundBank';
 import { type MatchModel } from '../match/matchModel';
@@ -67,8 +67,8 @@ export interface TableActor {
   floatText(text: FloatText): EffectHandle;
   /** Lights a special attack's area (null clears it). */
   highlight(area: readonly Hex[] | null): void;
-  /** A sealed coffer on `at` has broken open. */
-  openCoffer(at: Hex): void;
+  /** A sealed coffer on `at` has broken open; its stone may have made the hex a shrine ('None' if not). */
+  openCoffer(at: Hex, shrine: Shrine): void;
   /** A fallen figure stands again on `at`, facing `facing`; false if it can't be shown. */
   raise(id: number, at: Hex, facing: number): boolean;
   /** The game speed the figures' own animations run at (0 while paused). */
@@ -337,7 +337,7 @@ export class Player {
         await this.wait(step.durationSec);
         break;
       case 'coffer':
-        table.openCoffer(step.at);
+        table.openCoffer(step.at, step.shrine);
         await this.wait(step.durationSec);
         break;
       case 'wound':
@@ -443,8 +443,15 @@ export class Player {
         } else if (d.mode === 'omen') {
           await dice.rollOmen(d.value, d.needed, { title: d.title, success: d.success });
         } else {
-          await dice.rollInitiative(d.rolls.map((r) => ({ player: r.player, value: r.value, color: playerColor(r.player), name: r.name })),
-            { turnOrder: d.turnOrder });
+          // A roll the viewer isn't in (they are out of the game) throws and begins on its own.
+          const auto = dice.autoAdvance;
+          dice.autoAdvance = !this.interactive || !d.mine;
+          try {
+            await dice.rollInitiative(d.rolls.map((r) => ({ player: r.player, value: r.value, color: playerColor(r.player), name: r.name })),
+              { turnOrder: d.turnOrder });
+          } finally {
+            dice.autoAdvance = auto;
+          }
         }
         break;
       }

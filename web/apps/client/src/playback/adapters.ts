@@ -2,7 +2,7 @@
 // a DiceActor as it stands. The HUD actor is a few callbacks into the match screen's Preact state (see dev/playbackPreview).
 import * as THREE from 'three';
 import {
-  type Figure, type GameState, type Hex, type UnitCard, figure, tileAt,
+  type Figure, type GameState, type Hex, type Shrine, type UnitCard, figure, tileAt,
 } from '@shackle/rules';
 import { NO_INTENT } from '../match/turnIntent';
 import { FigureView } from '../table/figures';
@@ -102,6 +102,7 @@ export class FigureTable implements TableActor {
     this.board = view.board;
     this.units = view.units;
     this.standing = view.figures;
+    this.markBoard(view.board);
     for (const [id, v] of this.views) {
       const f = view.figures.get(id);
       const unit = f === undefined ? undefined : view.units.get(f.unitId);
@@ -145,11 +146,12 @@ export class FigureTable implements TableActor {
     return null;
   }
 
-  /** Takes every figure off and shows every coffer again: a new game. */
+  /** Takes every figure off and shows every coffer and shrine as the map has them again: a new game. */
   clear(): void {
     for (const [id, v] of [...this.views]) this.drop(id, v);
     for (const piece of this.openedCoffers) piece.visible = true;
     this.openedCoffers.length = 0;
+    this.table.terrain?.resetShrines();
     this.highlight(null);
   }
 
@@ -293,13 +295,11 @@ export class FigureTable implements TableActor {
     this.highlight_.show({ ...NO_INTENT.highlights, area: [...area] });
   }
 
-  openCoffer(at: Hex): void {
-    // The coffer piece on the hex goes (the terrain was built from a board where it was still sealed).
-    const piece = this.table.terrain?.getObjectByName(`Coffer_${at.q}_${at.r}`);
-    if (piece !== undefined) {
-      piece.visible = false;
-      this.openedCoffers.push(piece);
-    }
+  openCoffer(at: Hex, shrine: Shrine): void {
+    // The coffer piece on the hex goes (the terrain was built from a board where it was still sealed), and a shrine
+    // stone turns the hex into that shrine for good (EventPlayer.cs `Board.Refresh`).
+    this.hideCoffer(at);
+    if (shrine !== 'None') this.table.terrain?.setShrine(at, shrine);
   }
 
   raise(id: number, at: Hex, facing: number): boolean {
@@ -323,6 +323,24 @@ export class FigureTable implements TableActor {
   }
 
   // ---------- helpers ----------
+
+  /** Brings the coffers and shrines on the table in line with `board` (a skipped or instant batch, or a resync). */
+  private markBoard(board: GameState['board']): void {
+    const terrain = this.table.terrain;
+    if (terrain === null) return;
+    for (const t of board.tiles.values()) {
+      if (!t.coffer) this.hideCoffer(t.hex);
+      if (terrain.shrineAt(t.hex) !== t.shrine) terrain.setShrine(t.hex, t.shrine);
+    }
+  }
+
+  private hideCoffer(at: Hex): void {
+    const piece = this.table.terrain?.cofferAt(at);
+    if (piece !== undefined && piece.visible) {
+      piece.visible = false;
+      this.openedCoffers.push(piece);
+    }
+  }
 
   private add(f: Figure): FigureView | null {
     const unit = this.units.get(f.unitId);

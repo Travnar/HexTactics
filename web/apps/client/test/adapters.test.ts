@@ -1,9 +1,11 @@
+// @vitest-environment jsdom
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { type Figure, type GameState, type UnitCard } from '@shackle/rules';
+import { type Figure, type GameState, type Shrine, type UnitCard, boardWith, tileAt } from '@shackle/rules';
 import { flat, twoPlayer } from '../../../packages/rules/test/helpers/testGames';
 import { FigureTable } from '../src/playback/adapters';
 import { type FigureView } from '../src/table/figures';
+import { TerrainGroup } from '../src/table/terrain';
 
 /** A figure view that records what it was built for and what it played. */
 type Fake = FigureView & { readonly built: { unitId: string; cardId: string; owner: string }; readonly played: string[]; gone: boolean };
@@ -25,7 +27,7 @@ function fakes(): { made: Fake[]; factory: (f: Figure, card: UnitCard) => Figure
   return { made, factory };
 }
 
-function table(terrain: THREE.Group | null = null) {
+function table(terrain: TerrainGroup | null = null) {
   const { made, factory } = fakes();
   const scene = { scene: new THREE.Scene(), terrain } as unknown as ConstructorParameters<typeof FigureTable>[0];
   return { made, figures: new FigureTable(scene, twoPlayer(1n, flat(14, 10)).cards, factory) };
@@ -112,18 +114,59 @@ describe('FigureTable', () => {
   });
 
   it('shows the opened coffers again in a new game', () => {
-    const terrain = new THREE.Group();
-    const coffer = new THREE.Group();
-    coffer.name = 'Coffer_2_3';
-    terrain.add(coffer);
-    const s = twoPlayer(1n, flat(14, 10));
+    const { s, terrain } = cofferGame();
+    const coffer = terrain.cofferAt(COFFER)!;
     const { figures } = table(terrain);
     figures.sync(s, 1);
-    figures.openCoffer({ q: 2, r: 3 });
+    figures.openCoffer(COFFER, 'None');
     expect(coffer.visible).toBe(false);
-    figures.sync(s, 1);
+    figures.sync(opened(s, 'None'), 1);
     expect(coffer.visible).toBe(false);
     figures.sync(s, 2);
     expect(coffer.visible).toBe(true);
   });
+
+  it('a coffer whose stone makes a shrine shows the shrine, and a new game takes it away', () => {
+    const { s, terrain } = cofferGame();
+    const { figures } = table(terrain);
+    figures.sync(s, 1);
+    expect(terrain.getObjectByName(`Shrine_${COFFER.q}_${COFFER.r}`)).toBeUndefined();
+    figures.openCoffer(COFFER, 'Ember');
+    expect(terrain.getObjectByName(`Shrine_${COFFER.q}_${COFFER.r}`)).toBeDefined();
+    expect(terrain.shrineAt(COFFER)).toBe('Ember');
+    expect(terrain.cofferAt(COFFER)!.visible).toBe(false);
+    // the view after the batch agrees, so the sync keeps it
+    figures.sync(opened(s, 'Ember'), 1);
+    expect(terrain.shrineAt(COFFER)).toBe('Ember');
+    figures.sync(s, 2);
+    expect(terrain.getObjectByName(`Shrine_${COFFER.q}_${COFFER.r}`)).toBeUndefined();
+    expect(terrain.cofferAt(COFFER)!.visible).toBe(true);
+  });
+
+  it('a sync alone (a skipped batch) shows a shrine an opened coffer made', () => {
+    const { s, terrain } = cofferGame();
+    const { figures } = table(terrain);
+    figures.sync(s, 1);
+    figures.sync(opened(s, 'Iron'), 1);
+    expect(terrain.shrineAt(COFFER)).toBe('Iron');
+    expect(terrain.getObjectByName(`Shrine_${COFFER.q}_${COFFER.r}`)).toBeDefined();
+    expect(terrain.cofferAt(COFFER)!.visible).toBe(false);
+  });
 });
+
+const COFFER = { q: 4, r: 3 };
+
+/** A two-player game on a board with one sealed coffer, and its built terrain. */
+function cofferGame(): { s: GameState; terrain: TerrainGroup } {
+  const board = flat(14, 10);
+  const tile = tileAt(board, COFFER)!;
+  const withCoffer = boardWith(board, { ...tile, coffer: true });
+  const s = twoPlayer(1n, withCoffer);
+  return { s: { ...s, board: withCoffer }, terrain: new TerrainGroup(withCoffer) };
+}
+
+/** `s` after the coffer broke open with a stone making `shrine`. */
+function opened(s: GameState, shrine: Shrine): GameState {
+  const tile = tileAt(s.board, COFFER)!;
+  return { ...s, board: boardWith(s.board, { ...tile, coffer: false, shrine }) };
+}

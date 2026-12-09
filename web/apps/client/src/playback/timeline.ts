@@ -3,7 +3,7 @@
 // DOM, so it runs in node. It never re-runs a rule: positions, dice faces and wounds all come from the events, and the
 // only thing tracked is where each figure stands as the events move it, so a strike knows whether it is a lunge or a shot.
 import {
-  type CofferFace, type DieFace, type GameEvent, type GameState, type Hex, type PlayerId, type Unit,
+  type CofferFace, type DieFace, type GameEvent, type GameState, type Hex, type PlayerId, type Shrine, type Unit,
   cardOf, directionOf, distance, flies, hexEq, shrineOf, toward,
 } from '@shackle/rules';
 import {
@@ -33,6 +33,9 @@ export type DiceSpec =
     readonly mode: 'initiative';
     readonly rolls: readonly { readonly player: PlayerId; readonly value: number; readonly name: string }[];
     readonly turnOrder: readonly PlayerId[];
+    /** The viewer rolls in it: only then does the tray wait for their Roll and Begin (an eliminated or watching
+     * player is never asked). */
+    readonly mine: boolean;
   };
 
 /** What every step carries: how long it holds at game speed 1, its sound, its log line, and which event it plays. */
@@ -96,8 +99,8 @@ export type Step = StepBase & (
   | { readonly kind: 'mend'; readonly figureId: number }
   /** A figure holds a shrine. */
   | { readonly kind: 'shrine'; readonly figureId: number }
-  /** A sealed coffer breaks open under a figure: the hex shows it open. */
-  | { readonly kind: 'coffer'; readonly figureId: number; readonly at: Hex }
+  /** A sealed coffer breaks open under a figure: the hex shows it open, and the shrine its stone makes ('None' if not). */
+  | { readonly kind: 'coffer'; readonly figureId: number; readonly at: Hex; readonly shrine: Shrine }
   /** A figure's omen: it flashes and its roll rises from it (the omen die follows as a dice step). */
   | { readonly kind: 'omen'; readonly figureId: number }
   /** A banner on the open table; a turn's banner also turns its order marker face up (`reveal`). */
@@ -297,7 +300,7 @@ export function timeline(events: readonly GameEvent[], before: GameState, me: Pl
         const what = cofferFaceName(e.face);
         const color = cofferColor(e.face);
         push({
-          kind: 'coffer', figureId: e.figureId, at: e.at, durationSec: PACING.COFFER, sound: 'knock', flash: color,
+          kind: 'coffer', figureId: e.figureId, at: e.at, shrine: shrineOf(e.face), durationSec: PACING.COFFER, sound: 'knock', flash: color,
           float: { text: capitalize(what), color },
           log: `${capitalize(name.figure(e.figureId))} breaks open a sealed coffer: ${what}.`, logColor: cssOf(color),
         });
@@ -461,7 +464,7 @@ export function timeline(events: readonly GameEvent[], before: GameState, me: Pl
         push({
           kind: 'dice', durationSec: 0,
           dice: {
-            mode: 'initiative', turnOrder: e.turnOrder,
+            mode: 'initiative', turnOrder: e.turnOrder, mine: me !== null && e.rolls.has(me),
             rolls: [...e.rolls].sort(([a], [b]) => a - b).map(([player, value]) => ({ player, value, name: name.player(player) })),
           },
         });
