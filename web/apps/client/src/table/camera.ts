@@ -3,7 +3,7 @@
 // drops the camera to a figure's eye level, looking along its facing; letting go restores the view.
 import * as THREE from 'three';
 import type { Board } from '@shackle/rules';
-import { type Vec2, type Vec3, boardCenter, boardRadius, directionVector, hexToWorld, landTop } from './hexMath';
+import { type Vec2, type Vec3, boardCenter, directionVector, hexToWorld, landTop } from './hexMath';
 
 /** CameraRig.cs: MinDistance, MaxDistance, MinPitch, MaxPitch (degrees; negative looks down). */
 export const CAMERA_LIMITS = { minDistance: 6, maxDistance: 45, minPitch: -85, maxPitch: -15 } as const;
@@ -14,11 +14,11 @@ export const DISTANCE_PER_RADIUS = 1.3;
 export const PAN_SPEED = 12;
 export const CAMERA_FOV = 55;
 /**
- * Web only: Godot looked across the board from its long side, but the web starts behind a start zone, often looking
- * along the board's length, so the home distance also backs off (in half-unit steps, up to the zoom limit) until every
- * hex center is on screen, within this fraction of the screen's half-size from its middle.
+ * Web only: the home pose comes as close as it can while every hex, out to its rim, stays within this fraction of the
+ * frame (the free board area) about the frame's middle. Godot's DefaultDistance and DistancePerRadius left the board a
+ * third of the view; this fills it.
  */
-export const HOME_FIT_NDC = 0.85;
+export const HOME_FIT_NDC = 0.94;
 /** Degrees per pixel of a right-drag (CameraRig.cs: 0.3), and the distance factor per wheel step in and out. */
 export const ORBIT_PER_PIXEL = 0.3;
 export const ZOOM_IN = 0.9;
@@ -56,6 +56,17 @@ export function yawToward(center: Vec2, toward: Vec2): number {
   return Math.atan2(dx, dz) / DEG;
 }
 
+/** A part of the view, in pixels from its top left. */
+export type FrameRect = { readonly left: number; readonly top: number; readonly width: number; readonly height: number };
+
+/** Points toward a hex's rim (world units from its center), so the fit keeps whole hexes on screen, not just centers. */
+const RIM: readonly (readonly [number, number])[] = [[0, 0], [0.9, 0], [-0.9, 0], [0, 0.9], [0, -0.9]];
+
+function samePose(a: OrbitPose, b: OrbitPose): boolean {
+  return Math.abs(a.yaw - b.yaw) < 1e-6 && Math.abs(a.pitch - b.pitch) < 1e-6 && Math.abs(a.distance - b.distance) < 1e-6
+    && Math.abs(a.target.x - b.target.x) < 1e-6 && Math.abs(a.target.y - b.target.y) < 1e-6 && Math.abs(a.target.z - b.target.z) < 1e-6;
+}
+
 export class CameraRig {
   readonly camera: THREE.PerspectiveCamera;
   private target: Vec3 = { x: 0, y: 0, z: 0 };
@@ -65,6 +76,10 @@ export class CameraRig {
   private home: OrbitPose = { target: this.target, yaw: 0, pitch: DEFAULT_PITCH, distance: DEFAULT_DISTANCE };
   /** The orbit pose saved while the camera is at a figure's eye level, or null when it isn't. */
   private saved: OrbitPose | null = null;
+  /** Where the board should sit on screen (setFrame), the view's size, and the board and zone home was fitted to. */
+  private frame: FrameRect | null = null;
+  private view = { width: 0, height: 0 };
+  private fitted: { board: Board; zoneIndex: number } | null = null;
 
   constructor(camera?: THREE.PerspectiveCamera) {
     this.camera = camera ?? new THREE.PerspectiveCamera(CAMERA_FOV, 16 / 9, 0.05, 500);
@@ -78,9 +93,10 @@ export class CameraRig {
   get pose(): OrbitPose { return { target: this.target, yaw: this._yaw, pitch: this._pitch, distance: this._distance }; }
 
   /**
-   * Centers on the board and turns so the camera sits behind start zone `zoneIndex`, looking across the board at its
-   * center, from the default pitch and a distance that fits the board (CameraRig.SetHome, then backed off until the whole
-   * board is on screen at the camera's aspect). This becomes the home pose.
+   * Turns so the camera sits behind start zone `zoneIndex`, looking across the board along the line through its center
+   * (CameraRig.SetHome), at the default pitch, then comes as close as it can while the whole board still fits the frame
+   * (the free board area between the HUD, your cards and the side columns, or the whole view without one), sliding the
+   * target along that line so the board sits in the middle of the frame. This becomes the home pose.
    */
   startBehindZone(board: Board, zoneIndex: number): void {
     const center = boardCenter(board);
@@ -92,27 +108,107 @@ export class CameraRig {
       z += w.z;
     }
     const yaw = zone.length > 0 ? yawToward(center, { x: x / zone.length, z: z / zone.length }) : 0;
-    const target = { x: center.x, y: 0, z: center.z };
-    let distance = clamp(boardRadius(board) * DISTANCE_PER_RADIUS, DEFAULT_DISTANCE, CAMERA_LIMITS.maxDistance);
+    this.fitted = { board, zoneIndex };
     this.saved = null;
-    this.setPose({ target, yaw, pitch: DEFAULT_PITCH, distance });
-    while (distance < CAMERA_LIMITS.maxDistance && !this.showsAll(board)) {
-      distance = Math.min(distance + 0.5, CAMERA_LIMITS.maxDistance);
-      this.setPose({ target, yaw, pitch: DEFAULT_PITCH, distance });
-    }
-    this.home = this.pose;
+    this.home = this.fitHome(board, center, yaw);
+    this.setPose(this.home);
   }
 
-  /** Whether every hex center of the board is on screen at the current pose and aspect. */
-  private showsAll(board: Board): boolean {
+  /**
+   * The part of the view the board should fill, in pixels of a `width` × `height` view (null: all of it). The camera's
+   * lens is shifted so the orbit target sits in the middle of that part, and the home pose is fitted to it again; if
+   * the camera was at home it moves to the new home.
+   */
+  setFrame(frame: FrameRect | null, width: number, height: number): void {
+    const atHome = this.saved === null && samePose(this.pose, this.home);
+    this.frame = frame;
+    this.view = { width, height };
+    this.applyLens();
+    if (this.fitted !== null) {
+      const { board, zoneIndex } = this.fitted;
+      const before = this.pose;
+      this.startBehindZone(board, zoneIndex);
+      if (!atHome) this.setPose(before);
+    }
+  }
+
+  /** Call when the view's size changes: keeps the lens shift and the frame in step. */
+  setViewSize(width: number, height: number): void {
+    this.view = { width, height };
+    this.camera.aspect = width / height;
+    this.applyLens();
+  }
+
+  private applyLens(): void {
+    const { width, height } = this.view;
+    const f = this.frame;
+    if (f === null || width <= 0 || height <= 0) {
+      this.camera.clearViewOffset();
+    } else {
+      // Render the part of a same-sized virtual view whose center lands on the frame's center.
+      this.camera.setViewOffset(width, height, width / 2 - (f.left + f.width / 2), height / 2 - (f.top + f.height / 2), width, height);
+    }
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** The frame in NDC (x right, y up), shrunk by HOME_FIT_NDC about its center so the outer hexes keep a margin. */
+  private frameNdc(): { cx: number; cy: number; hx: number; hy: number } {
+    const f = this.frame;
+    const { width, height } = this.view;
+    if (f === null || width <= 0 || height <= 0) return { cx: 0, cy: 0, hx: HOME_FIT_NDC, hy: HOME_FIT_NDC };
+    const cx = ((f.left + f.width / 2) / width) * 2 - 1;
+    const cy = 1 - ((f.top + f.height / 2) / height) * 2;
+    return { cx, cy, hx: (f.width / width) * HOME_FIT_NDC, hy: (f.height / height) * HOME_FIT_NDC };
+  }
+
+  /** The board's on-screen bounds (NDC) at the current pose: every hex top, out to its rim. */
+  private boardBounds(board: Board): { minX: number; maxX: number; minY: number; maxY: number } {
     this.camera.updateProjectionMatrix();
     const p = new THREE.Vector3();
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const t of board.tiles.values()) {
       const w = hexToWorld(t.hex);
-      p.set(w.x, landTop(t.height), w.z).project(this.camera);
-      if (Math.abs(p.x) > HOME_FIT_NDC || Math.abs(p.y) > HOME_FIT_NDC) return false;
+      for (const [dx, dz] of RIM) {
+        p.set(w.x + dx, landTop(t.height), w.z + dz).project(this.camera);
+        minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+        minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+      }
     }
-    return true;
+    return { minX, maxX, minY, maxY };
+  }
+
+  /** The closest pose at `yaw` and the default pitch that shows the whole board inside the frame, centered in it. */
+  private fitHome(board: Board, center: Vec2, yaw: number): OrbitPose {
+    const fr = this.frameNdc();
+    const back = { x: Math.sin(yaw * DEG), z: Math.cos(yaw * DEG) }; // from the target toward the camera, on the ground
+    let along = 0; // how far the target slides toward the camera from the board's center
+    let distance: number = CAMERA_LIMITS.maxDistance;
+    const pose = (d: number): OrbitPose => ({
+      target: { x: center.x + back.x * along, y: 0, z: center.z + back.z * along }, yaw, pitch: DEFAULT_PITCH, distance: d,
+    });
+    const fits = (d: number): boolean => {
+      this.setPose(pose(d));
+      const b = this.boardBounds(board);
+      const w = (b.maxX - b.minX) / 2, h = (b.maxY - b.minY) / 2;
+      return w <= fr.hx && h <= fr.hy;
+    };
+    for (let round = 0; round < 6; round++) {
+      // The closest distance that fits (fitting only gets easier farther out), to a tenth of a unit.
+      let lo: number = CAMERA_LIMITS.minDistance, hi: number = CAMERA_LIMITS.maxDistance;
+      if (fits(lo)) hi = lo;
+      while (hi - lo > 0.1) {
+        const mid = (lo + hi) / 2;
+        if (fits(mid)) hi = mid; else lo = mid;
+      }
+      distance = hi;
+      // Then center it: the board low in the frame means the target should come toward the camera.
+      this.setPose(pose(distance));
+      const b = this.boardBounds(board);
+      const off = (b.minY + b.maxY) / 2 - fr.cy;
+      if (Math.abs(off) < 0.01) break;
+      along -= off * distance * 0.5;
+    }
+    return pose(distance);
   }
 
   /** Back to the home pose. */

@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact';
 import { GreedyAgent } from '@shackle/ai';
 import {
-  type Command, type DraftSession, type DraftStyle, type GameState, type PlayerId, type UnitCard, draftOptions, draftTurn,
+  type Command, type DraftSession, type DraftStyle, type GameState, type Hex, type PlayerId, type UnitCard, draftOptions,
+  draftTurn, pointsLeft,
 } from '@shackle/rules';
 import { type AppOptions, type MatchSession, App } from '../src/app';
 import { DiceTray } from '../src/dice/diceTray';
@@ -39,6 +40,7 @@ function stubTable(): MatchTableKit {
     pick: () => ({ hex: null, facing: null }),
     onFrame: () => () => {},
     setPaused() {},
+    frameBoard() {},
     dispose() {},
   };
 }
@@ -79,7 +81,8 @@ function start(over: Partial<AppOptions> = {}) {
 }
 
 const click = (name: string | RegExp): void => { fireEvent.click(screen.getByRole('button', { name })); };
-const esc = (): void => { fireEvent.keyDown(window, { key: 'Escape' }); };
+/** Esc as a real key press: from the page, bubbling through document to window. */
+const esc = (): void => { fireEvent.keyDown(document.body, { key: 'Escape' }); };
 
 /** Title → Match settings → Draft → Start with the Ironbound preset. */
 async function intoMatch(sessions: MatchSession[]): Promise<MatchSession> {
@@ -165,6 +168,40 @@ describe('the app', () => {
     await waitFor(() => expect(ai.decide).toHaveBeenCalled());
   });
 
+  it('a board click still acts when the screen re-renders between press and release', async () => {
+    // The table kit picks whatever hex the test points at.
+    let at: Hex | null = null;
+    let element: HTMLElement | null = null;
+    const { sessions } = start({
+      makeTable: () => {
+        const kit = stubTable();
+        element = kit.element;
+        return { ...kit, pick: () => ({ hex: at, facing: null }) };
+      },
+    });
+    const { model } = await intoMatch(sessions);
+    const v0 = model.view!;
+    const mine = [...v0.units.values()].filter((u) => u.owner === 0).map((u) => u.id);
+    let draft = OrderDraft.empty(0);
+    [0, 1, 2, 3].forEach((slot) => { draft = draft.placeOnUnit(v0, slot, mine[slot % mine.length]!); });
+    expect(model.assignOrders(draft)).toBe(true);
+    await waitFor(() => expect(model.view?.phase === 'Turns' && model.canAct()).toBe(true), { timeout: 10_000 });
+    const ready = model.intent().highlights.ready;
+    expect(ready.length).toBeGreaterThan(0);
+    const figure = model.view!.figures.get(ready[0]!)!;
+    const elsewhere = [...model.view!.figures.values()].find((f) => model.view!.units.get(f.unitId)!.owner !== 0)!.hex;
+    // Press on your figure, slide across a hex edge (the hover re-renders the screen), come back and let go.
+    at = figure.hex;
+    fireEvent.pointerDown(element!, { button: 0, clientX: 100, clientY: 100 });
+    at = elsewhere;
+    fireEvent.pointerMove(element!, { clientX: 102, clientY: 100 });
+    await waitFor(() => expect(model.hovered).toEqual(elsewhere));
+    at = figure.hex;
+    fireEvent.pointerMove(element!, { clientX: 101, clientY: 100 });
+    fireEvent.pointerUp(element!, { button: 0, clientX: 101, clientY: 100 });
+    expect(model.selection.kind).not.toBe('none');
+  });
+
   it('rematch starts a new game id with the same armies', async () => {
     const { sessions, ai } = start();
     // The shortest match: 6 rounds.
@@ -221,12 +258,21 @@ describe('the app', () => {
     await waitFor(() => expect(model.draft === null || model.draft.taken.get(pick) === 0).toBe(true));
     // Cards the computer took are greyed with its name.
     await waitFor(() => expect(screen.getAllByText('Taken by Computer').length).toBeGreaterThan(0));
-    await waitFor(() => expect(model.draft === null || draftTurn(model.draft) === 0).toBe(true));
-    if (model.draft !== null) {
-      click('Done drafting');
-      const confirm = screen.queryAllByRole('button', { name: 'Done drafting' });
-      if (confirm.length > 1) fireEvent.click(confirm.at(-1)!); // points were left: confirm
-    }
+    // Your pick again, with one card taken from 300 points: there are points left, so Done drafting asks first.
+    await waitFor(() => expect(model.draft !== null && draftTurn(model.draft) === 0).toBe(true));
+    expect(pointsLeft(model.draft!, 0)).toBeGreaterThan(0);
+    expect(draftOptions(model.draft!, 0).length).toBeGreaterThan(0);
+    click('Done drafting');
+    const ask = screen.getByRole('dialog', { name: 'Done drafting' });
+    expect(ask.textContent).toMatch(/You still have \d+ points to spend/);
+    // Esc closes the question, not the draft.
+    esc();
+    expect(screen.queryByRole('dialog', { name: 'Done drafting' })).toBeNull();
+    expect(model.draft).not.toBeNull();
+    click('Done drafting');
+    const buttons = screen.getAllByRole('button', { name: 'Done drafting' });
+    expect(buttons.length).toBe(2); // the bar's and the question's
+    fireEvent.click(buttons.at(-1)!);
     await waitFor(() => expect(model.view?.phase).toBe('AssignOrders'));
     const [mine, theirs] = armies(model.view!);
     expect(mine).toEqual([pick]);

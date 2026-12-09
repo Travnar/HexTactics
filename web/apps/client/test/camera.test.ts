@@ -26,10 +26,12 @@ describe('CameraRig', () => {
         expect(toCam.clone().normalize().dot(toZone)).toBeGreaterThan(0.999);
         expect(toCam.length()).toBeGreaterThan(new THREE.Vector2(z.x - c.x, z.z - c.z).length());
         expect(cam.position.y).toBeGreaterThan(0);
-        // Looking at the board centre.
+        // Looking across the board along the line from the zone through its centre (the target may slide along that
+        // line to centre the board on screen).
         const look = cam.getWorldDirection(new THREE.Vector3());
-        const want = new THREE.Vector3(c.x, 0, c.z).sub(cam.position).normalize();
-        expect(look.dot(want)).toBeGreaterThan(0.9999);
+        expect(new THREE.Vector2(look.x, look.z).normalize().dot(toZone)).toBeLessThan(-0.999);
+        const t = rig.pose.target;
+        expect(Math.abs(toZone.x * (t.z - c.z) - toZone.y * (t.x - c.x))).toBeLessThan(1e-6);
         // The player's own zone is in view on a 16:9 screen.
         cam.aspect = 16 / 9;
         cam.updateProjectionMatrix();
@@ -41,6 +43,51 @@ describe('CameraRig', () => {
         }
       }
     }
+  });
+
+  it('home fills the free board area: every hex inside it, and the board spanning most of it', () => {
+    const W = 1600, H = 900;
+    const frame = { left: 12, top: 88, width: 1000, height: 560 };
+    for (const id of ['ridge', 'emberfrost'] as const) {
+      const b = mapById(id).board;
+      const rig = new CameraRig();
+      rig.setViewSize(W, H);
+      rig.setFrame(frame, W, H);
+      rig.startBehindZone(b, 0);
+      const cam = rig.camera;
+      cam.updateMatrixWorld();
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const t of b.tiles.values()) {
+        const w = hexToWorld(t.hex);
+        const p = new THREE.Vector3(w.x, 0.5, w.z).project(cam);
+        const px = (p.x + 1) / 2 * W, py = (1 - p.y) / 2 * H;
+        minX = Math.min(minX, px); maxX = Math.max(maxX, px); minY = Math.min(minY, py); maxY = Math.max(maxY, py);
+      }
+      expect(minX).toBeGreaterThanOrEqual(frame.left);
+      expect(maxX).toBeLessThanOrEqual(frame.left + frame.width);
+      expect(minY).toBeGreaterThanOrEqual(frame.top);
+      expect(maxY).toBeLessThanOrEqual(frame.top + frame.height);
+      // Close, not lost in the middle: the board spans at least 80% of the frame one way or the other.
+      expect(Math.max((maxX - minX) / frame.width, (maxY - minY) / frame.height)).toBeGreaterThan(0.8);
+      // Centred in the frame.
+      expect(Math.abs((minY + maxY) / 2 - (frame.top + frame.height / 2))).toBeLessThan(frame.height * 0.06);
+      expect(Math.abs((minX + maxX) / 2 - (frame.left + frame.width / 2))).toBeLessThan(frame.width * 0.06);
+    }
+  });
+
+  it('a new frame moves the camera home only if it was there', () => {
+    const b = mapById('ridge').board;
+    const rig = new CameraRig();
+    rig.setViewSize(1280, 720);
+    rig.startBehindZone(b, 0);
+    rig.setFrame({ left: 12, top: 88, width: 900, height: 420 }, 1280, 720);
+    const home = rig.pose;
+    rig.zoom(3);
+    const moved = rig.pose;
+    rig.setFrame({ left: 12, top: 88, width: 800, height: 400 }, 1280, 720);
+    expect(rig.pose).toEqual(moved);
+    rig.resetView();
+    expect(rig.pose.distance).not.toBe(home.distance);
   });
 
   it('zoom and tilt stay within the CameraRig limits', () => {

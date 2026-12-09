@@ -132,6 +132,8 @@ export const RULES_TEXT: readonly (readonly [string, string])[] = [
     'Left-click a highlighted figure to choose it. Blue hexes are moves: click once to preview the path, again to move. '
     + 'Red hexes are targets: click one to see the odds, then Roll. Right-drag orbits the camera, middle-drag or the arrow '
     + 'keys pan, and the wheel zooms. Hold E to see from a figure\'s eye level. Esc backs out of a choice or pauses the game.'],
+  ['Playing online',
+    'Coming soon.'],
 ];
 
 export function HowToPlay(props: { readonly onClose: () => void }) {

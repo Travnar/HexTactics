@@ -78,6 +78,8 @@ export function App(props: { readonly options?: AppOptions }) {
   const [session, setSession] = useState<MatchSession | null>(null);
   const [paused, setPaused] = useState(false);
   const [pauseAsk, setPauseAsk] = useState<PauseAsk>(null);
+  /** Said on the draft screen when a map with fewer start zones lowered the opponent count. */
+  const [mapNotice, setMapNotice] = useState<string | null>(null);
   const [, setTick] = useState(0);
   const matchEscape = useRef<(() => boolean) | null>(null);
 
@@ -137,31 +139,41 @@ export function App(props: { readonly options?: AppOptions }) {
     setPauseAsk(null);
   };
 
-  // Esc, in one place.
+  // Esc, in one place. The state it reads lives in a ref that each step updates at once, so a second Esc pressed before
+  // the next render sees what the first one did (two quick presses close How to play, then resume).
+  const live = useRef({ overlay, screen, pauseAsk, paused });
+  live.current = { overlay, screen, pauseAsk, paused };
+  const onEscape = useRef<() => void>(() => {});
+  onEscape.current = (): void => {
+    const now = live.current;
+    if (now.overlay !== null) { closeOverlay(); now.overlay = null; return; }
+    switch (now.screen) {
+      case 'match':
+        if (now.pauseAsk !== null) { setPauseAsk(null); now.pauseAsk = null; }
+        else if (now.paused) { setPaused(false); now.paused = false; }
+        else if (!(matchEscape.current?.() ?? false)) { setPaused(true); now.paused = true; }
+        return;
+      case 'draft':
+        leaveDraft();
+        now.screen = 'setup';
+        return;
+      case 'setup':
+        setScreen('title');
+        now.screen = 'title';
+        return;
+      default:
+        return;
+    }
+  };
   useEffect(() => {
     const key = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       e.preventDefault();
-      if (overlay !== null) { closeOverlay(); return; }
-      switch (screen) {
-        case 'match':
-          if (pauseAsk !== null) setPauseAsk(null);
-          else if (paused) setPaused(false);
-          else if (!(matchEscape.current?.() ?? false)) setPaused(true);
-          return;
-        case 'draft':
-          leaveDraft();
-          return;
-        case 'setup':
-          setScreen('title');
-          return;
-        default:
-          return;
-      }
+      onEscape.current();
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  });
+  }, []);
 
   // A session dropped (Main menu, Back from the turn draft) or the app going away ends its match: the room stops and the
   // AI worker goes with it.
@@ -197,18 +209,26 @@ export function App(props: { readonly options?: AppOptions }) {
       {screen === 'setup' && (
         <MatchSettings rules={rules} opponents={opponents} maxOpponents={maxOpponents}
           onChange={(r, n) => { setRules(r); setOpponents(n); }}
-          onContinue={() => setScreen('draft')} onBack={() => setScreen('title')} />
+          onContinue={() => { setMapNotice(null); setScreen('draft'); }} onBack={() => setScreen('title')} />
       )}
       {screen === 'draft' && (
         <Draft cards={data.cards} armies={data.armies} maps={data.maps} mapId={mapId}
           onMap={(id) => {
             setMapId(id);
-            setOpponents((n) => Math.min(n, Math.min(MAX_OPPONENTS, mapById(id).board.startZones.length - 1)));
+            const most = Math.min(MAX_OPPONENTS, mapById(id).board.startZones.length - 1);
+            if (opponents > most) {
+              setOpponents(most);
+              const map = data.maps.find((m) => m.id === id)?.name ?? 'This map';
+              setMapNotice(`${map} has room for ${most} computer opponent${most === 1 ? '' : 's'}; the match will have ${most}.`);
+            } else {
+              setMapNotice(null);
+            }
           }}
           rules={rules} zoneSize={zoneSize} picks={picks} onPicks={setPicks}
           onStart={(ids) => { open(ids); setScreen('match'); }}
           turn={turnDraft} onBack={leaveDraft} />
       )}
+      {screen === 'draft' && mapNotice !== null && <p class="panel map-notice" role="status">{mapNotice}</p>}
       {screen === 'match' && session !== null && (
         <MatchScreen session={session} settings={settings} paused={paused} makeTable={makeTable}
           instant={o.instantPlayback ?? false} pacing={o.pacing} escape={matchEscape}

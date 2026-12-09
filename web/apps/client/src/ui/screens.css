@@ -140,3 +140,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0a08; }
 .move-buttons { display: flex; align-items: center; gap: 12px; justify-content: flex-end; }
 .move-buttons .button { padding: 4px 16px; }
 .leap { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+
+/* The draft screen's note when a map change lowered the opponent count. */
+.map-notice {
+  position: absolute; left: 50%; top: 56px; transform: translateX(-50%); z-index: 20; margin: 0;
+  padding: 8px 16px; font-size: 15px; color: var(--accent);
+}

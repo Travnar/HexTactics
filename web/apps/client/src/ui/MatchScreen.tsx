@@ -151,6 +151,11 @@ export function MatchScreen(props: MatchScreenProps) {
     kit.dice.setRect(initiative ? initiativeStageRect(layout.initiative) : layout.dice);
   }, [kit, trayState?.mode, trayState?.visible, layout]);
 
+  // The home view fills the free board area (and moves with it when the window changes, unless you have moved it).
+  useEffect(() => {
+    if (kit !== null) kit.frameBoard(layout.board);
+  }, [kit, layout.board]);
+
   const canAct = model.canAct();
   const intent = model.intent();
   const selection = model.selection;
@@ -210,7 +215,11 @@ export function MatchScreen(props: MatchScreenProps) {
     model.click(hex);
   };
 
-  // Board pointer input: hover previews, a click (a press that hardly moves) selects or acts.
+  // Board pointer input: hover previews, a click (a press that hardly moves) selects or acts. Registered once per table:
+  // a re-render between press and release (a hover crossing a hex edge mid-press) must not forget the press, and the
+  // click reaches this render's clickAt through a ref.
+  const clickRef = useRef(clickAt);
+  clickRef.current = clickAt;
   useEffect(() => {
     if (kit === null) return;
     const el = kit.element;
@@ -226,7 +235,7 @@ export function MatchScreen(props: MatchScreenProps) {
       if (e.button !== 0 || down === null) return;
       const near = Math.hypot(e.clientX - down.x, e.clientY - down.y) <= CLICK_SLOP;
       down = null;
-      if (near) clickAt(e.clientX, e.clientY);
+      if (near) clickRef.current(e.clientX, e.clientY);
     };
     const leave = (): void => model.hover(null);
     el.addEventListener('pointermove', move);
@@ -239,7 +248,7 @@ export function MatchScreen(props: MatchScreenProps) {
       el.removeEventListener('pointerup', release);
       el.removeEventListener('pointerleave', leave);
     };
-  });
+  }, [kit]);
 
   /** Esc in the match: the attack preview, an aim or a pinned move; then the pinned card; then the selection. */
   const backOut = (): boolean => {
@@ -296,7 +305,7 @@ export function MatchScreen(props: MatchScreenProps) {
           thinking={model.thinking} refusal={model.refusal} error={model.error}
           message={view === null ? 'Setting up the table…' : hint(view, me, canAct, draft, intent, selection)}
           canEnd={model.canEndActivation()} onEnd={() => model.endActivation()}
-          canUndo={selection.kind !== 'none' || pinned !== null} onUndo={() => { backOut(); }}
+          canUndo={selection.kind !== 'none' || (canAct && pinned !== null)} onUndo={() => { backOut(); }}
         />
         <Log lines={log} rect={layout.log} />
         {move !== null && intent.move !== null && (

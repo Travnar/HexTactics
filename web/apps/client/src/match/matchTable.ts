@@ -7,7 +7,7 @@ import { DiceTray } from '../dice/diceTray';
 import { FigureTable } from '../playback/adapters';
 import { TITLE_ORBIT_DEGREES_PER_SECOND } from '../playback/pacing';
 import { type TableActor } from '../playback/player';
-import { type EyeTarget, attachCameraControls } from '../table/camera';
+import { type EyeTarget, type FrameRect, attachCameraControls } from '../table/camera';
 import { Highlights } from '../table/highlights';
 import { TableScene } from '../table/scene';
 import { type Highlights as HighlightSet } from './turnIntent';
@@ -35,6 +35,9 @@ export interface MatchTableKit {
   onFrame(cb: (dt: number) => void): () => void;
   /** Holds the lava and the camera keys while the pause menu is up. */
   setPaused(paused: boolean): void;
+  /** The free board area between the HUD, your cards and the side columns (`tableLayout().board`, page pixels): the
+   * home view fits the board to it. */
+  frameBoard(rect: FrameRect): void;
   dispose(): void;
 }
 
@@ -78,6 +81,10 @@ export const threeTable: TableFactory = ({ host, overlay, board, cards, eyeTarge
     setPaused: (p) => {
       scene.paused = p;
       controls.enabled = !p;
+    },
+    frameBoard: (rect) => {
+      const box = host.getBoundingClientRect();
+      scene.rig.setFrame({ ...rect, left: rect.left - box.left, top: rect.top - box.top }, host.clientWidth, host.clientHeight);
     },
     dispose: () => {
       offControls();
