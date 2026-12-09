@@ -283,4 +283,21 @@ describe('LobbyTests', () => {
   });
 
   it.todo('Lobby_RoundTripsTurnDraft'); // needs encode/decode from @shackle/protocol (Task 2)
+
+  it("[web] viewFor never carries the turn draft's seed", () => {
+    const l = ok(lobby.startTurnDraft(turnLobby(), cards, 6n));
+    expect(l.turnDraft!.seed).toBe(6n);
+    expect(lobby.viewFor(l, 1).lobby.turnDraft!.seed).toBe(0n);
+    expect(lobby.viewFor(playDraft(l), 0).lobby.turnDraft!.seed).toBe(0n);
+    expect(lobby.viewFor(fresh(), 0).lobby.turnDraft).toBeNull();
+  });
+
+  it('[web] a seat that does not exist is refused', () => {
+    const l = fresh();
+    for (const seat of [-1, 8]) {
+      fails(lobby.setKind(l, seat, 'Open'), 'No such seat.');
+      fails(lobby.setTeam(l, seat, 1), 'No such seat.');
+      fails(lobby.setReady(l, seat, true, cards), 'No such seat.');
+    }
+  });
 });

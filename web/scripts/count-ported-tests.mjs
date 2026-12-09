@@ -4,7 +4,7 @@
 //
 // C#: each [Fact] counts 1 and each [InlineData] row counts 1, attributed to the enclosing test class.
 // TS: each `it(` counts 1 and each `it.each([...])` counts one per row of its table, attributed to the enclosing
-// top-level `describe('<C# class>')`. An `it.todo` (a case waiting on a later task) counts as a ported case. Not counted: tests or describes named with the `[web] ` prefix (tests this port
+// top-level `describe('<C# class>')`. An `it.todo` counts as a ported case but is also reported as pending, and fails the run unless listed in the project's `pendingTodo`. Not counted: tests or describes named with the `[web] ` prefix (tests this port
 // adds), and each project's excluded files below, which are not ports of C# test classes.
 //
 // Prints both totals per project and, for each C# file whose counts differ, the per-class comparison. Exits 1 if, in
@@ -43,9 +43,15 @@ const PROJECTS = [
     pendingCs: new Set(),
     /** C# classes with no port, each with why: printed as "not ported: <reason>" and left out of both totals. */
     notApplicable: new Map([
-      ['HashTests', 'lockstep wire replaced by the server-held design (spec §5)'],
-      ['WireTests', 'lockstep wire replaced by the server-held design (spec §5)'],
-      ['SessionTests', 'the host/client lockstep session is replaced by apps/server; the cases that still apply are ported as named server tests in Tasks 3–7'],
+      ['HashTests', 'lockstep wire replaced by the server-held design (spec section 5)'],
+      ['WireTests', 'lockstep wire replaced by the server-held design (spec section 5)'],
+      ['SessionTests', 'the host/client lockstep session is replaced by apps/server; the cases that still apply are ported as named server tests in Tasks 3-7'],
+    ]),
+    /** it.todo names allowed to stay pending, with why. Task 2 empties this. */
+    pendingTodo: new Map([
+      ['LobbyMessages_RoundTrip', 'wire codec arrives in Task 2'],
+      ['Lobby_RoundTripsRules', 'wire codec arrives in Task 2'],
+      ['Lobby_RoundTripsTurnDraft', 'wire codec arrives in Task 2'],
     ]),
   },
 ];
@@ -118,7 +124,7 @@ function countArray(src, i) {
 }
 
 /** class (describe) name -> { files, count } */
-function countTs(tsDir, excludedTs) {
+function countTs(tsDir, excludedTs, todos) {
   const tsClasses = new Map();
   const add = (cls, file, n) => {
     const entry = tsClasses.get(cls) ?? { files: new Set(), count: 0 };
@@ -146,6 +152,7 @@ function countTs(tsDir, excludedTs) {
       const [name] = readString(src, i);
       if (describeName === null) throw new Error(`${file}: a test outside any describe: ${name}`);
       if (describeName.startsWith('[web] ') || name.startsWith('[web] ')) continue;
+      if (m[2] === 'it.todo') todos.push(name);
       add(describeName, file, rows);
     }
   }
@@ -155,7 +162,7 @@ function countTs(tsDir, excludedTs) {
 // ---------- compare ----------
 
 /** Prints one project's comparison; returns true if it matches class for class. */
-function compare({ name, csDir, tsDir, excludedTs, pendingCs, notApplicable = new Map() }) {
+function compare({ name, csDir, tsDir, excludedTs, pendingCs, notApplicable = new Map(), pendingTodo = new Map() }) {
   const csClasses = countCs(csDir);
   for (const [cls, reason] of notApplicable) {
     if (!csClasses.has(cls)) throw new Error(`${name}: notApplicable names '${cls}', which is not a class in ${csDir}`);
@@ -166,7 +173,8 @@ function compare({ name, csDir, tsDir, excludedTs, pendingCs, notApplicable = ne
     if (!csClasses.has(cls)) throw new Error(`${name}: pendingCs names '${cls}', which is not a class in ${csDir}`);
     csClasses.delete(cls);
   }
-  const tsClasses = countTs(tsDir, excludedTs);
+  const todos = [];
+  const tsClasses = countTs(tsDir, excludedTs, todos);
 
   const total = (m) => [...m.values()].reduce((sum, e) => sum + e.count, 0);
   const csTotal = total(csClasses);
@@ -191,6 +199,12 @@ function compare({ name, csDir, tsDir, excludedTs, pendingCs, notApplicable = ne
     for (const l of lines) console.log(l);
   }
   console.log(`${name}: ${tsTotal}/${csTotal}`);
+  console.log(`  ${todos.length} todo (pending)${todos.length > 0 ? `: ${todos.map((t) => `${t} (${pendingTodo.get(t) ?? 'NOT ALLOWED'})`).join(', ')}` : ''}`);
+  const stray = todos.filter((t) => !pendingTodo.has(t));
+  if (stray.length > 0) {
+    console.log(`FAIL: the ${name} project has todo cases not listed in pendingTodo: ${stray.join(', ')}.`);
+    return false;
+  }
   if (csTotal !== tsTotal) {
     console.log(`FAIL: the ${name} totals differ.`);
     return false;

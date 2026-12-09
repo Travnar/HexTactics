@@ -121,7 +121,7 @@ const cancelled = (l: Lobby): Lobby => (l.turnDraft === null ? l : cancelTurnDra
 export function join(l: Lobby, name: string, peer: number): LobbyResult {
   name = name.trim();
   if (name.length === 0) return refuse(l, 'Enter a name first.');
-  const lower = name.toLowerCase();
+  const lower = name.toLowerCase(); // approximates the C# OrdinalIgnoreCase
   if (l.seats.some((s) => s.kind === 'Human' && s.name !== null && s.name.toLowerCase() === lower))
     return refuse(l, `Someone in the lobby is already called ${name}.`);
   const open = l.seats.find((s) => s.kind === 'Open');
@@ -280,5 +280,7 @@ export function whyNotStart(l: Lobby, cards?: Cards): string | null {
 
 /** The lobby as `seat` may see it: other seats' armies are blank unless armies are shown. */
 export function viewFor(l: Lobby, seat: number): LobbyView {
-  return { lobby: l.armiesShown || l.rules.draftStyle === 'OnePerMatch' ? l : mapSeats(l, (s) => (s.index === seat ? s : { ...s, army: [] })) };
+  // Unlike C#, where lockstep clients needed the turn draft's seed, a view never carries it: the server holds the draft.
+  const base: Lobby = l.turnDraft === null ? l : { ...l, turnDraft: { ...l.turnDraft, seed: 0n } };
+  return { lobby: l.armiesShown || l.rules.draftStyle === 'OnePerMatch' ? base : mapSeats(base, (s) => (s.index === seat ? s : { ...s, army: [] })) };
 }
