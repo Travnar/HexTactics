@@ -1,13 +1,16 @@
 // The server-held match over real WebSockets: views, commands, refusals, computer seats and their pace, game ids,
 // rematch and back to the lobby. Several cases are twins of tests/Tactics.Net.Tests/SessionTests.cs (named below).
 import { GreedyAgent } from '@shackle/ai';
-import type { LobbyAction, MatchSeat, OnlineServerMessage, RoomInfo } from '@shackle/protocol';
-import { type Command, DEFAULT_MATCH_RULES, type GameEvent, type GameState, HIDDEN, type MatchRules, teamOf } from '@shackle/rules';
+import type { MatchSeat, OnlineServerMessage } from '@shackle/protocol';
+import { DEFAULT_MATCH_RULES, type GameEvent, type GameState, HIDDEN, type MatchRules, teamOf } from '@shackle/rules';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { findMap, loadGameData } from '../src/data';
 import { AI_MIN_THINK_MS, CATCH_UP_MAX_MS, MatchHost, type MatchViewer, type Timers } from '../src/matchHost';
 import { ServerAi } from '../src/serverAi';
-import { type TestClient, type TestServer, type TestServerOptions, playToEnd, startTestServer } from './helpers';
+import {
+  ARMY, type Of, type TestClient, type TestServer, type TestServerOptions, last, matches, of, orders, playToEnd, room, settle,
+  startMatch, startTestServer, table,
+} from './helpers';
 
 let server: TestServer | null = null;
 const start = async (opts: TestServerOptions = {}): Promise<TestServer> => (server = await startTestServer(opts));
@@ -17,64 +20,9 @@ afterEach(async () => {
   server = null;
 });
 
-const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 60));
 const NOT_STARTED = "The match hasn't started.";
 const NOT_YOUR_SEAT = "That isn't your seat.";
 const NOT_HOST = 'Only the host can do that.';
-const ARMY = ['warden_halveth', 'chainspeaker_orra'];
-const orders = (seat: number, ids: readonly string[] = ['warden_halveth', 'warden_halveth', 'chainspeaker_orra']): Command =>
-  ({ type: 'AssignOrders', player: seat, unitIds: ids.map((id) => `${seat}:${id}`), feint: null });
-
-type Of<K extends OnlineServerMessage['kind']> = Extract<OnlineServerMessage, { kind: K }>;
-const of = <K extends OnlineServerMessage['kind']>(c: TestClient, kind: K): Of<K>[] =>
-  c.all().filter((m): m is Of<K> => m.kind === kind);
-const last = <T>(xs: readonly T[]): T => xs[xs.length - 1] as T;
-const room = (c: TestClient): RoomInfo => last(of(c, 'room')).room;
-const matches = (c: TestClient, gameId: number): Of<'match'>[] => of(c, 'match').filter((m) => m.gameId === gameId);
-
-async function act(c: TestClient, action: LobbyAction): Promise<void> {
-  c.send({ kind: 'lobby', action });
-  await settle();
-}
-
-type Table = { host: TestClient; guests: TestClient[]; humans: TestClient[]; code: string };
-
-/**
- * A room on ridge: the host in seat 0, `guests` humans in seats 1.., then `computers` computer seats; every other seat
- * closed. Every human has an army and is ready, unless `ready` is false.
- */
-async function table(s: TestServer, o: { guests: number; computers: number; rules?: MatchRules; ready?: boolean }): Promise<Table> {
-  const host = await s.connect('Ana');
-  host.send({ kind: 'createRoom', mapId: 'ridge' });
-  const code = (await host.next('room')).room.code;
-  if (o.rules !== undefined) await act(host, { kind: 'setRules', rules: o.rules });
-  for (let i = 1; i < 8; i++) {
-    const seatKind = i <= o.guests ? 'Open' : i <= o.guests + o.computers ? 'Computer' : 'Closed';
-    host.send({ kind: 'lobby', action: { kind: 'setKind', seat: i, seatKind } });
-  }
-  await settle();
-  const guests: TestClient[] = [];
-  for (let i = 0; i < o.guests; i++) {
-    const g = await s.connect(['Ben', 'Cy', 'Di'][i] as string);
-    g.send({ kind: 'joinRoom', code });
-    await g.next('room');
-    guests.push(g);
-  }
-  const humans = [host, ...guests];
-  if (o.ready !== false)
-    for (const h of humans) {
-      h.send({ kind: 'lobby', action: { kind: 'setArmy', cardIds: ARMY } });
-      h.send({ kind: 'lobby', action: { kind: 'setReady', ready: true } });
-    }
-  await settle();
-  return { host, guests, humans, code };
-}
-
-/** The host starts the match; resolves with every human's `matchStart`. */
-async function startMatch(t: Table): Promise<Of<'matchStart'>[]> {
-  t.host.send({ kind: 'lobby', action: { kind: 'startMatch' } });
-  return Promise.all(t.humans.map((h) => h.next('matchStart')));
-}
 
 /** No secret of another team is in this view: unrevealed orders and Feints of other teams are blank, coffers unknown. */
 function expectOwnView(v: GameState, seat: number): void {

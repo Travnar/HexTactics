@@ -67,6 +67,11 @@ export type MatchHostOptions = {
   viewers(): Iterable<MatchViewer>;
   readonly ai: ServerAi;
   readonly env?: MatchEnv;
+  /**
+   * Called after an applied command (a human's or the computer's) has gone out to every viewer, before the next computer
+   * step is planned: the room hands seats back to players who rejoined here, so the plan sees who plays them now.
+   */
+  readonly onApplied?: (c: Command) => void;
 };
 
 /** Game ids are unique in the server process, so a message for an old game can never match a new one. */
@@ -144,7 +149,7 @@ export class MatchHost {
     }
     if (!r.ok) return this.refuse(from, r.error ?? 'The rules refused that command.');
     this.current = r.state;
-    this.broadcast(r.events);
+    this.broadcast(r.events, c);
   }
 
   /** A viewer finished showing a `match` message. Messages for another game are ignored. */
@@ -157,11 +162,20 @@ export class MatchHost {
     this.replan();
   }
 
-  /** Members came or went, or a seat changed hands (away, back): forget acks of members gone, and look again. */
+  /**
+   * Members came or went, or a seat changed hands (away, back): forget acks of members gone, and look again. With nobody
+   * connected every timer stops (a decision under way is dropped) until someone comes back.
+   */
   viewersChanged(): void {
     if (this.closed) return;
-    const ids = new Set([...this.opts.viewers()].map((v) => v.id));
+    const viewers = [...this.opts.viewers()];
+    const ids = new Set(viewers.map((v) => v.id));
     for (const id of [...this.unacked.keys()]) if (!ids.has(id)) this.unacked.delete(id);
+    if (viewers.length === 0) {
+      this.cancelTimer();
+      this.thinking = null; // nobody to tell; a viewer coming back hears of the next decision
+      return;
+    }
     this.replan();
   }
 
@@ -186,13 +200,18 @@ export class MatchHost {
     v.send(this.message(v.seat, events));
   }
 
-  /** Every viewer gets its own view and the same events; then the next computer seat may get going. */
-  private broadcast(events: readonly GameEvent[]): void {
+  /**
+   * Every viewer gets its own view and the same events (`last` is the command applied, if any); then the next computer
+   * seat may get going.
+   */
+  private broadcast(events: readonly GameEvent[], last: Command | null = null): void {
     for (const v of this.opts.viewers()) this.sendTo(v, events);
     this.sentAt = this.env.timers.now();
     this.forced = false;
     // Whatever was planned predates this message: everyone must see it first.
     this.cancelTimer();
+    if (last !== null) this.opts.onApplied?.(last);
+    if (this.closed) return;
     this.plan();
   }
 
@@ -230,10 +249,20 @@ export class MatchHost {
     this.timer = null;
   }
 
-  /** An ack or a member coming or going: a catch-up wait is planned again; a seat already thinking goes on. */
+  /**
+   * An ack or a member coming or going: a catch-up wait is planned again. A seat already thinking goes on, unless it is
+   * no longer the computer's to play or someone (a browser that just came back) now owes an ack.
+   */
   private replan(): void {
     if (this.timer?.kind === 'wait') this.cancelTimer();
+    else if (this.timer?.kind === 'think' && (this.thinking !== this.nextComputerSeat() || !(this.caughtUp() || this.forced)))
+      this.cancelTimer();
     this.plan();
+  }
+
+  /** Every connected member who plays a seat has shown every `match` message (a spectator never holds anything up). */
+  private caughtUp(): boolean {
+    return [...this.opts.viewers()].every((v) => v.seat === null || (this.unacked.get(v.id) ?? 0) === 0);
   }
 
   private plan(): void {
@@ -244,9 +273,7 @@ export class MatchHost {
     if (seat === null || viewers.length === 0) return this.setThinking(null);
     const { now } = this.env.timers;
     const { minThinkMs, catchUpMaxMs } = this.env.pacing;
-    // Only members who play a seat are waited for: a spectator never holds up a computer step.
-    const caughtUp = viewers.every((v) => v.seat === null || (this.unacked.get(v.id) ?? 0) === 0);
-    if (caughtUp || this.forced) {
+    if (this.caughtUp() || this.forced) {
       this.setThinking(seat);
       const due = this.forced ? now() : Math.max(this.ackedAt, this.sentAt) + minThinkMs;
       this.setTimer('think', due - now(), () => this.step());
@@ -290,7 +317,7 @@ export class MatchHost {
     if (!r.ok) return this.fail(`Computer seat ${seat} sent an illegal command: ${r.error}`);
     this.setThinking(null);
     this.current = r.state;
-    this.broadcast(r.events);
+    this.broadcast(r.events, command);
   }
 
   /**

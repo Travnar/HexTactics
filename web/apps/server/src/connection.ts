@@ -3,7 +3,7 @@ import { type OnlineServerMessage, PROTOCOL_VERSION, decode, encode, parseComman
 import type { WebSocket } from 'ws';
 import { parseAction } from './actions';
 import { findMap } from './data';
-import { BLOCKED, type Member, type Room } from './room';
+import { BLOCKED, IN_MATCH, type Member, type Room } from './room';
 import type { RoomRegistry } from './rooms';
 
 /** Frames over this are refused, and the connection closes. */
@@ -12,6 +12,8 @@ export const MAX_MESSAGE_BYTES = 256 * 1024;
 export const MAX_WRONG_CODES = 5;
 export const CODE_WINDOW_MS = 60_000;
 export const MAX_NAME_LENGTH = 20;
+/** A socket that hasn't said hello this long after it opened is closed. */
+export const HELLO_TIMEOUT_MS = 10_000;
 
 export const SAY_HELLO = 'Say hello first.';
 export const OUT_OF_DATE = 'This page is out of date: reload it.';
@@ -22,20 +24,27 @@ export const TOO_MANY_CODES = 'Too many wrong room codes.';
 export const NOT_UNDERSTOOD = "That message wasn't understood.";
 export const NO_ROOM = 'No room has that code.';
 export const NO_MAP = 'No map has that id.';
-export const IN_MATCH = 'That room is playing a match.';
+export { IN_MATCH };
 export const INTERNAL_ERROR = 'Something went wrong on the server.';
 
 const TOKEN = /^[0-9a-f]{32}$/;
 
 type Msg = Record<string, unknown> & { kind: string };
 
-export type ConnectionContext = { readonly registry: RoomRegistry; readonly now: () => number; readonly nextId: () => number };
+export type ConnectionContext = {
+  readonly registry: RoomRegistry;
+  readonly now: () => number;
+  readonly nextId: () => number;
+  /** How long the socket may go without saying hello (HELLO_TIMEOUT_MS by default); 0: no limit. */
+  readonly helloTimeoutMs?: number;
+};
 
 export class Connection {
   private member: Member | null = null;
   private room: Room | null = null;
   private wrongCodes: number[] = [];
   private closed = false;
+  private helloTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private readonly ws: WebSocket,
@@ -44,6 +53,11 @@ export class Connection {
     ws.on('message', (data, isBinary) => this.onFrame(data as Buffer | ArrayBuffer | Buffer[], isBinary));
     ws.on('close', () => this.onClose());
     ws.on('error', () => this.onClose());
+    const ms = ctx.helloTimeoutMs ?? HELLO_TIMEOUT_MS;
+    if (ms > 0) this.helloTimer = setTimeout(() => {
+      this.helloTimer = null;
+      if (this.member === null) this.goodbye(SAY_HELLO);
+    }, ms);
   }
 
   private send(m: OnlineServerMessage): void {
@@ -86,6 +100,8 @@ export class Connection {
         return this.onLeaveRoom();
       case 'lobby':
         return this.onLobby(m);
+      case 'requestSeat':
+        return this.onRequestSeat(m);
       case 'command':
         return this.onCommand(m);
       case 'draftPick':
@@ -108,6 +124,7 @@ export class Connection {
     const name = typeof m.name === 'string' ? m.name.trim() : '';
     if (name.length < 1 || name.length > MAX_NAME_LENGTH) return this.goodbye(BAD_NAME);
     if (typeof m.token !== 'string' || !TOKEN.test(m.token)) return this.goodbye(BAD_TOKEN);
+    this.clearHelloTimer();
     this.member = { id: this.ctx.nextId(), name, token: m.token, send: (msg) => this.send(msg), goodbye: (why) => this.goodbye(why) };
     this.send({ kind: 'welcome' });
   }
@@ -129,9 +146,8 @@ export class Connection {
       return this.refuse(NO_ROOM);
     }
     if (room.isBlocked((this.member as Member).token)) return this.refuse(BLOCKED);
-    // Task 7: a browser whose token holds a seat in the match may come back in.
-    if (room.inMatch) return this.refuse(IN_MATCH);
-    const why = room.join(this.member as Member);
+    // During a match: back into the seat its token holds, or in without a seat (or refused).
+    const why = room.inMatch ? room.joinMatch(this.member as Member) : room.join(this.member as Member);
     if (why !== null) return this.refuse(why);
     this.room = room;
   }
@@ -140,6 +156,13 @@ export class Connection {
     const action = parseAction(m.action);
     if (this.room === null || action === null) return this.refuse(NOT_UNDERSTOOD);
     const why = this.room.act(this.member as Member, action);
+    if (why !== null) this.refuse(why);
+  }
+
+  /** A member without a seat asks for an away match seat (the host answers). */
+  private onRequestSeat(m: Msg): void {
+    if (this.room === null || !isGameId(m.seat)) return this.refuse(NOT_UNDERSTOOD);
+    const why = this.room.requestSeat(this.member as Member, m.seat);
     if (why !== null) this.refuse(why);
   }
 
@@ -184,10 +207,17 @@ export class Connection {
   private onClose(): void {
     if (this.closed) return;
     this.closed = true;
+    this.clearHelloTimer();
     this.leaveRoom();
+  }
+
+  private clearHelloTimer(): void {
+    if (this.helloTimer !== null) clearTimeout(this.helloTimer);
+    this.helloTimer = null;
   }
 }
 
+/** A whole number: a game id, or a seat. */
 const isGameId = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
 
 /** The decoded message if it is an object with a string `kind`, else null. Never throws. */

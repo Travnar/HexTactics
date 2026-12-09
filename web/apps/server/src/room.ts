@@ -1,8 +1,8 @@
 // One room: its code, its lobby and the browsers in it. Every lobby change goes through the lobby package; after each
 // one, every member gets its own `room` message, built from `lobby.viewFor` for its seat.
 import * as lobby from '@shackle/lobby';
-import type { LobbyAction, MatchSeat, OnlineServerMessage, RoomInfo } from '@shackle/protocol';
-import { type Army, type Command, type PlayerId, type PlayerSlot, loadBoard } from '@shackle/rules';
+import type { LobbyAction, MatchSeat, OnlineServerMessage, RoomInfo, SeatRequest } from '@shackle/protocol';
+import { type Army, type Command, MAX_PLAYERS, type PlayerId, type PlayerSlot, activePlayer, loadBoard } from '@shackle/rules';
 import { findMap, loadGameData } from './data';
 import { DEFAULT_MATCH_ENV, type MatchEnv, MatchHost, type MatchViewer, NOT_STARTED, newGameId } from './matchHost';
 import { ServerAi } from './serverAi';
@@ -13,6 +13,14 @@ export const KICKED = 'The host removed you from the lobby.';
 export const BLOCKED = "You can't join this room.";
 export const NOT_A_PLAYER = 'Only a player can be removed.';
 export const KICK_IN_MATCH = 'Not during a match.';
+/** A newcomer can't join a match whose every seat is a connected human (or a room that is full of people). */
+export const IN_MATCH = 'That room is playing a match.';
+export const NOT_AWAY = "That seat isn't away.";
+export const HAVE_SEAT = 'You already have a seat.';
+export const NO_REQUEST = 'No such request.';
+export const DECLINED = 'The host declined.';
+export const droppedOut = (name: string): string => `${name} dropped out; the computer plays their seat.`;
+export const isBack = (name: string): string => `${name} is back.`;
 const NO_SEAT = 'No such seat.';
 const NO_MAP = 'No map has that id.';
 const NOT_UNDERSTOOD = "That message wasn't understood.";
@@ -56,6 +64,16 @@ export class Room {
   private readonly draft: TurnDraft;
   /** The game id of the match that ended last: its late commands and acks are ignored, not refused. */
   private lastGameId: number | null = null;
+  /**
+   * Mid-match, the browser id (token) of the player who held each away lobby seat: that browser may take it back. Server
+   * only, never sent. A seat request the host approves moves the claim to the new browser.
+   */
+  private readonly awayTokens = new Map<number, string>();
+  /** Lobby seats whose player is back while the computer finishes that seat's activation (still away until then). */
+  private readonly rejoining = new Set<number>();
+  /** Newcomers asking for an away match seat; the host answers. `memberId` stays here: only name and seat go out. */
+  private requests: { readonly id: number; readonly memberId: number; readonly name: string; readonly seat: PlayerId }[] = [];
+  private lastRequestId = 0;
 
   /**
    * `renew` gives the room a fresh code (the registry knows the codes in use); null means the room can't. `env` is the
@@ -147,36 +165,50 @@ export class Room {
 
   /**
    * A member leaves (by message, or its socket closed). In the lobby its seat opens again. In a match its seat is kept
-   * and marked away, and the computer plays it (it opens when the match goes back to the lobby).
+   * and marked away, the computer plays it from its next decision on, and everyone is told; the browser may take it back
+   * with its token (it opens when the match goes back to the lobby). A member without a seat just goes.
    */
   leave(m: Member): void {
     if (!this.members.includes(m)) return;
-    this.detach(m);
+    this.unlink(m);
+    this.dropRequests((r) => r.memberId === m.id);
     const seat = lobby.seatOf(this.current, m.id);
     const s = seat === null ? undefined : this.current.seats[seat];
     const hadDraft = this.current.turnDraft !== null;
-    if (this.host !== null && s !== undefined && this.setup?.lobbySeats.includes(s.index) === true)
-      this.current = lobby.replace(this.current, { ...s, peer: null, away: true });
-    else this.current = lobby.leave(this.current, m.id)[0]; // in the lobby this cancels a turn draft
+    let dropped: string | null = null;
+    if (this.host !== null) {
+      if (s !== undefined && this.setup?.lobbySeats.includes(s.index) === true) {
+        this.current = lobby.replace(this.current, { ...s, peer: null, away: true });
+        this.awayTokens.set(s.index, m.token);
+        this.rejoining.delete(s.index);
+        dropped = s.name ?? m.name;
+      }
+    } else this.current = lobby.leave(this.current, m.id)[0]; // in the lobby this cancels a turn draft
     this.host?.viewersChanged();
     this.broadcast();
-    if (hadDraft && this.current.turnDraft === null) {
-      const text = `${s?.name ?? m.name} left, so the draft was cancelled.`;
-      for (const x of this.members) x.send({ kind: 'notice', text });
-    }
+    if (dropped !== null) this.tell(droppedOut(dropped));
+    if (hadDraft && this.current.turnDraft === null) this.tell(`${s?.name ?? m.name} left, so the draft was cancelled.`);
   }
 
-  /** A member's connection is gone but the room keeps its seat (mid-match, Task 7). */
+  /** A member's connection is gone but the room keeps its seat. If that moves the host, everyone is told. */
   detach(m: Member): void {
+    if (this.unlink(m)) this.broadcast();
+  }
+
+  /** Takes `m` out of the members (it keeps its seat) and keeps the host connected: whether the host changed. */
+  private unlink(m: Member): boolean {
     const i = this.members.indexOf(m);
     if (i >= 0) this.members.splice(i, 1);
     if (this.members.length === 0) this.emptySince ??= this.now();
-    this.electHost();
+    return this.electHost();
   }
 
-  /** Whether any human still holds a lobby seat; a room without one is deleted. */
+  /**
+   * Whether any human still holds a lobby seat (away ones included: they may come back), or anyone is connected; a room
+   * without either is deleted.
+   */
   get hasHumans(): boolean {
-    return this.current.seats.some((s) => s.kind === 'Human');
+    return this.members.length > 0 || this.current.seats.some((s) => s.kind === 'Human');
   }
 
   /** Whether the room has had nobody connected for at least `ms`. */
@@ -201,7 +233,8 @@ export class Room {
    * what each action is allowed to do is the lobby's call.
    */
   act(m: Member, action: LobbyAction): string | null {
-    if (this.inMatch) return KICK_IN_MATCH; // the lobby waits for the match to end
+    // The lobby waits for the match to end; only removing an away player and answering a seat request can't wait.
+    if (this.inMatch && action.kind !== 'kick' && action.kind !== 'answerRequest') return KICK_IN_MATCH;
     const seat = lobby.seatOf(this.current, m.id);
     const cards = loadGameData().cards;
     switch (action.kind) {
@@ -230,6 +263,8 @@ export class Room {
         return this.apply((l) => lobby.startTurnDraft(l, cards, randomSeed()));
       case 'kick':
         return this.kick(action.seat);
+      case 'answerRequest':
+        return this.answerRequest(action.requestId, action.approve);
       case 'newLink':
         return this.newLink();
       case 'startMatch':
@@ -239,17 +274,28 @@ export class Room {
     }
   }
 
-  /** The host removes the player in `seat`: the seat opens, the browser is told why and can't come back. */
+  /**
+   * The host removes the player in `seat`: the browser is told why and can't come back. In the lobby the seat opens. In
+   * a match only a seat whose player is away can be removed: its browser loses its claim (and is blocked), and the
+   * computer goes on playing it (a newcomer may still ask for it).
+   */
   private kick(seat: number): string | null {
     const s = this.current.seats[seat];
     if (s === undefined) return NO_SEAT;
     if (seat === this.hostSeat) return "That's the host's seat.";
-    if (this.inMatch) return KICK_IN_MATCH;
+    if (this.inMatch) {
+      if (!s.away || s.peer !== null) return KICK_IN_MATCH;
+      const token = this.awayTokens.get(seat);
+      if (token !== undefined) this.blocked.add(token);
+      this.awayTokens.delete(seat);
+      this.broadcast();
+      return null;
+    }
     if (s.kind !== 'Human') return NOT_A_PLAYER;
     const target = this.members.find((x) => x.id === s.peer);
     if (target !== undefined) {
       this.blocked.add(target.token);
-      this.detach(target);
+      this.unlink(target);
     }
     this.current = lobby.leave(this.current, s.peer as number)[0];
     this.broadcast();
@@ -332,6 +378,7 @@ export class Room {
         viewers: () => this.viewers(),
         ai: this.ai,
         env: this.env,
+        onApplied: (c) => this.handBack(c),
       });
     } catch (e) {
       return e instanceof Error ? e.message : String(e);
@@ -339,10 +386,11 @@ export class Room {
     this.host?.close();
     this.host = host;
     this.setup = setup;
+    // A new game starts with orders: nobody is mid-activation, so players who came back get their seats now.
+    for (const index of this.rejoining) this.current = lobby.replace(this.current, { ...(this.current.seats[index] as lobby.Seat), away: false });
+    this.rejoining.clear();
     this.broadcast();
-    const seats = this.matchSeats();
-    for (const m of this.members)
-      m.send({ kind: 'matchStart', gameId: host.gameId, mapId: this.current.mapId, seats, yourSeat: this.matchSeatOf(m) });
+    for (const m of this.members) this.sendMatchStart(m);
     host.start();
     return null;
   }
@@ -359,6 +407,10 @@ export class Room {
     if (!this.isHost(m)) return NOT_HOST;
     if (this.host === null) return NOT_STARTED;
     this.endMatch();
+    this.awayTokens.clear();
+    this.rejoining.clear();
+    this.requests = [];
+    // Members without a seat stay (they see the lobby with no seat, and may leave and join again to sit down).
     this.current = {
       ...this.current,
       seats: this.current.seats.map((s) => s.away
@@ -367,6 +419,136 @@ export class Room {
     };
     this.broadcast();
     return null;
+  }
+
+  // ---------- dropping out and getting back in ----------
+
+  /**
+   * A browser joins while a match runs. If its token holds an away seat it takes that seat back (see `takeBack`).
+   * Otherwise it joins without a seat (it watches, and may ask for an away seat), unless every match seat is a connected
+   * human's or the room is full of people: then the reason. No name is ever matched.
+   */
+  joinMatch(m: Member): string | null {
+    const setup = this.setup;
+    if (this.host === null || setup === null) return IN_MATCH;
+    const index = setup.lobbySeats.find((i) => {
+      const s = this.current.seats[i];
+      return s !== undefined && s.away && s.peer === null && this.awayTokens.get(i) === m.token;
+    });
+    if (index !== undefined) {
+      this.takeBack(m, index);
+      return null;
+    }
+    const full = setup.lobbySeats.every((i) => this.current.seats[i]?.kind === 'Human' && this.current.seats[i]?.away === false);
+    if (full || this.members.length >= MAX_PLAYERS) return IN_MATCH;
+    this.attach(m);
+    this.broadcast();
+    this.sendMatchStart(m);
+    this.host.snapshot(this.viewerOf(m));
+    this.host.viewersChanged();
+    return null;
+  }
+
+  /**
+   * A member without a seat asks for an away match seat: null (the host sees the request) or why not. A member has at
+   * most one request: a new one replaces the old.
+   */
+  requestSeat(m: Member, seat: number): string | null {
+    if (this.host === null) return NOT_STARTED;
+    if (lobby.seatOf(this.current, m.id) !== null) return HAVE_SEAT;
+    const index = this.lobbySeatOf(seat);
+    const s = index === null ? undefined : this.current.seats[index];
+    if (s === undefined || !s.away || s.peer !== null) return NOT_AWAY;
+    this.dropRequests((r) => r.memberId === m.id);
+    this.requests.push({ id: ++this.lastRequestId, memberId: m.id, name: m.name, seat });
+    this.broadcast();
+    return null;
+  }
+
+  /** The host approves (the member takes the seat, as a rejoin does) or declines (the member is told) a request. */
+  private answerRequest(id: number, approve: boolean): string | null {
+    const r = this.requests.find((x) => x.id === id);
+    if (r === undefined) return NO_REQUEST;
+    this.dropRequests((x) => x === r);
+    const member = this.members.find((x) => x.id === r.memberId);
+    const index = this.lobbySeatOf(r.seat);
+    const s = index === null ? undefined : this.current.seats[index];
+    if (!approve || member === undefined || index === null || s === undefined || !s.away || s.peer !== null) {
+      this.broadcast();
+      if (!approve) member?.send({ kind: 'notice', text: DECLINED });
+      return approve ? NO_REQUEST : null;
+    }
+    this.takeBack(member, index);
+    return null;
+  }
+
+  /**
+   * `m` takes the away lobby seat `index` back (a rejoin by token, or an approved request); the seat's claim is now its
+   * browser's. If the computer is in the middle of that seat's activation, the seat stays away (the computer plays) until
+   * the activation ends (`handBack`). The browser gets `room`, `matchStart` and a fresh snapshot; everyone is told.
+   */
+  private takeBack(m: Member, index: number): void {
+    const host = this.host as MatchHost;
+    const s = this.current.seats[index] as lobby.Seat;
+    const seat = this.matchSeatOfLobby(index) as PlayerId;
+    this.awayTokens.delete(index);
+    this.dropRequests((r) => r.seat === seat || r.memberId === m.id);
+    const midActivation = host.state.phase === 'Turns' && activePlayer(host.state) === seat;
+    this.current = lobby.replace(this.current, { ...s, peer: m.id, away: midActivation });
+    if (midActivation) this.rejoining.add(index);
+    if (!this.members.includes(m)) this.attach(m);
+    this.electHost();
+    this.broadcast();
+    this.sendMatchStart(m);
+    host.snapshot(this.viewerOf(m));
+    host.viewersChanged(); // the snapshot is owed an ack, and the seat may have changed hands
+    this.tell(isBack(s.name ?? m.name));
+  }
+
+  /**
+   * After each applied command: seats whose player came back are handed back, unless the computer is still in that
+   * seat's activation (the command that ends it hands it back). As HostSession.ReleaseRejoined.
+   */
+  private handBack(last: Command): void {
+    const host = this.host;
+    if (host === null || this.rejoining.size === 0) return;
+    let changed = false;
+    for (const index of [...this.rejoining]) {
+      const seat = this.matchSeatOfLobby(index);
+      const midActivation = host.state.phase === 'Turns' && activePlayer(host.state) === seat;
+      if (midActivation && !(last.type === 'EndActivation' && last.player === seat)) continue;
+      this.rejoining.delete(index);
+      this.current = lobby.replace(this.current, { ...(this.current.seats[index] as lobby.Seat), away: false });
+      changed = true;
+    }
+    if (changed) this.broadcast();
+  }
+
+  private dropRequests(which: (r: Room['requests'][number]) => boolean): void {
+    this.requests = this.requests.filter((r) => !which(r));
+  }
+
+  /** Everyone in the room gets this notice. */
+  private tell(text: string): void {
+    for (const x of this.members) x.send({ kind: 'notice', text });
+  }
+
+  private sendMatchStart(m: Member): void {
+    const host = this.host;
+    if (host === null) return;
+    m.send({ kind: 'matchStart', gameId: host.gameId, mapId: this.current.mapId, seats: this.matchSeats(), yourSeat: this.matchSeatOf(m) });
+  }
+
+  /** The lobby seat that plays match seat `seat`, or null. */
+  private lobbySeatOf(seat: number): number | null {
+    const i = this.setup?.slots.findIndex((x) => x.id === seat) ?? -1;
+    return i < 0 ? null : (this.setup?.lobbySeats[i] ?? null);
+  }
+
+  /** The match seat lobby seat `index` plays, or null. */
+  private matchSeatOfLobby(index: number): PlayerId | null {
+    const i = this.setup?.lobbySeats.indexOf(index) ?? -1;
+    return i < 0 ? null : (this.setup?.slots[i]?.id ?? null);
   }
 
   /** A member's command. Before a match it is refused; for another game id it is ignored. */
@@ -468,7 +650,7 @@ export class Room {
       inMatch: this.inMatch,
       gameId: this.host?.gameId ?? null,
       away: this.awaySeats(),
-      requests: [],
+      requests: this.isHost(m) ? this.requests.map(({ id, name, seat }): SeatRequest => ({ id, name, seat })) : [],
     };
   }
 
@@ -483,11 +665,16 @@ export class Room {
     return this.current.seats.find((s) => s.kind === 'Human' && s.peer !== null && ids.has(s.peer));
   }
 
-  /** Keeps the host a connected seated member: when it isn't, the lowest seat held by a connected human is. */
-  private electHost(): void {
+  /**
+   * Keeps the host a connected seated member: when it isn't, the lowest seat held by a connected human is. Whether the
+   * host changed.
+   */
+  private electHost(): boolean {
     const host = this.hostId === null ? undefined : this.members.find((x) => x.id === this.hostId);
-    if (host !== undefined && lobby.seatOf(this.current, host.id) !== null) return;
+    if (host !== undefined && lobby.seatOf(this.current, host.id) !== null) return false;
+    const before = this.hostId;
     this.hostId = this.lowestConnectedSeat()?.peer ?? null;
+    return this.hostId !== before;
   }
 
   private attach(m: Member): void {

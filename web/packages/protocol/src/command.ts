@@ -20,24 +20,35 @@ const isCarried = (v: unknown): v is CarriedFigure => exact(v, ['figureId', 'set
 const isArrayOf = <T>(v: unknown, f: (x: unknown) => x is T): v is T[] => Array.isArray(v) && v.every(f);
 const isString = (v: unknown): v is string => typeof v === 'string';
 
-/** Each command type's keys, and the check of its fields (`type` and `player` are checked for all). */
-const SHAPES: Record<Command['type'], { readonly keys: readonly string[]; readonly ok: (c: Obj) => boolean }> = {
+/** A command type's own fields: every key but `type` and `player`. */
+type FieldsOf<K extends Command['type']> = Exclude<keyof Extract<Command, { type: K }>, 'type' | 'player'>;
+/** Exactly those fields, each `true` (with none, an empty object: `{}` alone would accept any keys). */
+type FieldSet<K extends Command['type']> = [FieldsOf<K>] extends [never]
+  ? { readonly [key: string]: never }
+  : { readonly [F in FieldsOf<K>]: true };
+
+/**
+ * Each command type's fields, and the check of their values (`type` and `player` are checked for all). `fields` must
+ * name exactly the variant's own fields: adding, renaming or dropping one on a `Command` breaks the build here, rather
+ * than every such command being refused online.
+ */
+const SHAPES: { readonly [K in Command['type']]: { readonly fields: FieldSet<K>; readonly ok: (c: Obj) => boolean } } = {
   AssignOrders: {
-    keys: ['unitIds', 'feint'],
+    fields: { unitIds: true, feint: true },
     ok: (c) => isArrayOf(c.unitIds, isString) && (c.feint === null || isString(c.feint)),
   },
   MoveFigure: {
-    keys: ['figureId', 'destination', 'useLeap', 'carried', 'facing'],
+    fields: { figureId: true, destination: true, useLeap: true, carried: true, facing: true },
     ok: (c) => isInt(c.figureId) && isHex(c.destination) && typeof c.useLeap === 'boolean'
       && (c.carried === null || isArrayOf(c.carried, isCarried)) && (c.facing === null || isInt(c.facing)),
   },
-  AttackFigure: { keys: ['attackerId', 'targetId'], ok: (c) => isInt(c.attackerId) && isInt(c.targetId) },
+  AttackFigure: { fields: { attackerId: true, targetId: true }, ok: (c) => isInt(c.attackerId) && isInt(c.targetId) },
   UseSpecialAttack: {
-    keys: ['figureId', 'abilityId', 'target'],
+    fields: { figureId: true, abilityId: true, target: true },
     ok: (c) => isInt(c.figureId) && isString(c.abilityId) && isHex(c.target),
   },
-  TurnFigure: { keys: ['figureId', 'facing'], ok: (c) => isInt(c.figureId) && isInt(c.facing) },
-  EndActivation: { keys: [], ok: () => true },
+  TurnFigure: { fields: { figureId: true, facing: true }, ok: (c) => isInt(c.figureId) && isInt(c.facing) },
+  EndActivation: { fields: {}, ok: () => true },
 };
 
 /** The value as a `Command` if it has exactly a command's shape, else null. Never throws. */
@@ -46,6 +57,6 @@ export function parseCommand(v: unknown): Command | null {
   const type = (v as Obj).type;
   if (typeof type !== 'string' || !Object.prototype.hasOwnProperty.call(SHAPES, type)) return null;
   const shape = SHAPES[type as Command['type']];
-  if (!exact(v, ['type', 'player', ...shape.keys]) || !isInt(v.player)) return null;
+  if (!exact(v, ['type', 'player', ...Object.keys(shape.fields)]) || !isInt(v.player)) return null;
   return shape.ok(v) ? (v as unknown as Command) : null;
 }

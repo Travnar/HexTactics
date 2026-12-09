@@ -45,6 +45,10 @@ export function parseAction(v: unknown): LobbyAction | null {
       return { kind: v.kind };
     case 'kick':
       return isSeat(v.seat) ? { kind: 'kick', seat: v.seat } : null;
+    case 'answerRequest':
+      return isInt(v.requestId) && typeof v.approve === 'boolean'
+        ? { kind: 'answerRequest', requestId: v.requestId, approve: v.approve }
+        : null;
     default:
       return null;
   }

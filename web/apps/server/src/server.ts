@@ -3,8 +3,8 @@ import { createReadStream, statSync } from 'node:fs';
 import { type IncomingMessage, type ServerResponse, createServer as createHttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, resolve, sep } from 'node:path';
-import { WebSocketServer } from 'ws';
-import { Connection, MAX_MESSAGE_BYTES } from './connection';
+import { type WebSocket, WebSocketServer } from 'ws';
+import { Connection, HELLO_TIMEOUT_MS, MAX_MESSAGE_BYTES } from './connection';
 import { loadGameData } from './data';
 import { DEFAULT_MATCH_ENV, type MatchEnv, type Timers } from './matchHost';
 import { RoomRegistry, cryptoRandom } from './rooms';
@@ -22,6 +22,13 @@ export type ServerOptions = {
   /** How often `registry.sweep()` runs (default a minute); 0 runs no timer, and tests sweep themselves. */
   readonly sweepIntervalMs?: number;
   /**
+   * How often every socket is pinged (HEARTBEAT_MS by default); one that hasn't answered the last ping by the next is
+   * cut off, and drops out as if it had closed. 0: no heartbeat.
+   */
+  readonly heartbeatMs?: number;
+  /** How long a socket may go without saying hello (HELLO_TIMEOUT_MS by default); 0: no limit. */
+  readonly helloTimeoutMs?: number;
+  /**
    * The matches' and turn drafts' clock and timers (real time by default) and pace (AI_MIN_THINK_MS, CATCH_UP_MAX_MS,
    * DRAFT_PICK_MS by default), so tests needn't wait.
    */
@@ -33,6 +40,12 @@ export type ServerOptions = {
 export type RunningServer = { readonly port: number; close(): Promise<void>; readonly registry: RoomRegistry };
 
 export const SWEEP_INTERVAL_MS = 60_000;
+/**
+ * The ping interval. A half-open connection (a closed laptop, lost wifi) never fires `close`; it is cut off 15 to 30
+ * seconds after it went silent, and its seat goes away like any drop.
+ */
+export const HEARTBEAT_MS = 15_000;
+export { HELLO_TIMEOUT_MS };
 
 const CONTENT_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -70,8 +83,13 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
   // Frames a little over the limit still arrive, so the connection can say goodbye; far larger ones are cut off by ws.
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * MAX_MESSAGE_BYTES });
   let ids = 0;
-  const ctx = { registry, now, nextId: () => ++ids };
-  wss.on('connection', (ws) => new Connection(ws, ctx));
+  const ctx = { registry, now, nextId: () => ++ids, helloTimeoutMs: opts.helloTimeoutMs ?? HELLO_TIMEOUT_MS };
+  const alive = new WeakMap<WebSocket, boolean>();
+  wss.on('connection', (ws) => {
+    alive.set(ws, true);
+    ws.on('pong', () => alive.set(ws, true));
+    new Connection(ws, ctx);
+  });
   http.on('upgrade', (req, socket, head) => {
     if (new URL(req.url ?? '/', 'http://x').pathname !== '/ws') return void socket.destroy();
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
@@ -80,6 +98,21 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
   const interval = opts.sweepIntervalMs ?? SWEEP_INTERVAL_MS;
   const timer = interval > 0 ? setInterval(() => registry.sweep(), interval) : null;
   timer?.unref();
+  const beat = opts.heartbeatMs ?? HEARTBEAT_MS;
+  const heartbeat = beat > 0
+    ? setInterval(() => {
+      for (const ws of wss.clients) {
+        // `terminate` fires `close`, so the connection leaves (or drops out of a match) the usual way.
+        if (alive.get(ws) === false) {
+          ws.terminate();
+          continue;
+        }
+        alive.set(ws, false);
+        ws.ping();
+      }
+    }, beat)
+    : null;
+  heartbeat?.unref();
 
   await new Promise<void>((ok, fail) => {
     http.once('error', fail);
@@ -89,6 +122,7 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
 
   const close = async (): Promise<void> => {
     if (timer !== null) clearInterval(timer);
+    if (heartbeat !== null) clearInterval(heartbeat);
     registry.closeAll();
     for (const ws of wss.clients) ws.terminate();
     await new Promise<void>((ok) => wss.close(() => ok()));
