@@ -10,40 +10,10 @@ import {
   draftTurn, pointsLeft,
 } from '@shackle/rules';
 import { type AppOptions, type MatchSession, App } from '../src/app';
-import { DiceTray } from '../src/dice/diceTray';
-import { type MatchTableKit, type SyncedTable } from '../src/match/matchTable';
 import { OrderDraft } from '../src/match/orders';
-import { type EffectHandle } from '../src/playback/player';
 import { type AiRunner, InlineAiRunner } from '../src/room/aiRunner';
 import { SETTINGS_KEY } from '../src/settings';
-
-/** The table playback drives, with nothing drawn. */
-function nullTable(): SyncedTable {
-  const effect: EffectHandle = { set() {}, remove() {} };
-  const origin = { x: 0, y: 0, z: 0 };
-  return {
-    sync() {}, tick() {},
-    top: () => origin, spot: () => origin, position: () => null, height: () => 1, yaw: () => null,
-    moveTo() {}, setYaw() {}, faceToward() {}, setPose() {}, setScale() {}, tilt() {}, hide() {},
-    animated: () => false, deathSeconds: () => 0, play() {}, flash() {},
-    shot: () => effect, floatText: () => effect, highlight() {}, openCoffer() {}, raise: () => false, setSpeed() {},
-  };
-}
-
-/** The MatchScreen's table kit without Three.js. */
-function stubTable(): MatchTableKit {
-  return {
-    table: nullTable(),
-    dice: new DiceTray(null),
-    element: document.createElement('div'),
-    show() {},
-    pick: () => ({ hex: null, facing: null }),
-    onFrame: () => () => {},
-    setPaused() {},
-    frameBoard() {},
-    dispose() {},
-  };
-}
+import { stubTable } from './stubTable';
 
 /** An InlineAiRunner that counts the moves it is asked for. */
 class SpyRunner implements AiRunner {

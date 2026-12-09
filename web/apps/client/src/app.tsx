@@ -44,7 +44,12 @@ export type AppOptions = {
   readonly pacing?: LocalRoomPacing;
   /** Told of each match as it opens (tests; autoplay checks). */
   readonly onSession?: (session: MatchSession) => void;
+  /** Autoplay (src/dev/autoplay.ts): open straight onto a match with every seat a computer, at this game speed. */
+  readonly autoplay?: AutoplayStart;
 };
+
+/** An all-computer match to open at once: the map, the computer seats besides the first, and the game speed. */
+export type AutoplayStart = { readonly mapId: MapId; readonly opponents: number; readonly speed: number };
 
 type ScreenId = 'title' | 'setup' | 'draft' | 'match';
 type Overlay = 'settings' | 'howto' | null;
@@ -68,12 +73,16 @@ export function App(props: { readonly options?: AppOptions }) {
   const makeBackdrop = o.makeBackdrop ?? threeBackdrop;
   const seed = o.seed ?? randomSeed;
 
-  const [screen, setScreen] = useState<ScreenId>('title');
+  const auto = o.autoplay ?? null;
+  const [screen, setScreen] = useState<ScreenId>(auto === null ? 'title' : 'match');
   const [overlay, setOverlay] = useState<Overlay>(null);
-  const [settings, setSettings] = useState<Settings>(() => loadSettings(store));
+  const [settings, setSettings] = useState<Settings>(() => {
+    const s = loadSettings(store);
+    return auto === null ? s : { ...s, gameSpeed: auto.speed };
+  });
   const [rules, setRules] = useState<MatchRules>(DEFAULT_MATCH_RULES);
-  const [opponents, setOpponents] = useState(1);
-  const [mapId, setMapId] = useState<MapId>('ridge');
+  const [opponents, setOpponents] = useState(auto?.opponents ?? 1);
+  const [mapId, setMapId] = useState<MapId>(auto?.mapId ?? 'ridge');
   const [picks, setPicks] = useState<readonly string[]>([]);
   const [session, setSession] = useState<MatchSession | null>(null);
   const [paused, setPaused] = useState(false);
@@ -114,12 +123,16 @@ export function App(props: { readonly options?: AppOptions }) {
     setOverlay(null);
   };
 
-  const open = (humanArmy: readonly string[]): MatchSession => {
+  /** A null army: every seat is a computer (autoplay). */
+  const open = (humanArmy: readonly string[] | null): MatchSession => {
     const s = openSession({ board, cards: data.cards, humanArmy, opponents, rules, seed: seed(), mapId }, makeAi(), pacing());
     setSession(s);
     o.onSession?.(s);
     return s;
   };
+  // Autoplay opens its match at once.
+  useEffect(() => { if (auto !== null) open(null); }, []);
+
   /** The session closes in the effect below once it is dropped. */
   const endSession = (): void => setSession(null);
   const leaveDraft = (): void => {

@@ -1,4 +1,5 @@
-// The entry point: with no query string, the game (src/app.tsx). The dev pages stay at /?dev=board|dice|cards|playback.
+// The entry point: with no query string, the game (src/app.tsx). The dev pages stay at /?dev=board|dice|cards|playback,
+// and /?autoplay=1 watches an all-computer match through the game itself.
 import { render } from 'preact';
 
 const root = document.getElementById('app')!;
@@ -15,6 +16,12 @@ if (devPage === 'board') {
 } else if (devPage === 'playback') {
   // Dev page: an all-computer match played through the table, figures, dice, HUD and sounds (src/dev/playbackPreview.tsx).
   void import('./dev/playbackPreview').then(({ PlaybackPreview }) => render(<PlaybackPreview />, root));
+} else if (new URLSearchParams(window.location.search).has('autoplay')) {
+  // /?autoplay=1&speed=8&seed=N&map=ridge&opponents=1: the game with every seat a computer (src/dev/autoplay.ts).
+  void Promise.all([import('./app'), import('./dev/autoplay')]).then(([{ App }, { autoplayOptions, parseAutoplay }]) => {
+    const config = parseAutoplay(window.location.search);
+    render(<App options={config === null ? undefined : autoplayOptions(config)} />, root);
+  });
 } else {
   // The game, in its own chunk too, so a dev page doesn't load it.
   void import('./app').then(({ App }) => render(<App />, root));

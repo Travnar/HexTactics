@@ -79,4 +79,21 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173. `npm run dev` first copies the free models, fonts and UI art from `godot/assets` into `web/apps/client/public/assets` (git-ignored). `npm run build` writes a static build to `web/apps/client/dist`.
+Then open http://localhost:5173 and choose **Play against the computer**. `npm run dev` first copies the free models, fonts and UI art from `godot/assets` into `web/apps/client/public/assets` (git-ignored). `npm run build` writes a static build to `web/apps/client/dist`. Stop the dev server with Ctrl+C.
+
+Controls:
+
+| Input | Does |
+| --- | --- |
+| Drag an order coin onto a card | Places that order (I, II, III or the Feint); or click a coin, then a card or one of your figures |
+| Left-click a highlighted figure | Chooses it (clicking its card works too) |
+| Left-click a blue hex | Previews the move; click it again (or **Move**) to go. Click a facing arrow to land facing that way |
+| Left-click a red target | Shows the attack odds; **Roll** attacks |
+| **End activation** | Ends your figure's turn |
+| Right-drag | Orbits and tilts the camera |
+| Middle-drag, arrow keys or WASD | Pans the camera |
+| Mouse wheel | Zooms |
+| Hold E | Looks from the chosen (or active) figure's eye level |
+| Esc | Backs out one step (attack preview, pinned move, open card, selection); then pauses |
+
+Watch the computer play itself: open http://localhost:5173/?autoplay=1&speed=8&seed=7. Every seat is a computer, and the whole match plays through the table, dice and log to the Result screen. The options are `speed` (any number above 0, default 1), `seed` (default random), `map` (`ridge` or `emberfrost`) and `opponents` (1 to 3 computer seats besides the first, default 1). Nothing is saved to your settings. See `web/apps/client/README.md` for the dev pages.
