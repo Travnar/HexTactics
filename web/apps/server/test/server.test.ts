@@ -290,7 +290,11 @@ describe('server', () => {
     expect(ROOM_IDLE_MS).toBe(30 * 60_000);
     const ghost: Member = { id: 999, name: 'Ghost', token: 'f'.repeat(32), send: () => {}, goodbye: () => {} };
     const idle = s.registry.create(ghost, 'ridge');
-    idle.detach(ghost);
+    for (let i = 1; i < 8; i++) idle.act(ghost, { kind: 'setKind', seat: i, seatKind: i === 1 ? 'Computer' : 'Closed' });
+    idle.act(ghost, { kind: 'setArmy', cardIds: ['warden_halveth', 'chainspeaker_orra'] });
+    idle.act(ghost, { kind: 'setReady', ready: true });
+    expect(idle.act(ghost, { kind: 'startMatch' })).toBeNull();
+    idle.leave(ghost); // mid-match its seat is kept (away), so the room stays with nobody connected
     s.clock.advance(ROOM_IDLE_MS - 1);
     s.registry.sweep();
     expect(s.registry.find(idle.code)).toBe(idle);

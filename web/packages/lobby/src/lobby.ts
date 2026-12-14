@@ -119,13 +119,27 @@ export const cancelTurnDraft = (l: Lobby): Lobby => ({ ...mapSeats(l, (s) => ({ 
 const cancelled = (l: Lobby): Lobby => (l.turnDraft === null ? l : cancelTurnDraft(l));
 
 export function join(l: Lobby, name: string, peer: number): LobbyResult {
+  return seatAt(l, name, peer, l.seats.find((s) => s.kind === 'Open'), 'The lobby is full.');
+}
+
+/**
+ * [web] Someone in the room without a seat (they came in to watch a match) sits down in the open seat they chose: the
+ * same checks and outcome as `join`, in that seat rather than the first open one.
+ */
+export function seatNewcomer(l: Lobby, peer: number, name: string, seat: number): LobbyResult {
+  if (seatOf(l, peer) !== null) return refuse(l, 'You already have a seat.');
+  const target = l.seats[seat];
+  return seatAt(l, name, peer, target?.kind === 'Open' ? target : undefined, 'That seat is taken.');
+}
+
+/** A newcomer called `name` sits in `open` (undefined: there is no such seat, and `none` says why). */
+function seatAt(l: Lobby, name: string, peer: number, open: Seat | undefined, none: string): LobbyResult {
   name = name.trim();
   if (name.length === 0) return refuse(l, 'Enter a name first.');
   const lower = name.toLowerCase(); // approximates the C# OrdinalIgnoreCase
   if (l.seats.some((s) => s.kind === 'Human' && s.name !== null && s.name.toLowerCase() === lower))
     return refuse(l, `Someone in the lobby is already called ${name}.`);
-  const open = l.seats.find((s) => s.kind === 'Open');
-  if (open === undefined) return refuse(l, 'The lobby is full.');
+  if (open === undefined) return refuse(l, none);
   return ok(cancelled(replace(l, { ...open, kind: 'Human', name, peer, army: [], ready: false, away: false })));
 }
 

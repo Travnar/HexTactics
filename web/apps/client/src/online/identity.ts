@@ -9,8 +9,16 @@ export type IdentityStore = Pick<Storage, 'getItem' | 'setItem'>;
 
 export const TOKEN_KEY = 'shackle.token';
 export const NAME_KEY = 'shackle.name';
-/** Names the server takes: 1 to 20 characters after trimming. */
+/** Names the server takes: 1 to 20 characters after trimming, with no control or bidi characters. */
 export const MAX_NAME_LENGTH = 20;
+/** Control characters (C0, DEL, C1) and the bidi overrides and isolates: the server refuses a name with any. */
+const UNSAFE_IN_NAME = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/;
+
+/** Whether the server takes this name (see MAX_NAME_LENGTH). */
+export function nameOk(raw: string): boolean {
+  const name = raw.trim();
+  return name.length >= 1 && name.length <= MAX_NAME_LENGTH && !UNSAFE_IN_NAME.test(name);
+}
 
 const TOKEN = /^[0-9a-f]{32}$/;
 
@@ -79,10 +87,10 @@ export function getToken(store: IdentityStore | null = identityStore()): string 
   return memoryToken;
 }
 
-/** The name last used (trimmed, 1 to 20 characters), or null. */
+/** The name last used (trimmed, one the server takes), or null. */
 export function getName(store: IdentityStore | null = identityStore()): string | null {
   const name = read(store, NAME_KEY)?.trim() ?? '';
-  return name.length >= 1 && name.length <= MAX_NAME_LENGTH ? name : null;
+  return nameOk(name) ? name : null;
 }
 
 /** Keeps the name (trimmed) for next time. */

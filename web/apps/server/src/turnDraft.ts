@@ -107,7 +107,18 @@ export class TurnDraft {
     const cancel = this.opts.timers.after(this.opts.pickMs, () => {
       if (!live || this.closed) return;
       this.timer = null;
-      this.step(turn.session);
+      try {
+        this.step(turn.session);
+      } catch (e) {
+        // A bug must not take the process down: the draft is cancelled with the error, the room goes on.
+        const why = e instanceof Error ? e.message : 'unknown error';
+        console.error('server error in a turn-draft timer:', why);
+        try {
+          this.fail(`Something went wrong on the server: ${why}`);
+        } catch (again) {
+          console.error('server error cancelling a turn draft:', again instanceof Error ? again.message : 'unknown error');
+        }
+      }
     });
     this.timer = () => {
       live = false;

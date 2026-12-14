@@ -447,7 +447,7 @@ describe('Task 7 carry-forwards', () => {
     expect(room(t.host).requests.map((r) => r.seat)).toEqual([1]);
   });
 
-  it('a host change on detach alone is broadcast', async () => {
+  it('a host change when the host leaves is broadcast', async () => {
     const s = await start();
     const sent = new Map<number, unknown[]>();
     const member = (id: number, name: string): Member => {
@@ -460,7 +460,7 @@ describe('Task 7 carry-forwards', () => {
     r.act(ana, { kind: 'setKind', seat: 1, seatKind: 'Open' });
     expect(r.join(ben)).toBeNull();
     const before = sent.get(902)!.length;
-    r.detach(ana);
+    r.leave(ana);
     const msgs = sent.get(902)!.slice(before) as { kind: string; room: { hostSeat: number } }[];
     expect(msgs.filter((m) => m.kind === 'room').map((m) => m.room.hostSeat)).toEqual([1]);
     r.close();

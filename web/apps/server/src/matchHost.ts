@@ -292,7 +292,20 @@ export class MatchHost {
       cancel: this.env.timers.after(Math.max(0, ms), () => {
         if (this.timer !== entry || this.closed) return;
         this.timer = null;
-        fn();
+        try {
+          fn();
+        } catch (e) {
+          // A bug must not take the process down: this match stops (its error goes to everyone), the room goes on.
+          const why = e instanceof Error ? e.message : 'unknown error';
+          console.error('server error in a match timer:', why);
+          try {
+            this.fail(`Something went wrong on the server: ${why}`);
+          } catch (again) {
+            this.failed = true;
+            this.cancelTimer();
+            console.error('server error stopping a match:', again instanceof Error ? again.message : 'unknown error');
+          }
+        }
       }),
     };
     this.timer = entry;

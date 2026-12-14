@@ -14,6 +14,11 @@ export const CODE_WINDOW_MS = 60_000;
 export const MAX_NAME_LENGTH = 20;
 /** A socket that hasn't said hello this long after it opened is closed. */
 export const HELLO_TIMEOUT_MS = 10_000;
+/**
+ * A socket with more than this waiting to go out (a browser that stopped reading) is cut off rather than sent more, so
+ * one stuck browser can't make the server hold its messages without end.
+ */
+export const MAX_BUFFERED_BYTES = 4 * 1024 * 1024;
 
 export const SAY_HELLO = 'Say hello first.';
 export const OUT_OF_DATE = 'This page is out of date: reload it.';
@@ -28,6 +33,14 @@ export { IN_MATCH };
 export const INTERNAL_ERROR = 'Something went wrong on the server.';
 
 const TOKEN = /^[0-9a-f]{32}$/;
+/** Control characters (C0, DEL, C1) and the bidi overrides and isolates, which could disguise a name. */
+const UNSAFE_IN_NAME = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/;
+
+/** A name as the server accepts it: trimmed, 1 to MAX_NAME_LENGTH characters, no control or bidi characters; or null. */
+export function validName(raw: unknown): string | null {
+  const name = typeof raw === 'string' ? raw.trim() : '';
+  return name.length < 1 || name.length > MAX_NAME_LENGTH || UNSAFE_IN_NAME.test(name) ? null : name;
+}
 
 type Msg = Record<string, unknown> & { kind: string };
 
@@ -47,14 +60,16 @@ export class Connection {
   private wrongCodes: number[] = [];
   private closed = false;
   private cancelHello: (() => void) | null = null;
+  /** Cut off for a full send buffer: nothing more is sent, and its `close` event does the rest. */
+  private cutOff = false;
 
   constructor(
     private readonly ws: WebSocket,
     private readonly ctx: ConnectionContext,
   ) {
-    ws.on('message', (data, isBinary) => this.onFrame(data as Buffer | ArrayBuffer | Buffer[], isBinary));
-    ws.on('close', () => this.onClose());
-    ws.on('error', () => this.onClose());
+    ws.on('message', (data, isBinary) => this.safely(() => this.onFrame(data as Buffer | ArrayBuffer | Buffer[], isBinary)));
+    ws.on('close', () => this.safely(() => this.onClose()));
+    ws.on('error', () => this.safely(() => this.onClose()));
     const ms = ctx.helloTimeoutMs ?? HELLO_TIMEOUT_MS;
     const after = ctx.after ?? ((t, fn) => {
       const timer = setTimeout(fn, t);
@@ -62,12 +77,36 @@ export class Connection {
     });
     if (ms > 0) this.cancelHello = after(ms, () => {
       this.cancelHello = null;
-      if (this.member === null && !this.closed) this.goodbye(SAY_HELLO);
+      if (this.member === null && !this.closed) this.safely(() => this.goodbye(SAY_HELLO));
     });
   }
 
   private send(m: OnlineServerMessage): void {
-    if (!this.closed && this.ws.readyState === this.ws.OPEN) this.ws.send(encode(m));
+    if (this.closed || this.cutOff || this.ws.readyState !== this.ws.OPEN) return;
+    if (this.ws.bufferedAmount > MAX_BUFFERED_BYTES) {
+      // The normal close path: `terminate` fires `close`, and `onClose` leaves the room then (not in the middle of
+      // whatever room broadcast this send is part of).
+      this.cutOff = true;
+      console.error('server: a socket stopped reading; cutting it off');
+      this.ws.terminate();
+      return;
+    }
+    this.ws.send(encode(m));
+  }
+
+  /**
+   * Runs `fn`; a throw is logged (its message only: never a message's contents, which could carry a token) and the
+   * socket is cut off, so a bug in an error or close path (or anywhere outside `dispatch`'s own catch) can't take the
+   * process down.
+   */
+  private safely(fn: () => void): void {
+    try {
+      fn();
+    } catch (e) {
+      console.error('server error on a connection:', e instanceof Error ? e.message : 'unknown error');
+      this.closed = true;
+      this.ws.terminate();
+    }
   }
 
   private goodbye(reason: string): void {
@@ -92,7 +131,7 @@ export class Connection {
     } catch (e) {
       // A bug must not take the process down. Log what went wrong (never a message, which could carry a token).
       console.error('server error while handling a message:', e instanceof Error ? e.message : 'unknown error');
-      this.goodbye(INTERNAL_ERROR);
+      this.safely(() => this.goodbye(INTERNAL_ERROR));
     }
   }
 
@@ -127,8 +166,8 @@ export class Connection {
   private onHello(m: Msg | null): void {
     if (m === null || m.kind !== 'hello') return this.goodbye(SAY_HELLO);
     if (m.protocol !== PROTOCOL_VERSION) return this.goodbye(OUT_OF_DATE);
-    const name = typeof m.name === 'string' ? m.name.trim() : '';
-    if (name.length < 1 || name.length > MAX_NAME_LENGTH) return this.goodbye(BAD_NAME);
+    const name = validName(m.name);
+    if (name === null) return this.goodbye(BAD_NAME);
     if (typeof m.token !== 'string' || !TOKEN.test(m.token)) return this.goodbye(BAD_TOKEN);
     this.clearHelloTimer();
     this.member = { id: this.ctx.nextId(), name, token: m.token, send: (msg) => this.send(msg), goodbye: (why) => this.goodbye(why) };

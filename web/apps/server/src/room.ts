@@ -192,11 +192,6 @@ export class Room {
     if (hadDraft && this.current.turnDraft === null) this.tell(`${s?.name ?? m.name} left, so the draft was cancelled.`);
   }
 
-  /** A member's connection is gone but the room keeps its seat. If that moves the host, everyone is told. */
-  detach(m: Member): void {
-    if (this.unlink(m)) this.broadcast();
-  }
-
   /** Takes `m` out of the members (it keeps its seat) and keeps the host connected: whether the host changed. */
   private unlink(m: Member): boolean {
     const i = this.members.indexOf(m);
@@ -241,7 +236,7 @@ export class Room {
     const cards = loadGameData().cards;
     switch (action.kind) {
       case 'takeSeat':
-        return this.apply((l) => lobby.takeSeat(l, m.id, action.seat));
+        return seat === null ? this.sitDown(m, action.seat) : this.apply((l) => lobby.takeSeat(l, m.id, action.seat));
       case 'setArmy':
         return seat === null ? NOT_IN_LOBBY : this.apply((l) => lobby.setArmy(l, seat, action.cardIds, cards));
       case 'setReady':
@@ -274,6 +269,19 @@ export class Room {
       default:
         return NOT_UNDERSTOOD;
     }
+  }
+
+  /**
+   * A member without a seat (it came in to watch a match, and stayed for the lobby) sits in the open seat `index`, as a
+   * join would; if nobody was host (every seated player had left), it may be host now.
+   */
+  private sitDown(m: Member, index: number): string | null {
+    const [next, why] = lobby.seatNewcomer(this.current, m.id, m.name, index);
+    if (why !== null) return why;
+    this.current = next;
+    this.electHost();
+    this.broadcast();
+    return null;
   }
 
   /**
@@ -422,7 +430,7 @@ export class Room {
     this.awayTokens.clear();
     this.rejoining.clear();
     this.requests = [];
-    // Members without a seat stay (they see the lobby with no seat, and may leave and join again to sit down).
+    // Members without a seat stay (they see the lobby with no seat, and may take an open one).
     this.current = {
       ...this.current,
       seats: this.current.seats.map((s) => s.away

@@ -8,11 +8,13 @@ import { type Lobby as LobbyState, create, join, setArmy, setKind, setReady, vie
 import {
   type LobbyAction, type OnlineClientMessage, type OnlineServerMessage, type RoomInfo, decode, encode,
 } from '@shackle/protocol';
-import { type GameState, viewFor } from '@shackle/rules';
+import { type GameState, apply, endActivation, moveFigure, viewFor } from '@shackle/rules';
 import ridgeJson from '../../../../data/maps/ridge.json?raw';
-import { flat, twoPlayer } from '../../../packages/rules/test/helpers/testGames';
+import { allOrders, endUntilActive, three } from '../../../packages/rules/test/helpers/driver';
+import { P, flat, twoPlayer } from '../../../packages/rules/test/helpers/testGames';
 import { type AppOptions, App } from '../src/app';
 import { loadGameData } from '../src/data';
+import { turnIntent } from '../src/match/turnIntent';
 import { type OnlineSession } from '../src/match/session';
 import { NAME_KEY, TOKEN_KEY, devTokenOverride, getToken } from '../src/online/identity';
 import { OnlineClient, type SocketCtor, type SocketLike } from '../src/online/onlineClient';
@@ -20,6 +22,7 @@ import { inviteLink, onlineEnabled, parseRoute, popAction, roomPath, showPath } 
 import { Lobby, type LobbyProps } from '../src/ui/Lobby';
 import { Result } from '../src/ui/Result';
 import { BAD_LINK, RECONNECTING, UNAVAILABLE } from '../src/ui/OnlineFlow';
+import { PAUSED_ONLINE } from '../src/ui/PauseMenu';
 import { stubTable } from './stubTable';
 
 const data = loadGameData();
@@ -96,6 +99,7 @@ function startApp(over: Partial<AppOptions> = {}, store = memory()) {
 }
 
 const click = (name: string | RegExp): void => { fireEvent.click(screen.getByRole('button', { name })); };
+const esc = (): void => { fireEvent.keyDown(document.body, { key: 'Escape' }); };
 
 beforeEach(() => {
   ScriptedSocket.made = [];
@@ -367,14 +371,14 @@ describe('the lobby', () => {
 // ---------- the flow through the app ----------
 
 /** Opens the app on the room link as Ben (seat 1, a guest) and waits for the lobby. */
-async function asGuest(l: LobbyState = twoSeats()): Promise<{ socket: ScriptedSocket; sessions: OnlineSession[] }> {
+async function asGuest(l: LobbyState = twoSeats(), options: Partial<AppOptions> = {}): Promise<{ socket: ScriptedSocket; sessions: OnlineSession[] }> {
   history.replaceState(null, '', `/r/${CODE}`);
   const prev = answer;
   answer = (m, s) => {
     if (m.kind === 'joinRoom') s.receive({ kind: 'room', room: roomInfo(l, 1) });
     else prev?.(m, s);
   };
-  const { sessions } = startApp({}, memory({ [NAME_KEY]: 'Ben' }));
+  const { sessions } = startApp(options, memory({ [NAME_KEY]: 'Ben' }));
   await waitFor(() => expect(screen.getByRole('dialog', { name: 'Lobby' })).toBeTruthy());
   return { socket: ScriptedSocket.last(), sessions };
 }
@@ -410,6 +414,64 @@ describe('online play through the app', () => {
     // Ana drops out: the computer plays her seat.
     socket.receive({ kind: 'room', room: roomInfo(twoSeats(), 1, { inMatch: true, gameId: 7, away: [0] }) });
     await waitFor(() => expect(document.querySelector('.column-name')?.textContent).toBe('Ana (computer)'));
+  });
+
+  it('paused, or in a hidden tab, playback finishes at once and acks, so the table is never held up', async () => {
+    // The stub table never ticks, so a batch only finishes by itself if it plays at once.
+    const { socket, sessions } = await asGuest(twoSeats(), { instantPlayback: false });
+    const acks = (): number => socket.sent.filter((m) => m.kind === 'playbackDone').length;
+    let s = twoPlayer(1n, flat(14, 10));
+    [s] = allOrders(s, three('warden_halveth'), three('kesh_brokenchain'));
+    [s] = endUntilActive(s, P(0));
+    socket.receive({ kind: 'room', room: roomInfo(twoSeats(), 1, { inMatch: true, gameId: 7 }) });
+    socket.receive({
+      kind: 'matchStart', gameId: 7, mapId: 'ridge', yourSeat: 1,
+      seats: [{ seat: 0, name: 'Ana', team: 0, computer: false }, { seat: 1, name: 'Ben', team: 1, computer: true }],
+    });
+    socket.receive({ kind: 'match', gameId: 7, seat: 1, view: viewFor(s, 1), events: [] });
+    await waitFor(() => expect(acks()).toBe(1));
+    const model = sessions[0]!.model;
+    /** The computer's next move in seat 0, sent as the server sends it. */
+    const move = (): void => {
+      const dest = turnIntent(viewFor(s, 0), 0, { kind: 'figure', figureId: 1 }, null).highlights.reachable[0]!;
+      const r = apply(s, moveFigure(0, 1, dest));
+      expect(r.ok).toBe(true);
+      s = r.state;
+      socket.receive({ kind: 'match', gameId: 7, seat: 1, view: viewFor(s, 1), events: r.events });
+    };
+
+    // Playing and in view: the batch waits for the table's frames (none come here).
+    move();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(acks()).toBe(1);
+    expect(model.queue).toHaveLength(1);
+
+    // Pausing finishes it at once, and a batch that comes while paused plays at once too.
+    esc();
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Paused' })).toBeTruthy());
+    expect(screen.getByText(PAUSED_ONLINE)).toBeTruthy();
+    await waitFor(() => expect(acks()).toBe(2));
+    s = apply(s, endActivation(0)).state;
+    socket.receive({ kind: 'match', gameId: 7, seat: 1, view: viewFor(s, 1), events: [] });
+    await waitFor(() => expect(acks()).toBe(3));
+    expect(model.queue).toHaveLength(0);
+    expect(model.view).toEqual(viewFor(s, 1)); // the current state shows
+
+    // Resumed, playback waits for the frames again; a hidden tab doesn't.
+    esc();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Paused' })).toBeNull());
+    [s] = endUntilActive(s, P(0));
+    move();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(acks()).toBe(3);
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    try {
+      document.dispatchEvent(new Event('visibilitychange'));
+      await waitFor(() => expect(acks()).toBe(4));
+    } finally {
+      delete (document as { hidden?: boolean }).hidden; // the prototype's again
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
   });
 
   it('a match starting while you were on the army screen brings you back to the lobby after it', async () => {
@@ -487,6 +549,29 @@ describe('online play through the app', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Play against the computer' })).toBeTruthy());
     expect(location.pathname).toBe('/');
     expect(ScriptedSocket.last().sent.filter((m) => m.kind === 'joinRoom')).toEqual([]);
+  });
+
+  it('a member without a seat (a watcher, back in the lobby) is offered the open seats and takes one', async () => {
+    // Cy joined mid-match to watch; the host took everyone back to the lobby, and seat 3 is open.
+    const l = withOpenSeat();
+    history.replaceState(null, '', `/r/${CODE}`);
+    answer = (m, s) => {
+      if (m.kind === 'joinRoom') s.receive({ kind: 'room', room: roomInfo(l, null) });
+      if (m.kind === 'lobby' && m.action.kind === 'takeSeat') {
+        s.receive({ kind: 'room', room: roomInfo(join(l, 'Cy', 9)[0], m.action.seat) });
+      }
+    };
+    startApp({}, memory({ [NAME_KEY]: 'Cy' }));
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Lobby' })).toBeTruthy());
+    expect(screen.getByText('You have no seat yet: take an open one.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ready' })).toHaveProperty('disabled', true);
+    const take = seatRow(2).querySelector('button')!;
+    expect(take.textContent).toBe('Take seat');
+    fireEvent.click(take);
+    expect(ScriptedSocket.last().lobbyActions()).toEqual([{ kind: 'takeSeat', seat: 2 }]);
+    await waitFor(() => expect(screen.queryByText('You have no seat yet: take an open one.')).toBeNull());
+    expect(seatRow(2).classList.contains('mine')).toBe(true);
+    expect(seatRow(2).querySelector('button')).toBeNull();
   });
 
   it('leaving a room opened from its link replaces the address with the base', async () => {

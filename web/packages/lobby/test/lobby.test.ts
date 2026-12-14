@@ -342,4 +342,17 @@ describe('LobbyTests', () => {
       fails(lobby.setReady(l, seat, true, cards), 'No such seat.');
     }
   });
+
+  it('[web] seatNewcomer seats someone without a seat in the open seat they chose, as join would', () => {
+    const l = kind(kind(fresh(), 2, 'Open'), 3, 'Open');
+    const sat = ok(lobby.seatNewcomer(l, 5, '  Mara ', 3));
+    expect([sat.seats[3]!.kind, sat.seats[3]!.name, sat.seats[3]!.peer]).toEqual(['Human', 'Mara', 5]);
+    expect(sat.seats[1]!.kind).toBe('Open'); // the seat chosen, not the first open one
+    fails(lobby.seatNewcomer(l, 5, 'Mara', 0), 'That seat is taken.');
+    fails(lobby.seatNewcomer(l, 5, 'Mara', 4), 'That seat is taken.'); // closed
+    fails(lobby.seatNewcomer(l, 5, 'Mara', 9), 'That seat is taken.');
+    fails(lobby.seatNewcomer(l, 5, 'travis', 2), 'Someone in the lobby is already called travis.');
+    fails(lobby.seatNewcomer(l, 5, ' ', 2), 'Enter a name first.');
+    fails(lobby.seatNewcomer(sat, 5, 'Mara', 2), 'You already have a seat.');
+  });
 });

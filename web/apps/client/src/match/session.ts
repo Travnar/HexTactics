@@ -2,7 +2,7 @@
 // room, so a worker failure ends only this match), and the client's model of it. Opened when the draft starts the match
 // (or, under one per match, at Begin draft); a rematch or Restart match restarts the same room; Main menu closes it all.
 // Online (`openOnlineSession`): a RemoteRoom over the OnlineClient feeds the model; the server holds the game, so there
-// is no AI here and pausing holds only this browser's playback.
+// is no AI here, and the match never waits for this browser: paused or in a hidden tab, moves show without animation.
 import { zoneOf } from '@shackle/lobby';
 import { type Board, type PlayerId, type UnitCard } from '@shackle/rules';
 import { type MapId, MAP_IDS, mapById } from '../data';
@@ -27,6 +27,11 @@ export type ScreenSession = {
   readonly spectator: boolean;
   /** Players' own names (online). */
   readonly names?: SeatNames;
+  /**
+   * Online: the match goes on without this browser, and the server's computer seats wait for its playback acks. So
+   * paused or in a hidden tab, playback must not hold: every batch finishes at once (and is acked).
+   */
+  readonly live?: boolean;
 };
 
 export type MatchSession = ScreenSession & {
@@ -89,7 +94,7 @@ export function openOnlineSession(client: OnlineClient, cards: ReadonlyMap<strin
   const model = new MatchModel(remote, remote.modelOptions());
   return {
     room: NO_PACING, model, remote, client, board: mapById(mapId).board, mapId, cards,
-    seats: Math.max(2, start.seats.length), spectator: remote.spectator, names: onlineSeatNames(client),
+    seats: Math.max(2, start.seats.length), spectator: remote.spectator, names: onlineSeatNames(client), live: true,
   };
 }
 

@@ -15,7 +15,7 @@ import WebSocket from 'ws';
 import { flat, twoPlayer } from '../../../packages/rules/test/helpers/testGames';
 import { createServer, type RunningServer } from '../../server/src/server';
 import { MatchModel } from '../src/match/matchModel';
-import { type IdentityStore, NAME_KEY, TOKEN_KEY, getName, getToken, setName } from '../src/online/identity';
+import { type IdentityStore, NAME_KEY, TOKEN_KEY, getName, getToken, nameOk, setName } from '../src/online/identity';
 import { BACKOFF_MS, OnlineClient, type SocketCtor, type SocketLike, defaultServerUrl } from '../src/online/onlineClient';
 import { LOBBY_DRAFT_ID, RemoteRoom } from '../src/online/remoteRoom';
 import { InlineAiRunner } from '../src/room/aiRunner';
@@ -78,6 +78,13 @@ describe('identity', () => {
     expect(getName(store)).toBe('Ana');
     store.data.set(NAME_KEY, 'x'.repeat(21));
     expect(getName(store)).toBeNull();
+    // As the server: no control or bidi characters.
+    for (const bad of ['A\u0000na', 'Ana\u202e', 'A\u2066na', 'A\u0085na']) {
+      store.data.set(NAME_KEY, bad);
+      expect(getName(store), JSON.stringify(bad)).toBeNull();
+      expect(nameOk(bad)).toBe(false);
+    }
+    expect(nameOk(' Zoë ')).toBe(true);
   });
 });
 

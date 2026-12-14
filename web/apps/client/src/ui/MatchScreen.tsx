@@ -3,7 +3,8 @@
 // the wheel zooms; E looks from a figure's eye level; Esc backs out one step (the app routes it here first: the attack
 // preview, an aim or a pinned move, then the pinned card, then the selection; only then does the game pause). Hovering a
 // target shows the line of sight and the odds. Input waits for playback (MatchModel.canAct). The Three.js side is a
-// `MatchTableKit` from `makeTable`, so tests can stub it. Pausing holds playback, the room's computer moves and the lava.
+// `MatchTableKit` from `makeTable`, so tests can stub it. Pausing holds playback, the room's computer moves and the lava
+// (online, where the match doesn't wait, it plays every move at once instead).
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { type GameState, type Hex, type PlayerId, LAVA_WOUNDS, figureAt, livingFiguresOfUnit } from '@shackle/rules';
 import { soundBank } from '../audio/soundBank';
@@ -132,11 +133,24 @@ export function MatchScreen(props: MatchScreenProps) {
     return () => window.removeEventListener('resize', resize);
   }, []);
 
-  // Pause: playback, the room's computer seats, the lava and the camera keys all hold.
+  // Pause: playback, the room's computer seats, the lava and the camera keys all hold. Online the match doesn't wait
+  // (the server's computer seats wait for this browser's acks), so instead playback finishes every batch at once while
+  // paused or while the tab is hidden (no frames come then), and the table shows the current state.
   useEffect(() => {
-    player.paused = props.paused;
-    room.setPaused(props.paused);
     kit?.setPaused(props.paused);
+    if (session.live !== true) {
+      player.paused = props.paused;
+      room.setPaused(props.paused);
+      return;
+    }
+    const follow = (): void => {
+      const away = props.paused || document.hidden;
+      player.instant = away || (props.instant ?? false);
+      if (away) player.skip();
+    };
+    follow();
+    document.addEventListener('visibilitychange', follow);
+    return () => document.removeEventListener('visibilitychange', follow);
   }, [props.paused, kit]);
 
   // Game speed: playback (and through it the dice and figures) and the computer's pauses.

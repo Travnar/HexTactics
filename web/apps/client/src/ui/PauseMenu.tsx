@@ -1,8 +1,12 @@
 // The pause menu over a match (Godot PauseMenu.cs, offline): Resume, Restart match, Settings, How to play and Main menu.
 // Restart and Main menu ask first, since both throw the match away. While it is up the match is paused: playback holds
 // and the room runs no computer moves (the match screen does that). Online (`online`) the match goes on at the server
-// while you pause, and Leave room takes the place of Restart match (and of Main menu, which would do the same).
+// while you pause (moves show without animation until the menu closes), and Leave room takes the place of Restart match
+// (and of Main menu, which would do the same).
 import { Confirm, Modal } from './Modal';
+
+/** What the online pause menu says: the match doesn't wait. */
+export const PAUSED_ONLINE = 'The match goes on while this menu is open. Moves happen without animation until you close it.';
 
 export type PauseMenuProps = {
   readonly onResume: () => void;
@@ -25,7 +29,7 @@ export function PauseMenu(props: PauseMenuProps & { readonly ask: PauseAsk; read
     return (
       <Modal width={340} label="Paused">
         <h2 class="heading">Paused</h2>
-        <p class="modal-text center">The match goes on while this menu is open.</p>
+        <p class="modal-text center">{PAUSED_ONLINE}</p>
         <div class="menu-column">
           <button type="button" class="button menu-button" onClick={props.onResume} autoFocus>Resume</button>
           <button type="button" class="button menu-button" onClick={() => props.onAsk('leave')}>Leave room</button>

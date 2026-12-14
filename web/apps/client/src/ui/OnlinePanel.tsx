@@ -4,7 +4,7 @@
 import { useState } from 'preact/hooks';
 import { isRoomCode, normalizeRoomCode } from '@shackle/protocol';
 import { type GameMap, type MapId } from '../data';
-import { MAX_NAME_LENGTH } from '../online/identity';
+import { MAX_NAME_LENGTH, nameOk } from '../online/identity';
 
 export const NAME_PROBLEM = `Enter a name of 1 to ${MAX_NAME_LENGTH} characters.`;
 export const CODE_PROBLEM = 'A room code is 6 letters and numbers, like K7MPQR.';
@@ -22,7 +22,7 @@ export type OnlinePanelProps = {
   readonly onBack: () => void;
 };
 
-const validName = (s: string): boolean => s.trim().length >= 1 && s.trim().length <= MAX_NAME_LENGTH;
+const validName = nameOk;
 
 export function OnlinePanel(props: OnlinePanelProps) {
   const [name, setName] = useState(props.name);
