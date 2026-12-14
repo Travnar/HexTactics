@@ -18,7 +18,8 @@
     "test": "vitest run && node scripts/count-ported-tests.mjs",
     "count-tests": "node scripts/count-ported-tests.mjs",
     "typecheck": "tsc -b",
-    "balance": "tsx scripts/balance.ts"
+    "balance": "tsx scripts/balance.ts",
+    "host": "tsx apps/server/src/host/main.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

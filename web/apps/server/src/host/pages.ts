@@ -19,6 +19,10 @@ export const pagesUrlFromRemote = (remote: string): string | null => {
 
 export const pagesLink = (pagesUrl: string, tunnelName: string): string => `${pagesUrl}?host=${tunnelName}`;
 
+// A room's link under `base` (ending in `/`), naming the tunnel when the page is on Pages and the server isn't where the page came from.
+export const roomLink = (base: string, code: string, host: string | null): string =>
+  `${base}r/${code}${host === null ? '' : `?host=${host}`}`;
+
 // The deployed build's stamp, or null for anything else: not deployed (404 or an HTML page), a network error, or no answer in time.
 // The timeout covers reading the body too, because the same signal belongs to the request.
 export const fetchDeployedStamp = async (

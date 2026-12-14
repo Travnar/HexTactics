@@ -60,6 +60,11 @@ export class RoomRegistry {
     room.close();
   }
 
+  /** The codes of the rooms with a match running, in the order the rooms were made. */
+  matchCodes(): string[] {
+    return [...this.rooms.values()].filter((room) => room.match !== null).map((room) => room.code);
+  }
+
   /** Stops every room's match (the server is closing). */
   closeAll(): void {
     for (const room of this.rooms.values()) room.close();

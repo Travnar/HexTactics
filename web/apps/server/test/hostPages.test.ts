@@ -1,7 +1,7 @@
 // The host command's Pages decision: where the deployed build lives, whether it is this checkout's build, and what to say if not.
 import { describe, expect, it } from 'vitest';
 import {
-  NO_PAGES, PAGES_DIFFERENT, PAGES_UNREADABLE, chooseMode, fetchDeployedStamp, pagesLink, pagesUrlFromRemote,
+  NO_PAGES, PAGES_DIFFERENT, PAGES_UNREADABLE, chooseMode, fetchDeployedStamp, pagesLink, pagesUrlFromRemote, roomLink,
 } from '../src/host/pages';
 
 const PAGES = 'https://travnar.github.io/HexTactics/';
@@ -82,5 +82,14 @@ describe('chooseMode', () => {
     expect(chooseMode(PAGES, local, null)).toEqual({ kind: 'local', why: PAGES_UNREADABLE });
     expect(chooseMode(PAGES, local, { protocol: 2, content: '0000000000000000' })).toEqual({ kind: 'local', why: PAGES_DIFFERENT });
     expect(chooseMode(PAGES, local, { hello: 1 })).toEqual({ kind: 'local', why: PAGES_DIFFERENT });
+  });
+});
+
+describe('roomLink', () => {
+  it('is the room page under the base, carrying the host only when there is one', () => {
+    expect(roomLink('https://travnar.github.io/HexTactics/', 'ABC123', 'calm-river-1234'))
+      .toBe('https://travnar.github.io/HexTactics/r/ABC123?host=calm-river-1234');
+    expect(roomLink('https://calm-river-1234.trycloudflare.com/', 'ABC123', null))
+      .toBe('https://calm-river-1234.trycloudflare.com/r/ABC123');
   });
 });

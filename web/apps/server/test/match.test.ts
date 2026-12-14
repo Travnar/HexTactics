@@ -479,4 +479,14 @@ describe('the server-held match', () => {
     expect(of(t.host, 'refused')).toEqual([]);
     expect(matches(t.guests[0]!, gameId)).toHaveLength(1);
   });
+
+  it('matchCodes lists the rooms in a match, and not a room still in its lobby', async () => {
+    const s = await start();
+    const inLobby = await table(s, { guests: 0, computers: 1 });
+    const playing = await table(s, { guests: 0, computers: 1 });
+    expect(s.registry.matchCodes()).toEqual([]);
+    await startMatch(playing);
+    expect(s.registry.matchCodes()).toEqual([playing.code]);
+    expect(s.registry.matchCodes()).not.toContain(inLobby.code);
+  });
 });
