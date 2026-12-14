@@ -365,6 +365,7 @@ describe('Task 7 carry-forwards', () => {
     s.beat(); // no answer since the last ping: cut off, and dropped out the usual way
     expect((await t.host.next('notice')).text).toBe(dropped('Ben'));
     expect(room(t.host).away).toEqual([1]);
+    await settle(); // Ana's answer to that last ping can reach the server after Ben's notice reaches her
     s.beat();
     await settle();
     expect(t.host.isOpen()).toBe(true); // Ana answers every ping and stays
