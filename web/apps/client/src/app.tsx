@@ -9,8 +9,8 @@ import { soundBank } from './audio/soundBank';
 import { type MapId, loadGameData, mapById } from './data';
 import { type BackdropFactory, type TableFactory, threeBackdrop, threeTable } from './match/matchTable';
 import { type MatchSession, type OnlineSession, closeSession, openSession } from './match/session';
-import { OnlineClient } from './online/onlineClient';
-import { type Route, onlineEnabled, parseRoute } from './online/route';
+import { OnlineClient, defaultServerUrl } from './online/onlineClient';
+import { type OnlineMode, type Route, hostLink, onlineMode, onlineServer, parseRoute } from './online/route';
 import { roomPacing } from './playback/pacing';
 import { type AiRunner, WorkerAiRunner } from './room/aiRunner';
 import { type LocalRoomPacing } from './room/localRoom';
@@ -59,9 +59,11 @@ export type AppOptions = {
   /** Autoplay (src/dev/autoplay.ts): open straight onto a match with every seat a computer, at this game speed. */
   readonly autoplay?: AutoplayStart;
   /** Each online visit's connection (an OnlineClient to this page's server by default; tests script its socket). */
-  readonly makeOnlineClient?: () => OnlineClient;
+  readonly makeOnlineClient?: (url: string) => OnlineClient;
   /** Whether online play is on (by default: unless the build says VITE_ONLINE=0). */
   readonly online?: boolean;
+  /** The build's online mode (wins over `online`): off, the page's own server, or only a host named in the link. */
+  readonly onlineMode?: OnlineMode;
   /** Told of each online match screen as it opens (tests). */
   readonly onOnlineSession?: (session: OnlineSession) => void;
 };
@@ -82,7 +84,9 @@ export function App(props: { readonly options?: AppOptions }) {
   const seed = o.seed ?? randomSeed;
 
   const auto = o.autoplay ?? null;
-  const online = o.online ?? onlineEnabled();
+  const mode = o.onlineMode ?? (o.online === undefined ? onlineMode() : o.online ? 'same' : 'off');
+  // Where online play connects, chosen once from the address the app opened with (a `?host=` names the host's tunnel).
+  const [server] = useState(() => onlineServer(mode, auto === null ? hostLink(location.search, location.hostname) : { kind: 'none' }, location));
   // A room link (`<base>r/<CODE>`) opens online play at once, or says why it can't.
   const [route, setRoute] = useState<Route>(() => (auto === null ? parseRoute(location.pathname) : { kind: 'none' }));
   const [screen, setScreen] = useState<ScreenId>(auto !== null ? 'match' : route.kind !== 'none' ? 'online' : 'title');
@@ -260,7 +264,7 @@ export function App(props: { readonly options?: AppOptions }) {
         <Title
           onPlay={() => { setRules(DEFAULT_MATCH_RULES); setOpponents(1); setScreen('setup'); }}
           onHowToPlay={() => setOverlay('howto')} onSettings={() => setOverlay('settings')}
-          onPlayOnline={online ? () => setScreen('online') : undefined} />
+          onPlayOnline={server.kind !== 'off' ? () => setScreen('online') : undefined} />
       )}
       {screen === 'setup' && (
         <MatchSettings rules={rules} opponents={opponents} maxOpponents={maxOpponents}
@@ -291,7 +295,8 @@ export function App(props: { readonly options?: AppOptions }) {
           onRematch={restart} onMainMenu={toMainMenu} />
       )}
       {screen === 'online' && (
-        <OnlineFlow makeClient={o.makeOnlineClient ?? (() => new OnlineClient())} data={data} route={route} enabled={online}
+        <OnlineFlow makeClient={() => (o.makeOnlineClient ?? ((url) => new OnlineClient(url)))(server.kind === 'server' ? server.url : defaultServerUrl())}
+          data={data} route={route} server={server}
           store={store} settings={settings} makeTable={makeTable} makeBackdrop={makeBackdrop}
           instant={o.instantPlayback ?? false} pacing={o.pacing} overlayOpen={overlay !== null}
           onSettings={() => setOverlay('settings')} onHowToPlay={() => setOverlay('howto')} escape={onlineEscape}

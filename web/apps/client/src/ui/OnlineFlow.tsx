@@ -16,7 +16,7 @@ import { type OnlineSession, closeOnlineSession, onlineSeatNames, openOnlineSess
 import { type IdentityStore, getName, setName } from '../online/identity';
 import { type OnlineClient } from '../online/onlineClient';
 import { LOBBY_DRAFT_ID, RemoteRoom } from '../online/remoteRoom';
-import { type Route, basePath, inviteLink, parseRoute, popAction, roomPath, showPath } from '../online/route';
+import { type OnlineServer, type Route, basePath, inviteLink, parseRoute, popAction, roomPath, showPath } from '../online/route';
 import { type LocalRoomPacing } from '../room/localRoom';
 import { type Settings } from '../settings';
 import { Backdrop } from './Backdrop';
@@ -29,6 +29,8 @@ import { type PauseAsk, PauseMenu } from './PauseMenu';
 
 export const UNAVAILABLE = "Online play isn't available on this site.";
 export const BAD_LINK = "That room link doesn't look right. Room codes are 6 letters and numbers: check the link, or ask for a new one.";
+export const HOST_NEEDED = "Online games run on the host's computer. Ask whoever is hosting for the game link, and open that.";
+export const BAD_HOST = "That link's host doesn't look right: ask your host to send the link again.";
 export const RECONNECTING = 'Connection lost — reconnecting…';
 
 export type OnlineFlowProps = {
@@ -36,8 +38,8 @@ export type OnlineFlowProps = {
   readonly data: GameData;
   /** The address the app was opened at. */
   readonly route: Route;
-  /** Whether this build has online play. */
-  readonly enabled: boolean;
+  /** Where online play connects, or why it can't. */
+  readonly server: OnlineServer;
   /** Where the name is kept. */
   readonly store: IdentityStore | null;
   readonly settings: Settings;
@@ -118,7 +120,7 @@ export function OnlineFlow(props: OnlineFlowProps) {
 
   // A room link with a name already kept joins at once.
   useEffect(() => {
-    if (!props.enabled || props.route.kind !== 'room') return;
+    if (props.server.kind !== 'server' || props.route.kind !== 'room') return;
     const name = getName(props.store);
     if (name !== null) join(name, props.route.code);
   }, []);
@@ -244,7 +246,7 @@ export function OnlineFlow(props: OnlineFlowProps) {
         leaveRoom();
         setBadLink(false);
         setCodeHint(action.code);
-        const name = props.enabled ? getName(props.store) : null;
+        const name = props.server.kind === 'server' ? getName(props.store) : null;
         if (name !== null) join(name, action.code);
         return;
       }
@@ -259,7 +261,7 @@ export function OnlineFlow(props: OnlineFlowProps) {
   // Esc: the pause menu's question, the pause, the match's own back-out, then pausing; the draft screens go back to the
   // lobby; the panel and the messages go back to the title. The lobby stays (leaving is a button).
   props.escape.current = (): void => {
-    if (goodbye !== null || !props.enabled || badLink) { exit(); return; }
+    if (goodbye !== null || props.server.kind !== 'server' || badLink) { exit(); return; }
     if (inMatch && session !== null) {
       if (pauseAsk !== null) setPauseAsk(null);
       else if (paused) setPaused(false);
@@ -277,8 +279,11 @@ export function OnlineFlow(props: OnlineFlowProps) {
 
   // ---------- messages that end the visit ----------
 
-  if (!props.enabled || badLink || goodbye !== null) {
-    const [title, text] = !props.enabled ? ['Play online', UNAVAILABLE]
+  if (props.server.kind !== 'server' || badLink || goodbye !== null) {
+    const kind = props.server.kind;
+    const [title, text] = kind === 'off' ? ['Play online', UNAVAILABLE]
+      : kind === 'needHost' ? ['Play online', HOST_NEEDED]
+      : kind === 'badHost' ? ['Room link', BAD_HOST]
       : goodbye !== null ? ['Left the room', goodbye] : ['Room link', BAD_LINK];
     return (
       <>
@@ -388,7 +393,7 @@ export function OnlineFlow(props: OnlineFlowProps) {
     return (
       <>
         {backdrop}
-        <Lobby room={room} isHost={client.isHost} cards={data.cards} maps={data.maps} link={inviteLink(room.code)}
+        <Lobby room={room} isHost={client.isHost} cards={data.cards} maps={data.maps} link={inviteLink(room.code, location.origin, undefined, props.server.kind === 'server' ? props.server.host : null)}
           refusal={client.lastRefusal} notices={client.notices} act={(a) => client.act(a)}
           onDraftArmy={() => {
             const mine = mySeat === null ? [] : (lobby.seats[mySeat]?.army ?? []);

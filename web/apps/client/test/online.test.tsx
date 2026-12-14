@@ -18,10 +18,10 @@ import { turnIntent } from '../src/match/turnIntent';
 import { type OnlineSession } from '../src/match/session';
 import { NAME_KEY, TOKEN_KEY, devTokenOverride, getToken } from '../src/online/identity';
 import { OnlineClient, type SocketCtor, type SocketLike } from '../src/online/onlineClient';
-import { inviteLink, onlineEnabled, parseRoute, popAction, roomPath, showPath } from '../src/online/route';
+import { hostLink, inviteLink, onlineEnabled, onlineServer, parseRoute, popAction, roomPath, showPath } from '../src/online/route';
 import { Lobby, type LobbyProps } from '../src/ui/Lobby';
 import { Result } from '../src/ui/Result';
-import { BAD_LINK, RECONNECTING, UNAVAILABLE } from '../src/ui/OnlineFlow';
+import { BAD_HOST, BAD_LINK, HOST_NEEDED, RECONNECTING, UNAVAILABLE } from '../src/ui/OnlineFlow';
 import { PAUSED_ONLINE } from '../src/ui/PauseMenu';
 import { stubTable } from './stubTable';
 
@@ -617,5 +617,79 @@ describe('the result online', () => {
     expect(screen.getByText('Waiting for the host…')).toBeTruthy();
     click('Leave room');
     expect(onLeave).toHaveBeenCalledOnce();
+  });
+});
+
+// ---------- a host named in the link ----------
+
+describe('host links', () => {
+  const tunnelClient = (url: string): OnlineClient =>
+    new OnlineClient(url, { WebSocketImpl: ScriptedSocket as unknown as SocketCtor, storage: memory() });
+
+  it('reads ?host= as a quick tunnel, whatever else the link carries', () => {
+    expect(hostLink('', 'travnar.github.io')).toEqual({ kind: 'none' });
+    expect(hostLink('?host=calm-river-1234', 'travnar.github.io'))
+      .toEqual({ kind: 'host', name: 'calm-river-1234', url: 'wss://calm-river-1234.trycloudflare.com/ws' });
+    expect(hostLink('?fbclid=IwAR0x&host=Calm-River-1234%20', 'travnar.github.io')).toMatchObject({ kind: 'host', name: 'calm-river-1234' });
+    for (const bad of ['?host=', '?host=calm_river', '?host=a.b', '?host=-calm', '?host=evil.example%2Fx', '?host=localhost:8787'])
+      expect(hostLink(bad, 'travnar.github.io'), bad).toEqual({ kind: 'bad' });
+  });
+  it('takes localhost:<port> only on a page from this computer', () => {
+    expect(hostLink('?host=localhost:8787', 'localhost')).toEqual({ kind: 'host', name: 'localhost:8787', url: 'ws://localhost:8787/ws' });
+    expect(hostLink('?host=127.0.0.1:8787', '127.0.0.1')).toMatchObject({ url: 'ws://127.0.0.1:8787/ws' });
+    expect(hostLink('?host=localhost:0', 'localhost')).toEqual({ kind: 'bad' });
+    expect(hostLink('?host=localhost:65536', 'localhost')).toEqual({ kind: 'bad' });
+  });
+  it("picks the server: none offline, the host from the link, or the page's own", () => {
+    const loc = { protocol: 'https:', host: 'travnar.github.io' };
+    const tunnel = hostLink('?host=calm-river-1234', 'travnar.github.io');
+    expect(onlineServer('off', tunnel, loc)).toEqual({ kind: 'off' });
+    expect(onlineServer('hostOnly', { kind: 'bad' }, loc)).toEqual({ kind: 'badHost' });
+    expect(onlineServer('hostOnly', tunnel, loc)).toEqual({ kind: 'server', url: 'wss://calm-river-1234.trycloudflare.com/ws', host: 'calm-river-1234' });
+    expect(onlineServer('hostOnly', { kind: 'none' }, loc)).toEqual({ kind: 'needHost' });
+    expect(onlineServer('same', { kind: 'none' }, loc)).toEqual({ kind: 'server', url: 'wss://travnar.github.io/ws', host: null });
+  });
+  it('the invite link carries the host and nothing else from the address', () => {
+    expect(inviteLink(CODE, 'https://travnar.github.io', '/HexTactics/', 'calm-river-1234'))
+      .toBe(`https://travnar.github.io/HexTactics/r/${CODE}?host=calm-river-1234`);
+  });
+  it('the Pages build without a host: Play online says to ask the host for the link', () => {
+    startApp({ onlineMode: 'hostOnly' });
+    click('Play online');
+    expect(screen.getByText(HOST_NEEDED)).toBeTruthy();
+    expect(ScriptedSocket.made).toHaveLength(0);
+    click('Back to title');
+  });
+  it('a room link with a host connects there, joins, and invites with the host', async () => {
+    history.replaceState(null, '', `/r/${CODE}?fbclid=x&host=calm-river-1234`);
+    answer = (m, s) => { if (m.kind === 'joinRoom') s.receive({ kind: 'room', room: roomInfo(twoSeats(), 1) }); };
+    startApp({ onlineMode: 'hostOnly', makeOnlineClient: tunnelClient }, memory({ [NAME_KEY]: 'Ben' }));
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Lobby' })).toBeTruthy());
+    expect(ScriptedSocket.last().url).toBe('wss://calm-river-1234.trycloudflare.com/ws');
+    expect((screen.getByLabelText('Room link') as HTMLInputElement).value).toBe(`${location.origin}/r/${CODE}?host=calm-river-1234`);
+  });
+  it("a link whose host can't be right says so and connects nowhere", () => {
+    history.replaceState(null, '', `/r/${CODE}?host=evil.example`);
+    startApp({ onlineMode: 'hostOnly', makeOnlineClient: tunnelClient }, memory({ [NAME_KEY]: 'Ben' }));
+    expect(screen.getByText(BAD_HOST)).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Room link' })).toBeTruthy();
+    expect(ScriptedSocket.made).toHaveLength(0);
+    click('Back to title');
+  });
+  it('leaving the room keeps the host in the address, so Play online uses it again', async () => {
+    history.replaceState(null, '', `/r/${CODE}?host=calm-river-1234`);
+    answer = (m, s) => {
+      if (m.kind === 'joinRoom' || m.kind === 'createRoom') s.receive({ kind: 'room', room: roomInfo(twoSeats(), m.kind === 'createRoom' ? 0 : 1) });
+    };
+    startApp({ onlineMode: 'hostOnly', makeOnlineClient: tunnelClient }, memory({ [NAME_KEY]: 'Ben' }));
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Lobby' })).toBeTruthy());
+    click('Leave room');
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Play online' })).toBeTruthy());
+    expect(location.search).toBe('?host=calm-river-1234');
+    fireEvent.input(screen.getByLabelText('Your name'), { target: { value: 'Ben' } });
+    click('Create room');
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Lobby' })).toBeTruthy());
+    expect(ScriptedSocket.last().url).toBe('wss://calm-river-1234.trycloudflare.com/ws');
+    expect((screen.getByLabelText('Room link') as HTMLInputElement).value).toContain('?host=calm-river-1234');
   });
 });

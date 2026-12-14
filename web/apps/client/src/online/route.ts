@@ -4,6 +4,7 @@
 // 404.html (a copy of index.html) with the address unchanged, so the same parsing applies. `VITE_ONLINE=0` builds a site
 // without online play (GitHub Pages has no server).
 import { isRoomCode, normalizeRoomCode } from '@shackle/protocol';
+import { defaultServerUrl } from './onlineClient';
 
 /** What the address asks for: nothing special, a room by its code, or a room link whose code can't be right. */
 export type Route =
@@ -19,6 +20,55 @@ export function basePath(base: string = import.meta.env.BASE_URL): string {
 /** Whether this build has online play: on unless `VITE_ONLINE` is '0'. */
 export function onlineEnabled(flag: string | undefined = import.meta.env.VITE_ONLINE as string | undefined): boolean {
   return flag !== '0';
+}
+
+/** The build's online play: none, the page's own server, or only a host named in the link (the GitHub Pages build). */
+export type OnlineMode = 'off' | 'same' | 'hostOnly';
+
+/** `VITE_ONLINE`: '0' is off, 'host' is host-only, anything else is the page's own server. */
+export function onlineMode(flag: string | undefined = import.meta.env.VITE_ONLINE as string | undefined): OnlineMode {
+  return flag === '0' ? 'off' : flag === 'host' ? 'hostOnly' : 'same';
+}
+
+/** The host a link names (`?host=`): nothing, a server to connect to, or a value that can't be right. */
+export type HostLink =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'host'; readonly name: string; readonly url: string }
+  | { readonly kind: 'bad' };
+
+const TUNNEL_NAME = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+const LOCAL_HOST = /^(?:localhost|127\.0\.0\.1):(\d{1,5})$/;
+
+/**
+ * Reads `?host=` (the first one; chat apps add other parameters, change the case and leave spaces): a quick-tunnel name,
+ * or `localhost:<port>` / `127.0.0.1:<port>` on a page that is itself on this computer. Anything else is bad.
+ */
+export function hostLink(search: string, pageHostname: string): HostLink {
+  const raw = new URLSearchParams(search).get('host');
+  if (raw === null) return { kind: 'none' };
+  const name = raw.trim().toLowerCase();
+  if (TUNNEL_NAME.test(name)) return { kind: 'host', name, url: `wss://${name}.trycloudflare.com/ws` };
+  const local = LOCAL_HOST.exec(name);
+  if (local !== null && (pageHostname === 'localhost' || pageHostname === '127.0.0.1')) {
+    const port = Number(local[1]);
+    if (port >= 1 && port <= 65535) return { kind: 'host', name, url: `ws://${name}/ws` };
+  }
+  return { kind: 'bad' };
+}
+
+/** Where online play connects (or why it can't). `host` is the link's host name, kept in invite links. */
+export type OnlineServer =
+  | { readonly kind: 'off' }
+  | { readonly kind: 'needHost' }
+  | { readonly kind: 'badHost' }
+  | { readonly kind: 'server'; readonly url: string; readonly host: string | null };
+
+export function onlineServer(mode: OnlineMode, link: HostLink, loc: { readonly protocol: string; readonly host: string }): OnlineServer {
+  if (mode === 'off') return { kind: 'off' };
+  if (link.kind === 'bad') return { kind: 'badHost' };
+  if (link.kind === 'host') return { kind: 'server', url: link.url, host: link.name };
+  if (mode === 'hostOnly') return { kind: 'needHost' };
+  return { kind: 'server', url: defaultServerUrl(loc), host: null };
 }
 
 /** Reads `pathname` (under `base`) as a route: `r/<code>` (one trailing slash allowed) is a room. */
@@ -41,9 +91,9 @@ export function roomPath(code: string, base?: string): string {
   return `${basePath(base)}r/${normalizeRoomCode(code)}`;
 }
 
-/** The link to send friends: the page's origin, the base path and `r/<CODE>`. */
-export function inviteLink(code: string, origin: string = location.origin, base?: string): string {
-  return `${origin}${roomPath(code, base)}`;
+/** The link to send friends: the page's origin, the base path and `r/<CODE>`, then `?host=` when there is a host. */
+export function inviteLink(code: string, origin: string = location.origin, base?: string, host: string | null = null): string {
+  return `${origin}${roomPath(code, base)}${host === null ? '' : `?host=${host}`}`;
 }
 
 /**
