@@ -1,6 +1,6 @@
 # Shackle, game-night ready: design
 
-Date: 2026-12-14 · Requested by Travis · Status: draft for Travis's approval
+Date: 2026-12-14 · Requested by Travis · Status: approved by Travis, 2026-12-14
 
 Travis's decisions are marked **(Travis)**. Everything else is Claude's call, made under the standing instruction in section 1. Travis can overrule any of it.
 
