@@ -1,4 +1,4 @@
-# Builds the browser game (single player against the computer) and publishes it to GitHub Pages at
+# Builds the browser game (single player, and online play through a host's link) and publishes it to GitHub Pages at
 # https://<owner>.github.io/<repo>/. Runs on pushes to main, or by hand from the Actions tab.
 name: Deploy web game to GitHub Pages
 
@@ -37,8 +37,8 @@ jobs:
         run: npm run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
-          # GitHub Pages has no game server: build without online play.
-          VITE_ONLINE: '0'
+          # GitHub Pages has no game server: online play goes to the host named in the link (?host=<tunnel name>).
+          VITE_ONLINE: host
       # Pages has no fallback for a single-page app: it serves 404.html for an unknown path, with the address kept. A
       # copy of index.html there loads the game for a room link (/<repo>/r/CODE), which says online play isn't here.
       - name: Serve the game for unknown paths too
