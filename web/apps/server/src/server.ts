@@ -2,6 +2,7 @@
 import { createReadStream, statSync } from 'node:fs';
 import { type IncomingMessage, type ServerResponse, createServer as createHttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import type { Duplex } from 'node:stream';
 import { extname, resolve, sep } from 'node:path';
 import { type WebSocket, WebSocketServer } from 'ws';
 import { Connection, HELLO_TIMEOUT_MS, MAX_MESSAGE_BYTES } from './connection';
@@ -112,7 +113,7 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
   http.on('upgrade', (req, socket, head) => {
     if (new URL(req.url ?? '/', 'http://x').pathname !== '/ws') return void socket.destroy();
     if (!originAllowed(req.headers.origin, req.headers.host, allowedOrigins))
-      return void socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+      return refuseUpgrade(socket);
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
   });
 
@@ -160,6 +161,16 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
     await new Promise<void>((ok) => http.close(() => ok()));
   };
   return { port: bound.port, address: bound.address, close, registry, beat };
+}
+
+/**
+ * Answers an upgrade with 403 and closes the socket, like ws's own refusals: a client that resets, or never reads
+ * the answer to its end, must not crash the process (no 'error' listener) or leave the socket open.
+ */
+function refuseUpgrade(socket: Duplex): void {
+  socket.on('error', () => socket.destroy());
+  socket.once('finish', () => socket.destroy());
+  socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
 }
 
 function serveStatic(dir: string | null, req: IncomingMessage, res: ServerResponse): void {

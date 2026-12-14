@@ -1,5 +1,6 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
+import { type Socket, connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -45,6 +46,25 @@ async function get(port: number, path: string): Promise<{ status: number; nosnif
   return { status: r.status, nosniff: r.headers.get('x-content-type-options') ?? undefined };
 }
 
+/** A raw upgrade from another site; resolves with the client socket once the 403 has been read. */
+function refusedUpgrade(port: number): Promise<Socket> {
+  return new Promise((resolve, reject) => {
+    const sock = connect(port, '127.0.0.1', () => {
+      sock.write(
+        `GET /ws HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nOrigin: https://evil.example\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n` +
+        'Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n',
+      );
+    });
+    sock.once('error', reject);
+    sock.once('data', (d) => {
+      expect(d.toString()).toContain('403');
+      sock.removeListener('error', reject);
+      sock.on('error', () => {});
+      resolve(sock);
+    });
+  });
+}
+
 describe('server hardening', () => {
   let s: TestServer | undefined;
   let dir: string | undefined;
@@ -88,6 +108,26 @@ describe('server hardening', () => {
     expect(originAllowed('https://a.example', undefined, ['not a url', ''])).toBe(false);
     expect(originAllowed('https://a.example', undefined, ['not a url', 'https://a.example'])).toBe(true);
     expect(originAllowed('https://A.example', 'a.EXAMPLE', [])).toBe(true);
+  });
+
+  it('a client that resets right after the 403 does not take the server down', async () => {
+    const t = await start();
+    const sock = await refusedUpgrade(t.port);
+    sock.resetAndDestroy();
+    await new Promise((ok) => setTimeout(ok, 100));
+    expect(await tryOpen(t.url, {})).toBe('open');
+  });
+
+  it('a client that keeps its side open after the 403 does not stop close()', async () => {
+    const t = await start();
+    const sock = await refusedUpgrade(t.port);
+    const closed = await Promise.race([
+      t.close().then(() => true),
+      new Promise<boolean>((ok) => setTimeout(() => ok(false), 1500)),
+    ]);
+    s = undefined;
+    sock.destroy();
+    expect(closed).toBe(true);
   });
 
   it('listens only on the address it is given', async () => {
