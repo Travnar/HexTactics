@@ -6,6 +6,7 @@ import { extname, resolve, sep } from 'node:path';
 import { type WebSocket, WebSocketServer } from 'ws';
 import { Connection, HELLO_TIMEOUT_MS, MAX_MESSAGE_BYTES } from './connection';
 import { loadGameData } from './data';
+import { originAllowed } from './limits';
 import { DEFAULT_MATCH_ENV, type MatchEnv, type Timers } from './matchHost';
 import { RoomRegistry, cryptoRandom } from './rooms';
 
@@ -16,6 +17,10 @@ export type ServerOptions = {
   readonly port: number;
   /** The built client; null serves no files (every GET is 404). */
   readonly staticDir: string | null;
+  /** The address to listen on; every interface by default. */
+  readonly host?: string;
+  /** Web pages other than the server's own whose sockets are taken (full URLs; only their origins count). */
+  readonly allowedOrigins?: readonly string[];
   readonly now?: () => number;
   /** A uniform random in [0, 1) for room codes; `crypto.getRandomValues` by default. */
   readonly random?: () => number;
@@ -39,6 +44,8 @@ export type ServerOptions = {
 
 export type RunningServer = {
   readonly port: number;
+  /** The address it is bound to. */
+  readonly address: string;
   close(): Promise<void>;
   readonly registry: RoomRegistry;
   /** One heartbeat tick now (what the `heartbeatMs` interval runs): cut off sockets silent since the last, ping the rest. */
@@ -83,9 +90,13 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
     },
   };
   const registry = new RoomRegistry(now, opts.random ?? cryptoRandom, env);
+  const allowedOrigins = opts.allowedOrigins ?? [];
   const staticDir = opts.staticDir === null ? null : resolve(opts.staticDir);
 
-  const http = createHttpServer((req, res) => serveStatic(staticDir, req, res));
+  const http = createHttpServer((req, res) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    serveStatic(staticDir, req, res);
+  });
   // Frames a little over the limit still arrive, so the connection can say goodbye; far larger ones are cut off by ws.
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * MAX_MESSAGE_BYTES });
   let ids = 0;
@@ -100,6 +111,8 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
   });
   http.on('upgrade', (req, socket, head) => {
     if (new URL(req.url ?? '/', 'http://x').pathname !== '/ws') return void socket.destroy();
+    if (!originAllowed(req.headers.origin, req.headers.host, allowedOrigins))
+      return void socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
   });
 
@@ -131,9 +144,11 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
 
   await new Promise<void>((ok, fail) => {
     http.once('error', fail);
-    http.listen(opts.port, () => ok());
+    const done = (): void => ok();
+    if (opts.host === undefined) http.listen(opts.port, done);
+    else http.listen(opts.port, opts.host, done);
   });
-  const port = (http.address() as AddressInfo).port;
+  const bound = http.address() as AddressInfo;
 
   const close = async (): Promise<void> => {
     if (timer !== null) clearInterval(timer);
@@ -144,7 +159,7 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
     http.closeAllConnections();
     await new Promise<void>((ok) => http.close(() => ok()));
   };
-  return { port, close, registry, beat };
+  return { port: bound.port, address: bound.address, close, registry, beat };
 }
 
 function serveStatic(dir: string | null, req: IncomingMessage, res: ServerResponse): void {

@@ -44,9 +44,9 @@ export type TestServer = {
    */
   readonly clock: { now(): number; advance(ms: number): void; /** Timers set and not yet run or cancelled. */ pending(): number };
   /** A socket that has said nothing yet. */
-  open(): Promise<TestClient>;
+  open(headers?: Record<string, string>): Promise<TestClient>;
   /** A socket that said hello as `name` (with `token`, or a fresh random one) and got `welcome`. */
-  connect(name: string, token?: string): Promise<TestClient>;
+  connect(name: string, token?: string, headers?: Record<string, string>): Promise<TestClient>;
   /** One server heartbeat tick, by hand. */
   beat(): void;
   close(): Promise<void>;
@@ -67,6 +67,10 @@ export type TestServerOptions = {
   readonly heartbeatMs?: number;
   /** How long a socket may go without saying hello (0, no limit, by default in tests). */
   readonly helloTimeoutMs?: number;
+  /** The address to listen on (every interface by default). */
+  readonly host?: string;
+  /** Pages besides the server's own whose sockets are taken. */
+  readonly allowedOrigins?: readonly string[];
 };
 
 export async function startTestServer(opts: TestServerOptions = {}): Promise<TestServer> {
@@ -103,6 +107,8 @@ export async function startTestServer(opts: TestServerOptions = {}): Promise<Tes
     sweepIntervalMs: 0,
     heartbeatMs: opts.heartbeatMs ?? 0,
     helloTimeoutMs: opts.helloTimeoutMs ?? 0,
+    ...(opts.host === undefined ? {} : { host: opts.host }),
+    ...(opts.allowedOrigins === undefined ? {} : { allowedOrigins: opts.allowedOrigins }),
     ...(opts.random === undefined ? {} : { random: opts.random }),
     match: {
       ...(opts.manualTimers === true ? { timers } : {}),
@@ -113,13 +119,13 @@ export async function startTestServer(opts: TestServerOptions = {}): Promise<Tes
   const url = `ws://127.0.0.1:${server.port}/ws`;
   const clients: TestClient[] = [];
 
-  const open = async (): Promise<TestClient> => {
-    const c = await openClient(url);
+  const open = async (headers?: Record<string, string>): Promise<TestClient> => {
+    const c = await openClient(url, headers);
     clients.push(c);
     return c;
   };
-  const connect = async (name: string, token: string = randomToken()): Promise<TestClient> => {
-    const c = await open();
+  const connect = async (name: string, token: string = randomToken(), headers?: Record<string, string>): Promise<TestClient> => {
+    const c = await open(headers);
     c.token = token;
     c.send({ kind: 'hello', protocol: PROTOCOL_VERSION, name, token });
     await c.next('welcome');
@@ -133,8 +139,8 @@ export async function startTestServer(opts: TestServerOptions = {}): Promise<Tes
   return { port: server.port, url, registry: server.registry, clock, open, connect, beat: server.beat, close };
 }
 
-function openClient(url: string): Promise<TestClient> {
-  const ws = new WebSocket(url);
+function openClient(url: string, headers?: Record<string, string>): Promise<TestClient> {
+  const ws = new WebSocket(url, headers === undefined ? undefined : { headers });
   const received: OnlineServerMessage[] = [];
   const frames: string[] = [];
   const taken = new Set<number>();
