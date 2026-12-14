@@ -3,7 +3,7 @@
 // step with the History API while in a room, never reloading the page. On GitHub Pages a room link is served by
 // 404.html (a copy of index.html) with the address unchanged, so the same parsing applies. `VITE_ONLINE=0` builds a site
 // without online play (GitHub Pages has no server).
-import { isRoomCode, normalizeRoomCode } from '@shackle/protocol';
+import { TUNNEL_NAME, isRoomCode, normalizeRoomCode } from '@shackle/protocol';
 import { defaultServerUrl } from './onlineClient';
 
 /** What the address asks for: nothing special, a room by its code, or a room link whose code can't be right. */
@@ -36,7 +36,6 @@ export type HostLink =
   | { readonly kind: 'host'; readonly name: string; readonly url: string }
   | { readonly kind: 'bad' };
 
-const TUNNEL_NAME = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const LOCAL_HOST = /^(?:localhost|127\.0\.0\.1):(\d{1,5})$/;
 
 /**
