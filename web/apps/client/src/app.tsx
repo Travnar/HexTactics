@@ -58,7 +58,7 @@ export type AppOptions = {
   readonly makePortraits?: () => PortraitStudio;
   /** Autoplay (src/dev/autoplay.ts): open straight onto a match with every seat a computer, at this game speed. */
   readonly autoplay?: AutoplayStart;
-  /** Each online visit's connection (an OnlineClient to this page's server by default; tests script its socket). */
+  /** Each online visit's connection (an OnlineClient to the host the link names, or else this page's own server, by default; tests script its socket). */
   readonly makeOnlineClient?: (url: string) => OnlineClient;
   /** Whether online play is on (by default: unless the build says VITE_ONLINE=0). */
   readonly online?: boolean;

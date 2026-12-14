@@ -2,7 +2,8 @@
 // '/HexTactics/' on a subfolder site); the app reads it at start and on the browser's Back and Forward, and keeps it in
 // step with the History API while in a room, never reloading the page. On GitHub Pages a room link is served by
 // 404.html (a copy of index.html) with the address unchanged, so the same parsing applies. `VITE_ONLINE=0` builds a site
-// without online play (GitHub Pages has no server).
+// without online play; `VITE_ONLINE=host` (the GitHub Pages build, since Pages has no server) builds one that plays online only
+// through a host named in the link (`?host=`).
 import { TUNNEL_NAME, isRoomCode, normalizeRoomCode } from '@shackle/protocol';
 import { defaultServerUrl } from './onlineClient';
 

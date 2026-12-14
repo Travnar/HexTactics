@@ -138,7 +138,8 @@ export const RULES_TEXT: readonly (readonly [string, string])[] = [
 /** How online play works, shown where this build has it. */
 export const ONLINE_TEXT: readonly [string, string] = ['Playing online',
   'One player hosts game night from their own computer and sends everyone the link. '
-  + 'Choose Play online, type your name and create a room. Copy the room link and send it to your friends: opening it '
+  + 'Choose Play online, type your name and create a room, then set a seat to Open for each friend who\'s coming. Copy the '
+  + 'room link and send it to your friends: opening it '
   + 'takes them straight to your lobby, where they type a name and sit down. As the host you open, close or give seats '
   + 'to the computer, put players on teams, and set the map and the match settings; everyone drafts an army (or, under '
   + 'one per match, the host starts the turn draft) and presses Ready, and then you start the match. If someone drops '
