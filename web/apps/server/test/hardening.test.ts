@@ -3,11 +3,13 @@ import { request } from 'node:http';
 import { type Socket, connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { PROTOCOL_VERSION } from '@shackle/protocol';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
-import { originAllowed } from '../src/limits';
+import { NO_ROOM, SERVER_FULL, TOO_MANY_CODES, TOO_MANY_CONNECTIONS, TOO_MANY_ROOMS } from '../src/connection';
+import { clientAddress, originAllowed } from '../src/limits';
 import { createServer } from '../src/server';
-import { type TestServer, startTestServer } from './helpers';
+import { type TestClient, type TestServer, randomToken, settle, startTestServer } from './helpers';
 
 /** Opens a socket and resolves 'open', or the HTTP status of a refused upgrade. Leaves nothing open behind. */
 function tryOpen(url: string, headers: Record<string, string>): Promise<'open' | number> {
@@ -134,5 +136,98 @@ describe('server hardening', () => {
     const r = await createServer({ port: 0, staticDir: null, host: '127.0.0.1', sweepIntervalMs: 0, heartbeatMs: 0 });
     expect(r.address).toBe('127.0.0.1');
     await r.close();
+  });
+
+  describe('per-address limits', () => {
+    const cf = (ip: string): Record<string, string> => ({ 'CF-Connecting-IP': ip });
+
+    it('five friends on one network all get in (the default limits)', async () => {
+      const t = await start({ behindTunnel: true });
+      const ana = await t.connect('Ana', undefined, cf('203.0.113.5'));
+      ana.send({ kind: 'createRoom', mapId: 'ridge' });
+      const code = (await ana.next('room')).room.code;
+      for (let i = 1; i <= 4; i++) ana.send({ kind: 'lobby', action: { kind: 'setKind', seat: i, seatKind: 'Open' } });
+      await settle();
+      for (const name of ['Ben', 'Cal', 'Dee', 'Eve']) {
+        const g = await t.connect(name, undefined, cf('203.0.113.5'));
+        g.send({ kind: 'joinRoom', code });
+        await g.next('room');
+      }
+    });
+
+    it('behind the tunnel, sockets are counted per CF-Connecting-IP', async () => {
+      const t = await start({ behindTunnel: true, limits: { socketsPerAddress: 2 } });
+      await t.connect('Ana', undefined, cf('203.0.113.5'));
+      await t.connect('Ben', undefined, cf('203.0.113.5'));
+      expect(await (await t.open(cf('203.0.113.5'))).next('goodbye')).toEqual({ kind: 'goodbye', reason: TOO_MANY_CONNECTIONS });
+      await t.connect('Cal', undefined, cf('198.51.100.7')); // another address gets in
+    });
+
+    it('a closed socket gives its place back, and a refused one takes nothing from the others', async () => {
+      const t = await start({ limits: { socketsPerAddress: 1 } });
+      const ana = await t.connect('Ana');
+      const refused = await t.open();
+      await refused.next('goodbye');
+      await refused.closed; // its close must not give Ana's place away
+      expect((await (await t.open()).next('goodbye')).reason).toBe(TOO_MANY_CONNECTIONS);
+      ana.close();
+      await ana.closed;
+      await vi.waitFor(async () => {
+        const c = await t.open();
+        c.send({ kind: 'hello', protocol: PROTOCOL_VERSION, name: 'Ben', token: randomToken() });
+        await c.next('welcome', 500);
+      });
+    });
+
+    it('CF-Connecting-IP counts for nothing unless behind the tunnel, and only as one address', async () => {
+      const t = await start({ limits: { socketsPerAddress: 1 } });
+      await t.connect('Ana', undefined, cf('203.0.113.5'));
+      expect((await (await t.open(cf('198.51.100.7'))).next('goodbye')).reason).toBe(TOO_MANY_CONNECTIONS);
+      const req = (h: string) => ({ headers: { 'cf-connecting-ip': h }, socket: { remoteAddress: '127.0.0.1' } }) as never;
+      expect(clientAddress(req('2001:db8::1'), true)).toBe('2001:db8::1');
+      expect(clientAddress(req('1.2.3.4, 5.6.7.8'), true)).toBe('127.0.0.1');
+      expect(clientAddress(req('2001:db8::1'), false)).toBe('127.0.0.1');
+    });
+
+    it('wrong room codes count per address, across sockets, and never block a right one', async () => {
+      const t = await start({ behindTunnel: true });
+      const ana = await t.connect('Ana', undefined, cf('203.0.113.5'));
+      ana.send({ kind: 'createRoom', mapId: 'ridge' });
+      const code = (await ana.next('room')).room.code;
+      const ben = await t.connect('Ben', undefined, cf('198.51.100.7'));
+      for (let i = 0; i < 5; i++) {
+        ben.send({ kind: 'joinRoom', code: 'ZZZZ' });
+        expect((await ben.next('lobbyRefused')).reason).toBe(NO_ROOM);
+      }
+      ben.close();
+      await ben.closed;
+      const ben2 = await t.connect('Ben', undefined, cf('198.51.100.7'));
+      ben2.send({ kind: 'joinRoom', code: 'ZZZZ' });
+      expect((await ben2.next('goodbye')).reason).toBe(TOO_MANY_CODES);
+      const cal = await t.connect('Cal', undefined, cf('192.0.2.9'));
+      cal.send({ kind: 'joinRoom', code: 'ZZZZ' });
+      expect((await cal.next('lobbyRefused')).reason).toBe(NO_ROOM);
+      const dee = await t.connect('Dee', undefined, cf('198.51.100.7'));
+      dee.send({ kind: 'joinRoom', code });
+      await dee.next('room');
+    });
+
+    it('caps the rooms one address has open, and the rooms in all', async () => {
+      const t = await start({ behindTunnel: true, limits: { roomsPerAddress: 1, rooms: 2 } });
+      const create = async (name: string, ip: string): Promise<{ c: TestClient; got: Promise<string> }> => {
+        const c = await t.connect(name, undefined, cf(ip));
+        c.send({ kind: 'createRoom', mapId: 'ridge' });
+        const got = Promise.race([c.next('room').then(() => 'room'), c.next('lobbyRefused').then((m) => m.reason)]);
+        return { c, got };
+      };
+      const ana = await create('Ana', '203.0.113.5');
+      expect(await ana.got).toBe('room');
+      expect(await (await create('Ben', '203.0.113.5')).got).toBe(TOO_MANY_ROOMS);
+      ana.c.send({ kind: 'leaveRoom' });
+      await vi.waitFor(() => expect(t.registry.size).toBe(0));
+      expect(await (await create('Ben', '203.0.113.5')).got).toBe('room');
+      expect(await (await create('Cal', '198.51.100.7')).got).toBe('room');
+      expect(await (await create('Dee', '192.0.2.9')).got).toBe(SERVER_FULL);
+    });
   });
 });

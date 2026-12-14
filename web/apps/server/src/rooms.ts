@@ -17,6 +17,7 @@ export function cryptoRandom(): number {
 
 export class RoomRegistry {
   private readonly rooms = new Map<string, Room>();
+  private readonly owners = new Map<Room, string>();
 
   constructor(
     private readonly now: () => number = Date.now,
@@ -25,12 +26,13 @@ export class RoomRegistry {
   ) {}
 
   /** A new room on `mapId` with `host` in seat 0, under a code no other room has. Throws for an unknown map. */
-  create(host: Member, mapId: string): Room {
+  create(host: Member, mapId: string, owner = ''): Room {
     const map = findMap(mapId);
     if (map === undefined) throw new Error(`No map has the id ${mapId}.`);
     const code = this.freshCode();
     const room = new Room(code, lobby.create(host.name, map.id, map.name, map.json), this.now, (r) => this.renew(r), this.env);
     this.rooms.set(code, room);
+    this.owners.set(room, owner);
     room.seatHost(host);
     return room;
   }
@@ -54,17 +56,26 @@ export class RoomRegistry {
   delete(room: Room): void {
     if (this.rooms.get(room.code) !== room) return;
     this.rooms.delete(room.code);
+    this.owners.delete(room);
     room.close();
   }
 
   /** Stops every room's match (the server is closing). */
   closeAll(): void {
     for (const room of this.rooms.values()) room.close();
+    this.owners.clear();
   }
 
   /** Deletes every room with nobody connected for `ROOM_IDLE_MS`. */
   sweep(): void {
     for (const room of [...this.rooms.values()]) if (room.idleFor(ROOM_IDLE_MS)) this.delete(room);
+  }
+
+  /** How many live rooms `owner` opened. */
+  ownedBy(owner: string): number {
+    let n = 0;
+    for (const o of this.owners.values()) if (o === owner) n++;
+    return n;
   }
 
   get size(): number {

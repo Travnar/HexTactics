@@ -7,6 +7,7 @@ import {
 } from '@shackle/protocol';
 import { type Command, type MatchRules, type PlayerId, isEliminated } from '@shackle/rules';
 import WebSocket from 'ws';
+import type { ServerLimits } from '../src/limits';
 import type { Timers } from '../src/matchHost';
 import { type RoomRegistry, createServer } from '../src/server';
 
@@ -71,6 +72,10 @@ export type TestServerOptions = {
   readonly host?: string;
   /** Pages besides the server's own whose sockets are taken. */
   readonly allowedOrigins?: readonly string[];
+  /** Addresses come from `CF-Connecting-IP`. */
+  readonly behindTunnel?: boolean;
+  /** Per-address and server-wide limits. */
+  readonly limits?: Partial<ServerLimits>;
 };
 
 export async function startTestServer(opts: TestServerOptions = {}): Promise<TestServer> {
@@ -109,6 +114,8 @@ export async function startTestServer(opts: TestServerOptions = {}): Promise<Tes
     helloTimeoutMs: opts.helloTimeoutMs ?? 0,
     ...(opts.host === undefined ? {} : { host: opts.host }),
     ...(opts.allowedOrigins === undefined ? {} : { allowedOrigins: opts.allowedOrigins }),
+    ...(opts.behindTunnel === undefined ? {} : { behindTunnel: opts.behindTunnel }),
+    ...(opts.limits === undefined ? {} : { limits: opts.limits }),
     ...(opts.random === undefined ? {} : { random: opts.random }),
     match: {
       ...(opts.manualTimers === true ? { timers } : {}),

@@ -4,10 +4,11 @@ import { type IncomingMessage, type ServerResponse, createServer as createHttpSe
 import type { AddressInfo } from 'node:net';
 import type { Duplex } from 'node:stream';
 import { extname, resolve, sep } from 'node:path';
+import { encode } from '@shackle/protocol';
 import { type WebSocket, WebSocketServer } from 'ws';
-import { Connection, HELLO_TIMEOUT_MS, MAX_MESSAGE_BYTES } from './connection';
+import { CODE_WINDOW_MS, Connection, HELLO_TIMEOUT_MS, MAX_MESSAGE_BYTES, TOO_MANY_CONNECTIONS } from './connection';
 import { loadGameData } from './data';
-import { originAllowed } from './limits';
+import { DEFAULT_LIMITS, type ServerLimits, Tally, WrongCodes, clientAddress, originAllowed } from './limits';
 import { DEFAULT_MATCH_ENV, type MatchEnv, type Timers } from './matchHost';
 import { RoomRegistry, cryptoRandom } from './rooms';
 
@@ -22,6 +23,10 @@ export type ServerOptions = {
   readonly host?: string;
   /** Web pages other than the server's own whose sockets are taken (full URLs; only their origins count). */
   readonly allowedOrigins?: readonly string[];
+  /** Sits behind the tunnel: addresses come from `CF-Connecting-IP` (else from the socket, which is cloudflared's). */
+  readonly behindTunnel?: boolean;
+  /** Per-address and server-wide limits (DEFAULT_LIMITS for what isn't given). */
+  readonly limits?: Partial<ServerLimits>;
   readonly now?: () => number;
   /** A uniform random in [0, 1) for room codes; `crypto.getRandomValues` by default. */
   readonly random?: () => number;
@@ -101,14 +106,26 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
   // Frames a little over the limit still arrive, so the connection can say goodbye; far larger ones are cut off by ws.
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * MAX_MESSAGE_BYTES });
   let ids = 0;
+  const limits: ServerLimits = { ...DEFAULT_LIMITS, ...opts.limits };
+  const behindTunnel = opts.behindTunnel === true;
+  const sockets = new Tally(limits.socketsPerAddress);
   const ctx = {
     registry, now, nextId: () => ++ids, helloTimeoutMs: opts.helloTimeoutMs ?? HELLO_TIMEOUT_MS, after: env.timers.after,
+    limits, wrongCodes: new WrongCodes(limits.wrongCodesPerAddress, CODE_WINDOW_MS),
   };
   const alive = new WeakMap<WebSocket, boolean>();
-  wss.on('connection', (ws) => {
+  wss.on('connection', (ws, req) => {
     alive.set(ws, true);
     ws.on('pong', () => alive.set(ws, true));
-    new Connection(ws, ctx);
+    const address = clientAddress(req, behindTunnel);
+    // Only a counted socket gives its place back when it closes.
+    if (!sockets.add(address)) {
+      ws.send(encode({ kind: 'goodbye', reason: TOO_MANY_CONNECTIONS }));
+      ws.close(1000);
+      return;
+    }
+    ws.once('close', () => sockets.remove(address));
+    new Connection(ws, ctx, address);
   });
   http.on('upgrade', (req, socket, head) => {
     if (new URL(req.url ?? '/', 'http://x').pathname !== '/ws') return void socket.destroy();

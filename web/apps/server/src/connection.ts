@@ -3,13 +3,13 @@ import { MAX_NAME_LENGTH, type OnlineServerMessage, PROTOCOL_VERSION, decode, en
 import type { WebSocket } from 'ws';
 import { parseAction } from './actions';
 import { findMap } from './data';
+import { DEFAULT_LIMITS, type ServerLimits, WrongCodes } from './limits';
 import { BLOCKED, IN_MATCH, type Member, type Room } from './room';
 import type { RoomRegistry } from './rooms';
 
 /** Frames over this are refused, and the connection closes. */
 export const MAX_MESSAGE_BYTES = 256 * 1024;
-/** At most this many failed room lookups per `CODE_WINDOW_MS`; the next one closes the connection. */
-export const MAX_WRONG_CODES = 5;
+/** Failed room lookups are counted per address over this window (`ServerLimits.wrongCodesPerAddress`); the next one closes the connection. */
 export const CODE_WINDOW_MS = 60_000;
 /** A socket that hasn't said hello this long after it opened is closed. */
 export const HELLO_TIMEOUT_MS = 10_000;
@@ -26,6 +26,9 @@ export const BAD_TOKEN = "That browser id isn't valid.";
 export const TOO_LARGE = 'Message too large.';
 export const TOO_MANY_CODES = 'Too many wrong room codes.';
 export const NOT_UNDERSTOOD = "That message wasn't understood.";
+export const TOO_MANY_CONNECTIONS = 'Too many connections from your network.';
+export const TOO_MANY_ROOMS = 'Your network has too many rooms open: leave one first.';
+export const SERVER_FULL = 'The server is full: try again later.';
 export const NO_ROOM = 'No room has that code.';
 export const NO_MAP = 'No map has that id.';
 export { IN_MATCH };
@@ -43,12 +46,17 @@ export type ConnectionContext = {
   readonly helloTimeoutMs?: number;
   /** A one-shot timer (`setTimeout` by default); returns its cancel function. */
   readonly after?: (ms: number, fn: () => void) => () => void;
+  /** The per-address limits (DEFAULT_LIMITS by default). */
+  readonly limits?: ServerLimits;
+  /** Wrong room codes, counted per address across every socket (the connection's own by default). */
+  readonly wrongCodes?: WrongCodes;
 };
 
 export class Connection {
   private member: Member | null = null;
   private room: Room | null = null;
-  private wrongCodes: number[] = [];
+  private readonly limits: ServerLimits;
+  private readonly wrongCodes: WrongCodes;
   private closed = false;
   private cancelHello: (() => void) | null = null;
   /** Cut off for a full send buffer: nothing more is sent, and its `close` event does the rest. */
@@ -57,7 +65,10 @@ export class Connection {
   constructor(
     private readonly ws: WebSocket,
     private readonly ctx: ConnectionContext,
+    private readonly address = 'local',
   ) {
+    this.limits = ctx.limits ?? DEFAULT_LIMITS;
+    this.wrongCodes = ctx.wrongCodes ?? new WrongCodes(this.limits.wrongCodesPerAddress, CODE_WINDOW_MS);
     ws.on('message', (data, isBinary) => this.safely(() => this.onFrame(data as Buffer | ArrayBuffer | Buffer[], isBinary)));
     ws.on('close', () => this.safely(() => this.onClose()));
     ws.on('error', () => this.safely(() => this.onClose()));
@@ -168,17 +179,17 @@ export class Connection {
   private onCreateRoom(m: Msg): void {
     if (this.room !== null || typeof m.mapId !== 'string') return this.refuse(NOT_UNDERSTOOD);
     if (findMap(m.mapId) === undefined) return this.refuse(NO_MAP);
-    this.room = this.ctx.registry.create(this.member as Member, m.mapId);
+    const { registry } = this.ctx;
+    if (registry.size >= this.limits.rooms) return this.refuse(SERVER_FULL);
+    if (registry.ownedBy(this.address) >= this.limits.roomsPerAddress) return this.refuse(TOO_MANY_ROOMS);
+    this.room = registry.create(this.member as Member, m.mapId, this.address);
   }
 
   private onJoinRoom(m: Msg): void {
     if (this.room !== null || typeof m.code !== 'string') return this.refuse(NOT_UNDERSTOOD);
     const room = this.ctx.registry.find(m.code);
     if (room === undefined) {
-      const now = this.ctx.now();
-      this.wrongCodes = this.wrongCodes.filter((t) => now - t < CODE_WINDOW_MS);
-      if (this.wrongCodes.length >= MAX_WRONG_CODES) return this.goodbye(TOO_MANY_CODES);
-      this.wrongCodes.push(now);
+      if (this.wrongCodes.hit(this.address, this.ctx.now())) return this.goodbye(TOO_MANY_CODES);
       return this.refuse(NO_ROOM);
     }
     if (room.isBlocked((this.member as Member).token)) return this.refuse(BLOCKED);
