@@ -20,6 +20,8 @@ export type TunnelChild = { onLine(cb: (line: string) => void): void; onExit(cb:
 
 export const GIVE_UP = 'cloudflared stopped 3 times in a row without starting a tunnel.';
 
+export const MAX_RESTART_DELAY_MS = 60_000;
+
 export type KeepTunnelOptions = {
   start: () => TunnelChild;
   onUrl: (url: string, restarts: number) => void;
@@ -31,8 +33,9 @@ export type KeepTunnelOptions = {
   after?: (ms: number, fn: () => void) => () => void;
 };
 
-// Starts a tunnel and tells `onUrl` its address (each tunnel's first one only). A tunnel that ends is started again after a short delay.
-// One that ends without an address, or gives none in time (it is killed), is a failure; a run of `maxFailures` gives up.
+// Starts a tunnel and tells `onUrl` its address (each tunnel's first one only), and starts another whenever it ends. Giving up happens only
+// at start-up: `maxFailures` tunnels in a row that end (or are killed after `urlTimeoutMs`, or fail to start) without any address having
+// been given. Once one has, a lost tunnel is replaced for as long as the host runs, so game night's rooms outlast an outage.
 export const keepTunnel = (opts: KeepTunnelOptions): { stop(): void } => {
   const urlTimeoutMs = opts.urlTimeoutMs ?? 60_000;
   const maxFailures = opts.maxFailures ?? 3;
@@ -48,8 +51,28 @@ export const keepTunnel = (opts: KeepTunnelOptions): { stop(): void } => {
   const setTimer = (ms: number, fn: () => void): void => { cancelTimer?.(); cancelTimer = after(ms, fn); };
   const clearTimer = (): void => { cancelTimer?.(); cancelTimer = null; };
 
+  // A tunnel that is over: after an address it only restarts; before any address, `maxFailures` failures in a row give up. The wait
+  // before the next one doubles with each failure in a row, up to MAX_RESTART_DELAY_MS.
+  const ended = (gaveAddress: boolean): void => {
+    current = null;
+    clearTimer();
+    if (!gaveAddress) failures++;
+    if (withAddress === 0 && failures >= maxFailures) {
+      finished = true;
+      opts.onGiveUp(GIVE_UP);
+      return;
+    }
+    setTimer(Math.min(restartDelayMs * 2 ** failures, MAX_RESTART_DELAY_MS), () => { if (!finished) launch(); });
+  };
+
   const launch = (): void => {
-    const child = opts.start();
+    let child: TunnelChild;
+    try {
+      child = opts.start();
+    } catch {
+      ended(false); // a start that throws is a tunnel that ended without an address
+      return;
+    }
     current = child;
     let gaveAddress = false;
     const mine = (): boolean => !finished && current === child;
@@ -64,17 +87,7 @@ export const keepTunnel = (opts: KeepTunnelOptions): { stop(): void } => {
       failures = 0;
       opts.onUrl(url, withAddress++);
     });
-    child.onExit(() => {
-      if (!mine()) return;
-      current = null;
-      clearTimer();
-      if (!gaveAddress && ++failures >= maxFailures) {
-        finished = true;
-        opts.onGiveUp(GIVE_UP);
-        return;
-      }
-      setTimer(restartDelayMs, () => { if (!finished) launch(); });
-    });
+    child.onExit(() => { if (mine()) ended(gaveAddress); });
   };
 
   launch();

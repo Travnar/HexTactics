@@ -1,7 +1,7 @@
 // The host command's quick tunnel: reading its address from cloudflared's output, keeping one running, waiting until it answers.
 import { describe, expect, it } from 'vitest';
 import {
-  GIVE_UP, findCloudflared, keepTunnel, tunnelName, tunnelUrlFrom, waitUntilReachable, type TunnelChild,
+  GIVE_UP, MAX_RESTART_DELAY_MS, findCloudflared, keepTunnel, tunnelName, tunnelUrlFrom, waitUntilReachable, type TunnelChild,
 } from '../src/host/tunnel';
 
 const BANNER = [
@@ -35,7 +35,7 @@ const manualTimers = () => {
   };
 };
 
-const rig = (extra: { urlTimeoutMs?: number; maxFailures?: number } = {}) => {
+const rig = (extra: { urlTimeoutMs?: number; maxFailures?: number; restartDelayMs?: number } = {}) => {
   const children: FakeChild[] = [];
   const urls: Array<[string, number]> = [];
   const giveUps: string[] = [];
@@ -86,6 +86,55 @@ describe('keepTunnel', () => {
     expect(GIVE_UP).toBe('cloudflared stopped 3 times in a row without starting a tunnel.');
     expect(timers.pending).toHaveLength(0);
     expect(children).toHaveLength(3);
+  });
+
+  it('a lost tunnel never gives up: after an address, failures only slow the restarts', () => {
+    const { children, giveUps, timers } = rig();
+    children[0]!.say(BANNER[2]!);
+    children[0]!.end();
+    for (let i = 1; i <= 6; i++) { timers.fire(); children[i]!.end(); }
+    expect(giveUps).toEqual([]);
+    expect(timers.pending).toHaveLength(1);
+    timers.fire();
+    expect(children).toHaveLength(8);
+  });
+
+  it('waits twice as long after each failure in a row, up to a cap, and an address starts over', () => {
+    const { children, timers } = rig({ restartDelayMs: 2000 });
+    children[0]!.say(BANNER[2]!);
+    const waits: number[] = [];
+    for (let i = 0; i <= 6; i++) {
+      children[i]!.end();
+      waits.push(timers.pending[0]!.ms);
+      timers.fire();
+    }
+    expect(waits).toEqual([2000, 4000, 8000, 16000, 32000, 60000, 60000]);
+    expect(MAX_RESTART_DELAY_MS).toBe(60_000);
+    children[7]!.say(BANNER[2]!);
+    children[7]!.end();
+    expect(timers.pending[0]!.ms).toBe(2000);
+  });
+
+  it('a start that throws counts as a failure, and the next start comes after the doubled wait', () => {
+    const children: FakeChild[] = [];
+    const giveUps: string[] = [];
+    const timers = manualTimers();
+    let calls = 0;
+    keepTunnel({
+      start: () => { calls++; if (calls === 2) throw new Error('spawn UNKNOWN'); const c = new FakeChild(); children.push(c); return c; },
+      onUrl: () => undefined,
+      onGiveUp: (why) => giveUps.push(why),
+      restartDelayMs: 50,
+      after: timers.after,
+    });
+    children[0]!.say(BANNER[2]!);
+    children[0]!.end();
+    expect(timers.pending.map((t) => t.ms)).toEqual([50]);
+    expect(() => timers.fire()).not.toThrow();
+    expect(timers.pending.map((t) => t.ms)).toEqual([100]);
+    timers.fire();
+    expect(calls).toBe(3);
+    expect(giveUps).toEqual([]);
   });
 
   it('a tunnel that gave an address resets the run of failures', () => {
