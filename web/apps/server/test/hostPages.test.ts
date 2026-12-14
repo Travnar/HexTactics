@@ -1,7 +1,7 @@
 // The host command's Pages decision: where the deployed build lives, whether it is this checkout's build, and what to say if not.
 import { describe, expect, it } from 'vitest';
 import {
-  NO_PAGES, PAGES_DIFFERENT, PAGES_UNREADABLE, chooseMode, fetchDeployedStamp, pagesLink, pagesUrlFromRemote, roomLink,
+  NO_PAGES, PAGES_DIFFERENT, PAGES_UNREADABLE, chooseMode, fetchDeployedStamp, pagesLink, pagesUrlFromRemote, restartLines, roomLink, RESTARTED_LOCAL, RESTARTED_PAGES,
 } from '../src/host/pages';
 
 const PAGES = 'https://travnar.github.io/HexTactics/';
@@ -91,5 +91,27 @@ describe('roomLink', () => {
       .toBe('https://travnar.github.io/HexTactics/r/ABC123?host=calm-river-1234');
     expect(roomLink('https://calm-river-1234.trycloudflare.com/', 'ABC123', null))
       .toBe('https://calm-river-1234.trycloudflare.com/r/ABC123');
+  });
+});
+
+describe('restartLines', () => {
+  const pages = { kind: 'pages', pagesUrl: PAGES } as const;
+  const local = { kind: 'local', why: 'because' } as const;
+  const tunnel = 'https://calm-river-1234.trycloudflare.com';
+
+  it('in pages mode lists the room link of each match, with the new host', () => {
+    expect(restartLines(pages, tunnel, 'calm-river-1234', ['ABC123', 'XYZ789'])).toEqual([
+      RESTARTED_PAGES,
+      `  ${PAGES}r/ABC123?host=calm-river-1234`,
+      `  ${PAGES}r/XYZ789?host=calm-river-1234`,
+    ]);
+  });
+
+  it('in pages mode with no match gives the plain link', () => {
+    expect(restartLines(pages, tunnel, 'calm-river-1234', [])).toEqual([RESTARTED_PAGES, `  ${PAGES}?host=calm-river-1234`]);
+  });
+
+  it("in local mode gives only the plain link: a new address is a new origin, so no seat can come back", () => {
+    expect(restartLines(local, tunnel, 'calm-river-1234', ['ABC123'])).toEqual([RESTARTED_LOCAL, `  ${tunnel}/`]);
   });
 });

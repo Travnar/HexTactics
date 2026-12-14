@@ -7,7 +7,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createServer, type RunningServer } from '../server';
-import { chooseMode, fetchDeployedStamp, pagesLink, pagesUrlFromRemote, roomLink, type HostMode } from './pages';
+import { chooseMode, fetchDeployedStamp, pagesLink, pagesUrlFromRemote, restartLines, type HostMode } from './pages';
 import { REPO_ROOT, buildStamp } from './stamp';
 import {
   GIVE_UP, INSTALL_HELP, findCloudflared, keepTunnel, spawnTunnel, tunnelName, waitUntilReachable,
@@ -52,9 +52,9 @@ if (mode.kind === 'local') {
   // Pages-style settings in this shell would break the build, so they are cleared: this one is served from the tunnel's own address.
   const env: NodeJS.ProcessEnv = { ...process.env, BASE_PATH: '/' };
   delete env.VITE_ONLINE;
-  const build = spawnSync('npm', ['run', 'build'], {
-    cwd: fileURLToPath(new URL('../../../../', import.meta.url)), stdio: 'inherit', env, shell: process.platform === 'win32',
-  });
+  // One command string on Windows, where npm is a .cmd file that needs a shell: Node warns about an args array with a shell.
+  const options = { cwd: fileURLToPath(new URL('../../../../', import.meta.url)), stdio: 'inherit', env } as const;
+  const build = process.platform === 'win32' ? spawnSync('npm run build', { ...options, shell: true }) : spawnSync('npm', ['run', 'build'], options);
   if (build.status !== 0) fail("The build failed, so game night can't start.");
 }
 
@@ -110,22 +110,14 @@ const onUrl = async (url: string, restarts: number): Promise<void> => {
   const slow = reachable ? [] : ['  It may take a minute to start working.'];
 
   if (restarts > 0) {
-    const codes = server.registry.matchCodes();
-    const rooms = codes.length === 0
-      ? [link]
-      : codes.map((code) => mode.kind === 'pages' ? roomLink(mode.pagesUrl, code, tunnelName(url)) : roomLink(`${url}/`, code, null));
-    console.log([
-      'The tunnel restarted, so the link changed. Send your friends the new room link: players in a match take their seats back when they open it. A lobby has to be made again.',
-      ...rooms.map((r) => `  ${r}`),
-      ...slow,
-    ].join('\n'));
+    console.log([...restartLines(mode, url, tunnelName(url), server.registry.matchCodes()), ...slow].join('\n'));
     return;
   }
 
   console.log([
     'Game night is ready.',
     `  ${link}`,
-    ...(mode.kind === 'local' ? [`  Friends load the game from this computer: ${mode.why}`] : []),
+    ...(mode.kind === 'local' ? [`  ${mode.why}`] : []),
     ...slow,
     `${noOpen ? 'Open it in your browser.' : 'Your browser opens it now.'} Choose Play online, create a room, and send your friends the room link from the lobby.`,
     'Keep this window open and this computer awake while you play. Ctrl+C ends game night.',

@@ -51,3 +51,16 @@ export const chooseMode = (pagesUrl: string | null, local: BuildStamp, deployed:
   if (!sameStamp(local, deployed)) return { kind: 'local', why: PAGES_DIFFERENT };
   return { kind: 'pages', pagesUrl };
 };
+
+export const RESTARTED_PAGES =
+  'The tunnel restarted, so the link changed. Send your friends the new room link: players in a match take their seats back when they open it. A lobby has to be made again.';
+export const RESTARTED_LOCAL =
+  "The tunnel restarted, so the link changed. Because the game loads from this computer tonight, matches in progress can't be rejoined: open the new link, create a room, and send your friends the room link from the lobby.";
+
+// What to print after the tunnel restarts. On Pages the page's origin stays, so a match's players find their seats again from the room's
+// new link. Served from the tunnel itself, the new address is a new origin (a new browser token), so nobody can: only the plain link.
+export const restartLines = (mode: HostMode, tunnelUrl: string, name: string, codes: readonly string[]): string[] => {
+  if (mode.kind === 'local') return [RESTARTED_LOCAL, `  ${tunnelUrl}/`];
+  const links = codes.length === 0 ? [pagesLink(mode.pagesUrl, name)] : codes.map((code) => roomLink(mode.pagesUrl, code, name));
+  return [RESTARTED_PAGES, ...links.map((link) => `  ${link}`)];
+};
