@@ -267,6 +267,15 @@ describe('joining by link', () => {
     expect(store.getItem(NAME_KEY)).toBe('Ben');
   });
 
+  it('refuses a name with a hidden character, and says so', () => {
+    history.replaceState(null, '', `/r/${CODE}`);
+    startApp();
+    fireEvent.input(screen.getByLabelText('Your name'), { target: { value: 'Ben\u200f' } });
+    click('Join');
+    expect(screen.getByRole('alert').textContent).toBe('Enter a name of 1 to 20 characters, with no hidden characters.');
+    expect(ScriptedSocket.made).toHaveLength(0);
+  });
+
   it("the server's refusal shows on the panel", async () => {
     answer = (m, s) => { if (m.kind === 'joinRoom') s.receive({ kind: 'lobbyRefused', reason: 'No room has that code.' }); };
     startApp();
@@ -426,7 +435,7 @@ describe('online play through the app', () => {
     socket.receive({ kind: 'room', room: roomInfo(twoSeats(), 1, { inMatch: true, gameId: 7 }) });
     socket.receive({
       kind: 'matchStart', gameId: 7, mapId: 'ridge', yourSeat: 1,
-      seats: [{ seat: 0, name: 'Ana', team: 0, computer: false }, { seat: 1, name: 'Ben', team: 1, computer: true }],
+      seats: [{ seat: 0, name: 'Ana', team: 0, computer: true }, { seat: 1, name: 'Ben', team: 1, computer: false }],
     });
     socket.receive({ kind: 'match', gameId: 7, seat: 1, view: viewFor(s, 1), events: [] });
     await waitFor(() => expect(acks()).toBe(1));

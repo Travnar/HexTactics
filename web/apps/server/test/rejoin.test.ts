@@ -1,7 +1,7 @@
 // Dropping out mid-match and getting back in: away seats the computer plays, rejoining by the browser's token after
 // the current activation, seat requests the host answers, and the host leaving. Several cases are twins of
 // tests/Tactics.Net.Tests/SessionTests.cs (named below). Also the Task 7 carry-forwards: the heartbeat and hello
-// timeout, pacing on rejoin, kicking an away seat, a host change on detach, and no timers in an empty room.
+// timeout, pacing on rejoin, kicking an away seat, a host change when the host leaves, and no timers in an empty room.
 import { encode, seatToAct } from '@shackle/protocol';
 import { type Command, type GameState, activePlayer, endActivation, observerView, viewFor } from '@shackle/rules';
 import { afterEach, describe, expect, it } from 'vitest';

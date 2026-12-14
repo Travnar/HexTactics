@@ -5,8 +5,9 @@ import { PROTOCOL_VERSION, decode, encode } from '@shackle/protocol';
 import { draftOptions, draftTurn } from '@shackle/rules';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Connection, MAX_BUFFERED_BYTES } from '../src/connection';
+import { createServer } from '../src/server';
 import { AI_MIN_THINK_MS, MatchHost } from '../src/matchHost';
-import type { RoomRegistry } from '../src/rooms';
+import { RoomRegistry } from '../src/rooms';
 import { TurnDraft } from '../src/turnDraft';
 import {
   ARMY, type TestServer, type TestServerOptions, act, last, of, room, settle, startMatch, startTestServer, table,
@@ -20,7 +21,7 @@ afterEach(async () => {
   server = null;
 });
 
-const BAD_NAME = 'Enter a name of 1 to 20 characters.';
+const BAD_NAME = 'Enter a name of 1 to 20 characters, with no hidden characters.';
 const TOKEN = '0123456789abcdef0123456789abcdef';
 
 describe('a member without a seat sits down in the lobby', () => {
@@ -141,6 +142,53 @@ describe('a bug in a timer path', () => {
   });
 });
 
+describe('the room sweep', () => {
+  it('a sweep that throws is logged by its message and the process goes on', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const sweep = vi.spyOn(RoomRegistry.prototype, 'sweep').mockImplementation(() => { throw new Error('sweep bug'); });
+    const escaped: unknown[] = [];
+    const onUncaught = (e: unknown): void => { escaped.push(e); };
+    process.on('uncaughtException', onUncaught);
+    const running = await createServer({ port: 0, staticDir: null, sweepIntervalMs: 5, heartbeatMs: 0 });
+    try {
+      await new Promise((r) => setTimeout(r, 60));
+    } finally {
+      process.off('uncaughtException', onUncaught);
+      await running.close();
+    }
+    expect(sweep).toHaveBeenCalled();
+    expect(escaped).toEqual([]);
+    expect(log).toHaveBeenCalledWith('server error in the room sweep:', 'sweep bug');
+  });
+});
+
+describe('a turn draft whose error handling fails', () => {
+  it('stops the draft when fail() itself throws, so no computer pick stays planned', async () => {
+    const s = await start({ manualTimers: true, draftPickMs: 100 });
+    const t = await table(s, {
+      guests: 0, computers: 1, ready: false, rules: { rounds: 12, armyPoints: 300, draftStyle: 'OnePerMatch' },
+    });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(TurnDraft.prototype as unknown as { step(): void }, 'step').mockImplementation(() => { throw new Error('draft bug'); });
+    vi.spyOn(TurnDraft.prototype as unknown as { fail(): void }, 'fail').mockImplementation(() => { throw new Error('fail bug'); });
+    await act(t.host, { kind: 'startTurnDraft' });
+    for (let i = 0; i < 4 && log.mock.calls.length < 2; i++) {
+      const d = last(of(t.host, 'draft')).session!;
+      if (draftTurn(d) === 0) t.host.send({ kind: 'draftPick', gameId: 0, cardId: draftOptions(d, 0)[0] ?? null });
+      await settle();
+      expect(() => s.clock.advance(1000)).not.toThrow();
+      await settle();
+    }
+    expect(log.mock.calls.map((c) => c.join(' '))).toEqual([
+      'server error in a turn-draft timer: draft bug',
+      'server error cancelling a turn draft: fail bug',
+    ]);
+    // stop() ran: the computer is no longer shown as thinking.
+    expect(last(of(t.host, 'thinking')).seat).toBeNull();
+    expect(t.host.isOpen()).toBe(true);
+  });
+});
+
 describe("a connection's error path", () => {
   it('a second throw while saying goodbye is caught: the socket is cut off and the server runs on', async () => {
     const s = await start();
@@ -190,6 +238,7 @@ function connection(): { ws: FakeSocket; conn: Connection } {
 describe('the send-buffer cap', () => {
   it('a socket whose buffer is past the cap is cut off instead of sent more', async () => {
     expect(MAX_BUFFERED_BYTES).toBe(4 * 1024 * 1024);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { ws } = connection();
     ws.frame({ kind: 'hello', protocol: PROTOCOL_VERSION, name: 'Ana', token: TOKEN });
     expect(ws.kinds()).toEqual(['welcome']);
@@ -203,12 +252,15 @@ describe('the send-buffer cap', () => {
     expect(ws.terminated).toBe(1);
     await new Promise((r) => setTimeout(r, 0));
     expect(ws.readyState).toBe(3);
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(String(log.mock.calls[0]![0])).not.toContain(TOKEN);
   });
 });
 
 describe('names', () => {
   it('a name with control or bidi characters is refused at hello', () => {
-    const bad = ['A\u0000na', 'Ana\u0007', 'A\u001bna', 'An\u007fa', 'A\u0085na', 'An\u009ba', 'Ana‮', '‪Ana', 'A⁦na', 'Ana⁩', 'A\nna'];
+    // The rule itself is in the protocol package's tests; here, that the server uses it.
+    const bad = ['A\u0000na', 'Ana\u202e', 'A\u2066na', 'Ana\u200f', 'A\u200bna', 'A\nna'];
     for (const name of bad) {
       const { ws } = connection();
       ws.frame({ kind: 'hello', protocol: PROTOCOL_VERSION, name, token: TOKEN });

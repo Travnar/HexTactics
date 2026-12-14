@@ -2,11 +2,11 @@
 // room on a map of your choice, or Join with a room's code. Opening a room link fills the code in. A problem (no name, a
 // code that can't be right, the server's refusal or no server at all) shows in a line under the buttons.
 import { useState } from 'preact/hooks';
-import { isRoomCode, normalizeRoomCode } from '@shackle/protocol';
+import { MAX_NAME_LENGTH, isRoomCode, normalizeRoomCode } from '@shackle/protocol';
 import { type GameMap, type MapId } from '../data';
-import { MAX_NAME_LENGTH, nameOk } from '../online/identity';
+import { nameOk } from '../online/identity';
 
-export const NAME_PROBLEM = `Enter a name of 1 to ${MAX_NAME_LENGTH} characters.`;
+export const NAME_PROBLEM = `Enter a name of 1 to ${MAX_NAME_LENGTH} characters, with no hidden characters.`;
 export const CODE_PROBLEM = 'A room code is 6 letters and numbers, like K7MPQR.';
 
 export type OnlinePanelProps = {

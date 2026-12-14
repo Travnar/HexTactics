@@ -104,7 +104,15 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
   });
 
   const interval = opts.sweepIntervalMs ?? SWEEP_INTERVAL_MS;
-  const timer = interval > 0 ? setInterval(() => registry.sweep(), interval) : null;
+  const sweep = (): void => {
+    try {
+      registry.sweep();
+    } catch (e) {
+      // A bug must not take the process down: this sweep is skipped, the next one runs.
+      console.error('server error in the room sweep:', e instanceof Error ? e.message : 'unknown error');
+    }
+  };
+  const timer = interval > 0 ? setInterval(sweep, interval) : null;
   timer?.unref();
   const beat = (): void => {
     for (const ws of wss.clients) {

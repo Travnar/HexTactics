@@ -4,20 +4,16 @@
 // Dev builds only: `?token=<32 hex>` in the address stands in for the stored token (never stored), so two tabs of one
 // browser can be two players. Production builds drop that code (`import.meta.env.DEV` is false there).
 
+import { validName } from '@shackle/protocol';
+
 /** The part of `Storage` identity uses (tests pass a map). */
 export type IdentityStore = Pick<Storage, 'getItem' | 'setItem'>;
 
 export const TOKEN_KEY = 'shackle.token';
 export const NAME_KEY = 'shackle.name';
-/** Names the server takes: 1 to 20 characters after trimming, with no control or bidi characters. */
-export const MAX_NAME_LENGTH = 20;
-/** Control characters (C0, DEL, C1) and the bidi overrides and isolates: the server refuses a name with any. */
-const UNSAFE_IN_NAME = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/;
-
-/** Whether the server takes this name (see MAX_NAME_LENGTH). */
+/** Whether the server takes this name (the shared rule in `@shackle/protocol`). */
 export function nameOk(raw: string): boolean {
-  const name = raw.trim();
-  return name.length >= 1 && name.length <= MAX_NAME_LENGTH && !UNSAFE_IN_NAME.test(name);
+  return validName(raw) !== null;
 }
 
 const TOKEN = /^[0-9a-f]{32}$/;

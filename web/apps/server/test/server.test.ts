@@ -78,9 +78,9 @@ describe('server', () => {
     const cases: [unknown, string][] = [
       [{ kind: 'createRoom', mapId: 'ridge' }, 'Say hello first.'],
       ['not json', 'Say hello first.'],
-      [{ kind: 'hello', protocol: 2, name: '   ', token }, 'Enter a name of 1 to 20 characters.'],
-      [{ kind: 'hello', protocol: 2, name: 'x'.repeat(21), token }, 'Enter a name of 1 to 20 characters.'],
-      [{ kind: 'hello', protocol: 2, name: 7, token }, 'Enter a name of 1 to 20 characters.'],
+      [{ kind: 'hello', protocol: 2, name: '   ', token }, 'Enter a name of 1 to 20 characters, with no hidden characters.'],
+      [{ kind: 'hello', protocol: 2, name: 'x'.repeat(21), token }, 'Enter a name of 1 to 20 characters, with no hidden characters.'],
+      [{ kind: 'hello', protocol: 2, name: 7, token }, 'Enter a name of 1 to 20 characters, with no hidden characters.'],
       [{ kind: 'hello', protocol: 2, name: 'Ana', token: 'ABCDEF' }, "That browser id isn't valid."],
       [{ kind: 'hello', protocol: 2, name: 'Ana', token: token.toUpperCase() }, "That browser id isn't valid."],
     ];

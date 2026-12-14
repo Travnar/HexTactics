@@ -78,12 +78,10 @@ describe('identity', () => {
     expect(getName(store)).toBe('Ana');
     store.data.set(NAME_KEY, 'x'.repeat(21));
     expect(getName(store)).toBeNull();
-    // As the server: no control or bidi characters.
-    for (const bad of ['A\u0000na', 'Ana\u202e', 'A\u2066na', 'A\u0085na']) {
-      store.data.set(NAME_KEY, bad);
-      expect(getName(store), JSON.stringify(bad)).toBeNull();
-      expect(nameOk(bad)).toBe(false);
-    }
+    // The rule is the protocol's (its own tests hold the full list): a hidden character is refused here too.
+    store.data.set(NAME_KEY, 'Ana\u200f');
+    expect(getName(store)).toBeNull();
+    expect(nameOk('A\u200bna')).toBe(false);
     expect(nameOk(' Zoë ')).toBe(true);
   });
 });
@@ -191,9 +189,9 @@ describe('OnlineClient against the server', () => {
 
   it('a bad name is a goodbye: connect rejects with its reason and nothing reconnects', async () => {
     const c = client();
-    await expect(c.connect('   ')).rejects.toThrow('Enter a name of 1 to 20 characters.');
+    await expect(c.connect('   ')).rejects.toThrow('Enter a name of 1 to 20 characters, with no hidden characters.');
     await until(() => c.status === 'closed', 'closed');
-    expect(c.closedReason).toBe('Enter a name of 1 to 20 characters.');
+    expect(c.closedReason).toBe('Enter a name of 1 to 20 characters, with no hidden characters.');
     await new Promise((r) => setTimeout(r, 80));
     expect(madeOf(c)).toHaveLength(1);
   });

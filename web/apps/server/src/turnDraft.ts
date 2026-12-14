@@ -116,6 +116,7 @@ export class TurnDraft {
         try {
           this.fail(`Something went wrong on the server: ${why}`);
         } catch (again) {
+          this.stop();
           console.error('server error cancelling a turn draft:', again instanceof Error ? again.message : 'unknown error');
         }
       }

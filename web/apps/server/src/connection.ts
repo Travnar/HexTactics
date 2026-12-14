@@ -1,5 +1,5 @@
 // One browser's WebSocket: hello, the size limit, the room-code rate limit, and dispatch of its messages.
-import { type OnlineServerMessage, PROTOCOL_VERSION, decode, encode, parseCommand } from '@shackle/protocol';
+import { MAX_NAME_LENGTH, type OnlineServerMessage, PROTOCOL_VERSION, decode, encode, parseCommand, validName } from '@shackle/protocol';
 import type { WebSocket } from 'ws';
 import { parseAction } from './actions';
 import { findMap } from './data';
@@ -11,7 +11,6 @@ export const MAX_MESSAGE_BYTES = 256 * 1024;
 /** At most this many failed room lookups per `CODE_WINDOW_MS`; the next one closes the connection. */
 export const MAX_WRONG_CODES = 5;
 export const CODE_WINDOW_MS = 60_000;
-export const MAX_NAME_LENGTH = 20;
 /** A socket that hasn't said hello this long after it opened is closed. */
 export const HELLO_TIMEOUT_MS = 10_000;
 /**
@@ -22,7 +21,7 @@ export const MAX_BUFFERED_BYTES = 4 * 1024 * 1024;
 
 export const SAY_HELLO = 'Say hello first.';
 export const OUT_OF_DATE = 'This page is out of date: reload it.';
-export const BAD_NAME = 'Enter a name of 1 to 20 characters.';
+export const BAD_NAME = `Enter a name of 1 to ${MAX_NAME_LENGTH} characters, with no hidden characters.`;
 export const BAD_TOKEN = "That browser id isn't valid.";
 export const TOO_LARGE = 'Message too large.';
 export const TOO_MANY_CODES = 'Too many wrong room codes.';
@@ -33,14 +32,6 @@ export { IN_MATCH };
 export const INTERNAL_ERROR = 'Something went wrong on the server.';
 
 const TOKEN = /^[0-9a-f]{32}$/;
-/** Control characters (C0, DEL, C1) and the bidi overrides and isolates, which could disguise a name. */
-const UNSAFE_IN_NAME = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/;
-
-/** A name as the server accepts it: trimmed, 1 to MAX_NAME_LENGTH characters, no control or bidi characters; or null. */
-export function validName(raw: unknown): string | null {
-  const name = typeof raw === 'string' ? raw.trim() : '';
-  return name.length < 1 || name.length > MAX_NAME_LENGTH || UNSAFE_IN_NAME.test(name) ? null : name;
-}
 
 type Msg = Record<string, unknown> & { kind: string };
 
