@@ -11,7 +11,7 @@
   },
   "scripts": {
     "dev": "npm run dev -w @shackle/client",
-    "build": "npm run build -w @shackle/client && node scripts/check-no-dev-token.mjs",
+    "build": "npm run build -w @shackle/client && node scripts/check-no-dev-token.mjs && tsx apps/server/src/host/writeStamp.ts",
     "server": "npm run dev -w @shackle/server",
     "dev:online": "node scripts/dev-online.mjs",
     "start": "npm run build && npm run start -w @shackle/server",
