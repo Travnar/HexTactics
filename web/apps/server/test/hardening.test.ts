@@ -179,6 +179,34 @@ describe('server hardening', () => {
       });
     });
 
+    it("a refused socket's bad frames can't crash the server", async () => {
+      const escaped: unknown[] = [];
+      const onUncaught = (e: unknown): void => { escaped.push(e); };
+      process.on('uncaughtException', onUncaught);
+      try {
+        const t = await start({ limits: { socketsPerAddress: 1 } });
+        await t.connect('Ana');
+        // A raw client: the handshake, then (in the same write) a masked frame announcing 2 MiB, over the frame limit.
+        const sock = connect(t.port, '127.0.0.1');
+        sock.on('error', () => {});
+        sock.write(
+          Buffer.concat([
+            Buffer.from(
+              `GET /ws HTTP/1.1\r\nHost: 127.0.0.1:${t.port}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n` +
+              'Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n',
+            ),
+            Buffer.from([0x82, 0xff, 0, 0, 0, 0, 0, 0x20, 0, 0, 1, 2, 3, 4]),
+          ]),
+        );
+        await new Promise((ok) => setTimeout(ok, 300));
+        sock.destroy();
+        expect(escaped).toEqual([]);
+        expect((await (await t.open()).next('goodbye')).reason).toBe(TOO_MANY_CONNECTIONS); // still up
+      } finally {
+        process.off('uncaughtException', onUncaught);
+      }
+    });
+
     it('CF-Connecting-IP counts for nothing unless behind the tunnel, and only as one address', async () => {
       const t = await start({ limits: { socketsPerAddress: 1 } });
       await t.connect('Ana', undefined, cf('203.0.113.5'));

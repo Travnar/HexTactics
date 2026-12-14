@@ -120,6 +120,8 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
     const address = clientAddress(req, behindTunnel);
     // Only a counted socket gives its place back when it closes.
     if (!sockets.add(address)) {
+      // No Connection will listen for this socket's errors (a bad or oversized frame), and an unhandled one would end the process.
+      ws.on('error', () => ws.terminate());
       ws.send(encode({ kind: 'goodbye', reason: TOO_MANY_CONNECTIONS }));
       ws.close(1000);
       return;
