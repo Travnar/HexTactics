@@ -109,8 +109,8 @@ Once:
 
 Before game night:
 
-1. Run `npm run host`. When it prints "Game night is ready.", your browser opens the game.
-2. Choose **Play online**, then **Create room**, then **Copy link**, and send the link to your friends. Anyone with the link can join, so send it only to the friends you want.
+1. In `web`, run `npm run host`. When it prints "Game night is ready.", your browser opens the game.
+2. Choose **Play online**, then **Create room**. In the lobby, set a seat to **Open** for each friend who's coming (a new room has one open seat), then choose **Copy link** and send the link to your friends. Anyone with the link can take an open seat, so send it only to the friends you want.
 
 During game night, keep the window open and the PC awake. Ctrl+C ends it.
 
@@ -124,7 +124,7 @@ For working on the game, `npm run dev:online` is unchanged: it runs the Vite dev
 
 ### Host on GitHub Pages
 
-The single-player game (against the computer) is a static site, so GitHub Pages can host it. The Pages site plays online through a host's link: Pages can't run the room server, so the room runs on a host's PC (see Game night above). On its own, its **Play online** explains how.
+The single-player game (against the computer) is a static site, so GitHub Pages can host it. The Pages site plays online through a host's link: Pages can't run the room server, so the room runs on a host's PC (see Game night above). Opened without a host's link, its **Play online** explains how.
 
 1. In the repository's **Settings → Pages**, set **Source** to **GitHub Actions**. On a free account, Pages needs a public repository.
 2. Push to `main`, or run **Deploy web game to GitHub Pages** from the **Actions** tab. The workflow (`.github/workflows/pages.yml`) runs the tests, builds the client with `BASE_PATH=/<repo>/` and publishes it.

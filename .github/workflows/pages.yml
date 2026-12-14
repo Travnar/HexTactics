@@ -40,7 +40,7 @@ jobs:
           # GitHub Pages has no game server: online play goes to the host named in the link (?host=<tunnel name>).
           VITE_ONLINE: host
       # Pages has no fallback for a single-page app: it serves 404.html for an unknown path, with the address kept. A
-      # copy of index.html there loads the game for a room link (/<repo>/r/CODE), which says online play isn't here.
+      # copy of index.html there loads the game for a room link (/<repo>/r/CODE?host=<tunnel name>), which connects to the host the link names.
       - name: Serve the game for unknown paths too
         run: cp apps/client/dist/index.html apps/client/dist/404.html
       - uses: actions/upload-pages-artifact@v3
