@@ -39,16 +39,18 @@ const rig = (extra: { urlTimeoutMs?: number; maxFailures?: number; restartDelayM
   const children: FakeChild[] = [];
   const urls: Array<[string, number]> = [];
   const giveUps: string[] = [];
+  const lost: number[] = [];
   const timers = manualTimers();
   const keeper = keepTunnel({
     start: () => { const c = new FakeChild(); children.push(c); return c; },
     onUrl: (url, restarts) => urls.push([url, restarts]),
     onGiveUp: (why) => giveUps.push(why),
+    onLost: () => lost.push(children.length),
     restartDelayMs: 50,
     after: timers.after,
     ...extra,
   });
-  return { children, urls, giveUps, timers, keeper };
+  return { children, urls, giveUps, lost, timers, keeper };
 };
 
 describe('tunnelUrlFrom', () => {
@@ -61,6 +63,38 @@ describe('tunnelUrlFrom', () => {
 });
 
 describe('keepTunnel', () => {
+  it('says once that a lost tunnel is being replaced, when the replacement starts', () => {
+    const { children, lost, timers } = rig();
+    children[0]!.say(BANNER[2]!);
+    children[0]!.end();
+    expect(lost).toEqual([]);
+    timers.fire(); // the restart wait ends
+    expect(lost).toEqual([1]); // said just before the second start
+    expect(children).toHaveLength(2);
+    children[1]!.end(); // the replacement ends without an address
+    timers.fire();
+    expect(children).toHaveLength(3);
+    expect(lost).toHaveLength(1);
+  });
+
+  it('a stop during the restart wait, or a tunnel with no address, says nothing', () => {
+    const stopped = rig();
+    stopped.children[0]!.say(BANNER[2]!);
+    stopped.children[0]!.end();
+    stopped.keeper.stop();
+    stopped.timers.fire();
+    expect(stopped.lost).toEqual([]);
+    expect(stopped.children).toHaveLength(1);
+
+    const never = rig();
+    never.children[0]!.end();
+    never.timers.fire();
+    never.children[1]!.end();
+    never.timers.fire();
+    expect(never.children).toHaveLength(3);
+    expect(never.lost).toEqual([]);
+  });
+
   it('tells each address: the first, then a new one when the tunnel ends', () => {
     const { children, urls, timers } = rig();
     expect(children).toHaveLength(1);
@@ -83,7 +117,9 @@ describe('keepTunnel', () => {
       if (i < 2) timers.fire();
     }
     expect(giveUps).toEqual([GIVE_UP]);
-    expect(GIVE_UP).toBe('cloudflared stopped 3 times in a row without starting a tunnel.');
+    expect(GIVE_UP).toBe(
+      "cloudflared stopped 3 times in a row without starting a tunnel. Check this computer's internet connection, then run npm run host again.",
+    );
     expect(timers.pending).toHaveLength(0);
     expect(children).toHaveLength(3);
   });

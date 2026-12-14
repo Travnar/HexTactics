@@ -10,7 +10,7 @@ import { createServer, type RunningServer } from '../server';
 import { chooseMode, fetchDeployedStamp, pagesLink, pagesUrlFromRemote, restartLines, type HostMode } from './pages';
 import { REPO_ROOT, buildStamp } from './stamp';
 import {
-  GIVE_UP, INSTALL_HELP, findCloudflared, keepTunnel, spawnTunnel, tunnelName, waitUntilReachable,
+  GIVE_UP, INSTALL_HELP, TUNNEL_LOST, findCloudflared, keepTunnel, spawnTunnel, tunnelName, waitUntilReachable,
 } from './tunnel';
 
 const fail = (message: string): never => {
@@ -73,6 +73,8 @@ try {
 } catch (err) {
   if ((err as NodeJS.ErrnoException).code === 'EADDRINUSE')
     fail(`Port ${port} is in use: is game night already running? Or set PORT to another port.`);
+  if ((err as NodeJS.ErrnoException).code === 'EACCES')
+    fail(`Port ${port} can't be used on this computer right now: set PORT to another port.`);
   throw err;
 }
 
@@ -119,7 +121,7 @@ const onUrl = async (url: string, restarts: number): Promise<void> => {
     `  ${link}`,
     ...(mode.kind === 'local' ? [`  ${mode.why}`] : []),
     ...slow,
-    `${noOpen ? 'Open it in your browser.' : 'Your browser opens it now.'} Choose Play online, create a room, and send your friends the room link from the lobby.`,
+    `${noOpen ? 'Open it in your browser.' : 'Your browser opens it now.'} Choose Play online, create a room, set a seat to Open for each friend, and send them the room link from the lobby.`,
     'Keep this window open and this computer awake while you play. Ctrl+C ends game night.',
   ].join('\n'));
   if (!noOpen) openInBrowser(link);
@@ -129,6 +131,7 @@ console.log('Starting the public link…');
 tunnel = keepTunnel({
   start: () => spawnTunnel(bin, server.port),
   onUrl: (url, restarts) => void onUrl(url, restarts),
+  onLost: () => console.log(TUNNEL_LOST),
   onGiveUp: () => {
     console.error(GIVE_UP);
     shutdown(1);

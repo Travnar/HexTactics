@@ -43,7 +43,7 @@ export const NO_PAGES = 'This checkout has no GitHub Pages address, so friends l
 export const PAGES_UNREADABLE =
   "Couldn't read the game's version from GitHub Pages (is it deployed?), so friends load the game from this computer.";
 export const PAGES_DIFFERENT =
-  'GitHub Pages has a different version of the game than this computer (push to main to update it), so friends load the game from this computer tonight.';
+  'GitHub Pages has a different version of the game than this computer (push to main, and let the deploy finish, to update it), so friends load the game from this computer tonight.';
 
 export const chooseMode = (pagesUrl: string | null, local: BuildStamp, deployed: unknown): HostMode => {
   if (pagesUrl === null) return { kind: 'local', why: NO_PAGES };
@@ -54,13 +54,15 @@ export const chooseMode = (pagesUrl: string | null, local: BuildStamp, deployed:
 
 export const RESTARTED_PAGES =
   'The tunnel restarted, so the link changed. Send your friends the new room link: players in a match take their seats back when they open it. A lobby has to be made again.';
+export const RESTARTED_PAGES_NO_MATCH =
+  'The tunnel restarted, so the link changed. Open the new link, create a room, set a seat to Open for each friend, and send them the room link from the lobby.';
 export const RESTARTED_LOCAL =
-  "The tunnel restarted, so the link changed. Because the game loads from this computer tonight, matches in progress can't be rejoined: open the new link, create a room, and send your friends the room link from the lobby.";
+  "The tunnel restarted, so the link changed. Because the game loads from this computer tonight, matches in progress can't be rejoined: open the new link, create a room, set a seat to Open for each friend, and send them the room link from the lobby.";
 
 // What to print after the tunnel restarts. On Pages the page's origin stays, so a match's players find their seats again from the room's
-// new link. Served from the tunnel itself, the new address is a new origin (a new browser token), so nobody can: only the plain link.
+// new link; with no match running there is no lobby to return to, so the plain link and the steps to start one. Served from the tunnel itself, the new address is a new origin (a new browser token), so nobody can: only the plain link.
 export const restartLines = (mode: HostMode, tunnelUrl: string, name: string, codes: readonly string[]): string[] => {
   if (mode.kind === 'local') return [RESTARTED_LOCAL, `  ${tunnelUrl}/`];
-  const links = codes.length === 0 ? [pagesLink(mode.pagesUrl, name)] : codes.map((code) => roomLink(mode.pagesUrl, code, name));
-  return [RESTARTED_PAGES, ...links.map((link) => `  ${link}`)];
+  if (codes.length === 0) return [RESTARTED_PAGES_NO_MATCH, `  ${pagesLink(mode.pagesUrl, name)}`];
+  return [RESTARTED_PAGES, ...codes.map((code) => `  ${roomLink(mode.pagesUrl, code, name)}`)];
 };

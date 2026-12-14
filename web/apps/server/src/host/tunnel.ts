@@ -18,7 +18,9 @@ export const tunnelName = (url: string): string => new URL(url).hostname.split('
 
 export type TunnelChild = { onLine(cb: (line: string) => void): void; onExit(cb: () => void): void; kill(): void };
 
-export const GIVE_UP = 'cloudflared stopped 3 times in a row without starting a tunnel.';
+export const GIVE_UP =
+  "cloudflared stopped 3 times in a row without starting a tunnel. Check this computer's internet connection, then run npm run host again.";
+export const TUNNEL_LOST = 'The tunnel stopped. A new one is starting: keep this window open, and the new link prints here.';
 
 export const MAX_RESTART_DELAY_MS = 60_000;
 
@@ -26,6 +28,8 @@ export type KeepTunnelOptions = {
   start: () => TunnelChild;
   onUrl: (url: string, restarts: number) => void;
   onGiveUp: (why: string) => void;
+  /** Called once for a tunnel that gave an address and ended, as its replacement starts (never after `stop()`). */
+  onLost?: () => void;
   urlTimeoutMs?: number;
   maxFailures?: number;
   restartDelayMs?: number;
@@ -35,7 +39,8 @@ export type KeepTunnelOptions = {
 
 // Starts a tunnel and tells `onUrl` its address (each tunnel's first one only), and starts another whenever it ends. Giving up happens only
 // at start-up: `maxFailures` tunnels in a row that end (or are killed after `urlTimeoutMs`, or fail to start) without any address having
-// been given. Once one has, a lost tunnel is replaced for as long as the host runs, so game night's rooms outlast an outage.
+// been given. Once one has, a lost tunnel is replaced for as long as the host runs, so game night's rooms outlast an outage. `onLost` is
+// how the host says so: it comes as the replacement starts, so a Ctrl+C (whose `stop()` cancels the restart) never prints it.
 export const keepTunnel = (opts: KeepTunnelOptions): { stop(): void } => {
   const urlTimeoutMs = opts.urlTimeoutMs ?? 60_000;
   const maxFailures = opts.maxFailures ?? 3;
@@ -45,6 +50,7 @@ export const keepTunnel = (opts: KeepTunnelOptions): { stop(): void } => {
   let finished = false; // stopped or given up
   let failures = 0; // in a row
   let withAddress = 0; // tunnels that have given an address
+  let lostPending = false; // a tunnel with an address ended, and `onLost` has not been called for it
   let current: TunnelChild | null = null;
   let cancelTimer: (() => void) | null = null;
 
@@ -56,13 +62,21 @@ export const keepTunnel = (opts: KeepTunnelOptions): { stop(): void } => {
   const ended = (gaveAddress: boolean): void => {
     current = null;
     clearTimer();
-    if (!gaveAddress) failures++;
+    if (gaveAddress) lostPending = true;
+    else failures++;
     if (withAddress === 0 && failures >= maxFailures) {
       finished = true;
       opts.onGiveUp(GIVE_UP);
       return;
     }
-    setTimer(Math.min(restartDelayMs * 2 ** failures, MAX_RESTART_DELAY_MS), () => { if (!finished) launch(); });
+    setTimer(Math.min(restartDelayMs * 2 ** failures, MAX_RESTART_DELAY_MS), () => {
+      if (finished) return;
+      if (lostPending) {
+        lostPending = false;
+        opts.onLost?.();
+      }
+      launch();
+    });
   };
 
   const launch = (): void => {

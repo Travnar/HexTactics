@@ -1,7 +1,7 @@
 // The host command's Pages decision: where the deployed build lives, whether it is this checkout's build, and what to say if not.
 import { describe, expect, it } from 'vitest';
 import {
-  NO_PAGES, PAGES_DIFFERENT, PAGES_UNREADABLE, chooseMode, fetchDeployedStamp, pagesLink, pagesUrlFromRemote, restartLines, roomLink, RESTARTED_LOCAL, RESTARTED_PAGES,
+  NO_PAGES, PAGES_DIFFERENT, PAGES_UNREADABLE, chooseMode, fetchDeployedStamp, pagesLink, pagesUrlFromRemote, restartLines, roomLink, RESTARTED_LOCAL, RESTARTED_PAGES, RESTARTED_PAGES_NO_MATCH,
 } from '../src/host/pages';
 
 const PAGES = 'https://travnar.github.io/HexTactics/';
@@ -108,7 +108,7 @@ describe('restartLines', () => {
   });
 
   it('in pages mode with no match gives the plain link', () => {
-    expect(restartLines(pages, tunnel, 'calm-river-1234', [])).toEqual([RESTARTED_PAGES, `  ${PAGES}?host=calm-river-1234`]);
+    expect(restartLines(pages, tunnel, 'calm-river-1234', [])).toEqual([RESTARTED_PAGES_NO_MATCH, `  ${PAGES}?host=calm-river-1234`]);
   });
 
   it("in local mode gives only the plain link: a new address is a new origin, so no seat can come back", () => {
