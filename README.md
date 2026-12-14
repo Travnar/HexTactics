@@ -98,27 +98,33 @@ Controls:
 
 Watch the computer play itself: open http://localhost:5173/?autoplay=1&speed=8&seed=7. Every seat is a computer, and the whole match plays through the table, dice and log to the Result screen. The options are `speed` (any number above 0, default 1), `seed` (default random), `map` (`ridge` or `emberfrost`) and `opponents` (1 to 3 computer seats besides the first, default 1). Nothing is saved to your settings. See `web/apps/client/README.md` for the dev pages.
 
-### Play online with friends
+### Game night: play online with friends
 
-One computer runs the game server, and everyone plays in their browser.
+Your PC runs the room, and everyone plays in their browser. It uses a free Cloudflare tunnel, so friends can join from anywhere and you don't open any ports.
 
-```
-cd web
-npm install
-npm start
-```
+Once:
 
-`npm start` builds the game and starts the server on port 8787. Open http://localhost:8787 and choose **Play online**, type a name and **Create room**. The lobby shows the room's invite link (`http://<host>:8787/r/<CODE>`) with a **Copy link** button. Anyone who opens that link joins your room, so send it only to the friends you want in. In the lobby you can fill empty seats with computer players, pick teams, the map and the rules, choose armies (or run a draft), mark yourself ready, and start. If someone's connection drops, the computer plays their seat until they open the link again. Stop the server with Ctrl+C.
+1. Install the tunnel program: `winget install --id Cloudflare.cloudflared` (free, no account). Then open a new terminal.
+2. `cd web`, then `npm install`.
 
-To try it alone, open the link in a second browser or a private window: each browser counts as a different player.
+Before game night:
 
-For working on the game: `npm run dev:online` runs the Vite dev server and the room server together (Ctrl+C stops both). Open http://localhost:5173. In this dev build, adding `?token=` and 32 hex digits to the address (for example `?token=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb`) makes a tab a separate player, so two tabs of one browser can play each other. Production builds ignore it.
+1. Run `npm run host`. When it prints "Game night is ready.", your browser opens the game.
+2. Choose **Play online**, then **Create room**, then **Copy link**, and send the link to your friends. Anyone with the link can join, so send it only to the friends you want.
 
-A public server, so friends can join from anywhere without you running one, is coming in a later stage.
+During game night, keep the window open and the PC awake. Ctrl+C ends it.
+
+**Where the game loads from.** Friends load the game from GitHub Pages, so their browsers remember their names and settings. Only the room runs on your PC. If your PC has a different version of the game than Pages (say, changes you haven't pushed), or Pages can't be read, the command builds the game and serves it from your PC instead. It says why when it starts.
+
+**If the tunnel restarts.** The command prints a new link. When the game loads from Pages, players in a match take their seats back by opening the new room link, but a lobby has to be made again. When the game loads from your PC, a match in progress can't be rejoined: the command says so and prints the new link, and you make a new room. If the internet drops, the command keeps trying for a new tunnel and prints the link when one works.
+
+**Without the tunnel.** On one home network, `npm start` and `http://<this PC's address>:8787` still work as before: `npm start` builds the game and starts the server on port 8787, and anyone on your network opens that address, chooses **Play online**, types a name and chooses **Create room**. The lobby shows the room's invite link with a **Copy link** button. In the lobby you can fill empty seats with computer players, pick teams, the map and the rules, choose armies (or run a draft), mark yourself ready, and start. If someone's connection drops, the computer plays their seat until they open the link again. To try it alone, open the link in a second browser or a private window: each browser counts as a different player.
+
+For working on the game, `npm run dev:online` is unchanged: it runs the Vite dev server and the room server together (Ctrl+C stops both). Open http://localhost:5173. In this dev build, adding `?token=` and 32 hex digits to the address (for example `?token=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb`) makes a tab a separate player, so two tabs of one browser can play each other. Production builds ignore it.
 
 ### Host on GitHub Pages
 
-The single-player game (against the computer) is a static site, so GitHub Pages can host it. The Pages site is single-player only: playing online with friends needs the room server, which Pages can't run, so there **Play online** shows "coming soon" and a room link says online play isn't available.
+The single-player game (against the computer) is a static site, so GitHub Pages can host it. The Pages site plays online through a host's link: Pages can't run the room server, so the room runs on a host's PC (see Game night above). On its own, its **Play online** explains how.
 
 1. In the repository's **Settings → Pages**, set **Source** to **GitHub Actions**. On a free account, Pages needs a public repository.
 2. Push to `main`, or run **Deploy web game to GitHub Pages** from the **Actions** tab. The workflow (`.github/workflows/pages.yml`) runs the tests, builds the client with `BASE_PATH=/<repo>/` and publishes it.
